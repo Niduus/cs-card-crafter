@@ -186,6 +186,23 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Taziiteth the Heavenly Dragon (Justin's design, 2026-11-28, game v0.8.115): the Elude that says what it eludes, a
+	/// Field answer to another player targeting you or your cards, the Final Will step-up, the Masterless lock and the
+	/// Abyss cost that Voids the whole Abyss.
+	/// </summary>
+	[Fact]
+	public void TaziitethWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Taziiteth the Heavenly Dragon" );
+		foreach ( var effect in card.Effects.Where( e => e.Section != EffectSection.Option && e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+		Assert.Contains( "While this card is on the field, when another player's Cast or activation targets you, a card you control, or a card in your Hand, Abyss or Void, you can Void 1 Select card from your hand: Negate that Cast or activation, and if you do, this card gains Final Will, or Void this card if it already has Final Will.", card.Description );
+		Assert.Contains( "eluding half its Light Mana cost (you still pay the other half, rounded up)", card.Description );
+		Assert.Equal( "Masterless", CsCardCrafter.Core.Cards.GameFolder.CollectionFor( card ) );
+	}
+
+	/// <summary>
 	/// In Desperate Need (Justin's Spirit, 2026-11-28): the whole hand back to the Deck with a shuffle, a Select and
 	/// Draw from either deck picked after that, revealing it, and X% of max HP from the drawn card's highest cost.
 	/// </summary>
