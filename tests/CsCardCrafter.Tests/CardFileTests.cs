@@ -118,6 +118,20 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Yharim the Inspired Defender (Justin's design, 2026-11-28): one Fusion material of either name, a detach that Evade
+	/// Casts a Fusion card from hand or Side Deck, Anchored while named cards are out, a Combat bonus naming two names
+	/// (counted once) with Shields to target ally, and the Abyss return of up to 2 targets to their own Decks.
+	/// </summary>
+	[Fact]
+	public void YharimTheInspiredDefenderWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Yharim the Inspired Defender" );
+		foreach ( var effect in card.Effects )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card ) );
+	}
+
+	/// <summary>
 	/// Yharon the Hatchling (Justin 2026-11-28): the Abyss effect answers "when an enemy takes True Damage" from the Abyss
 	/// and reads "While this card is in your Abyss, when an enemy takes True Damage, you can return this card to your hand".
 	/// </summary>

@@ -87,7 +87,7 @@ public static class OracleText
 
 	/// <summary>A card name in quotes followed by a space, or nothing when the block names no card.</summary>
 	static string Named( Block block, OperationBlock op ) =>
-		block.Value( op, "Name" ) is { Length: > 0 } name ? $"\"{name}\" " : "";
+		block.Value( op, "Name" ) is { Length: > 0 } name ? Block.QuotedNames( name ) + " " : "";
 
 	/// <summary>"+1000 per non-Fusion "Yharon" card on your field and in your Abyss", "+50 per attached card", "+60 per card revealed during its Fusion Cast".</summary>
 	static string CombatPerCount( Block block, OperationBlock op )
@@ -173,10 +173,12 @@ public static class OracleText
 		if ( names.Count > 0 || block.Value( op, "MaterialsFrom" ) == "Hand or Field" )
 		{
 			var each = block.Value( op, "Masteries" ).Split( ',', '/' ).Select( m => Mastery( m.Trim() ).Trim() ).Where( m => m.Length > 0 )
-				.Concat( names.Select( n => $"\"{n}\"" ) ).Select( n => "1 " + n ).ToList();
+				.Concat( names.Select( Block.QuotedNames ) ).Select( n => "1 " + n ).ToList();
 			var where = block.Value( op, "MaterialsFrom" ) == "Hand or Field" ? "your hand or field" : "your hand";
 			var list = each.Count == 1 ? each[0] : string.Join( ", ", each.Take( each.Count - 1 ) ) + " and " + each[^1];
-			return $"Fusion Cast this card from {from}, using {list} card from {where} as materials";
+			// One material reads "as material": 'using 1 "Nyxara" or "Yharon" card from your hand as material' (Yharim
+			// the Inspired Defender, game v0.8.111); "Nyxara|Yharon" is one material of either name.
+			return $"Fusion Cast this card from {from}, using {list} card from {where} as material{(each.Count == 1 ? "" : "s")}";
 		}
 		var reveals = new List<string>();
 		if ( block.Value( op, "AllHand" ) == "true" )
