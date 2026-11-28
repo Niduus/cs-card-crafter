@@ -600,7 +600,9 @@ public sealed partial class MainViewModel : ObservableObject
 	public static KeywordOption[] AllKeywords { get; } = CardKeywords.Glossary
 		.Where( k => !k.Value.Contains( "Mend protects from Crowd Control", StringComparison.Ordinal )
 			// Exclusive Fusion Cast labels an effect: it is the Exclusive option on the "Fusion Cast this card" block.
-			&& k.Key is not ("Crowd Control" or "Healing" or "Overhealing" or "Detonate" or "Exclusive Fusion Cast") )
+			&& k.Key is not ("Crowd Control" or "Healing" or "Overhealing" or "Detonate" or "Exclusive Fusion Cast")
+			// Immunity is a Gain keyword (Justin, 2026-11-28): a player gains it in an effect, never a card keyword.
+			&& !CsCardCrafter.Core.Text.KeywordLine.IsGainKeyword( k.Key ) )
 		.Select( k => new KeywordOption( k.Key, k.Value ) )
 		.OrderBy( k => k.Name, StringComparer.OrdinalIgnoreCase )
 		.ToArray();
