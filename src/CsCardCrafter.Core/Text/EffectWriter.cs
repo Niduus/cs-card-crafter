@@ -449,6 +449,8 @@ public static class EffectWriter
 			: text.StartsWith( "allies ", StringComparison.Ordinal ) ? text
 			// "During an enemy's turn: for the rest of this turn, ..." (Fast Hands, Overdose) reads on in lower case.
 			: text.StartsWith( "For the rest of ", StringComparison.Ordinal ) ? "f" + text[1..]
+			// "... : until the start of your next turn, ..." (Overdose, game v0.8.124).
+			: text.StartsWith( "Until the start of ", StringComparison.Ordinal ) ? "u" + text[1..]
 			: OracleText.Capitalize( text );
 
 	/// <summary>The card a WHEN block is about, as a card blank names it ("this card"), or empty when it names another.</summary>
