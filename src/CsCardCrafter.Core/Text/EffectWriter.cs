@@ -483,8 +483,17 @@ public static class EffectWriter
 		if ( own > 0 )
 			return Finish( Chain( parts.Take( own ), first ) ) + " " + Chain( parts.Skip( own ), true ).TrimStart( ',', ' ' );
 		var text = "";
+		var joined = 0;
 		for ( var i = 0; i < parts.Count; i++ )
 		{
+			// "Select and Draw 1 card from your Deck and reveal it" (In Desperate Need, game v0.8.108): a part that
+			// finishes the one before it joins it with no connector of its own and uses none up.
+			if ( i > 0 && parts[i].StartsWith( "and reveal", StringComparison.Ordinal ) )
+			{
+				text += " " + parts[i];
+				joined++;
+				continue;
+			}
 			if ( first && i == 0 )
 			{
 				text = OracleText.Capitalize( parts[0] );
@@ -502,7 +511,7 @@ public static class EffectWriter
 				text += " " + OracleText.Continue( parts[i] );
 				continue;
 			}
-			var n = first ? i - 1 : i;
+			var n = (first ? i - 1 : i) - joined;
 			// Then, Also, Finally; anything past three joins the last one with "and" rather than stacking connectors.
 			text += n < Connectors.Length - 1 || (n == Connectors.Length - 1 && i == parts.Count - 1)
 				? $", {Connectors[Math.Min( n, Connectors.Length - 1 )]} {OracleText.Continue( parts[i] )}"

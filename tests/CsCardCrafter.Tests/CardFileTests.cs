@@ -148,6 +148,21 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// In Desperate Need (Justin's Spirit, 2026-11-28): the whole hand back to the Deck with a shuffle, a Select and
+	/// Draw from either deck picked after that, revealing it, and X% of max HP from the drawn card's highest cost.
+	/// </summary>
+	[Fact]
+	public void InDesperateNeedWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "In Desperate Need" );
+		var effect = card.Effects.Single();
+		Assert.Equal( "Return all cards in your hand to your Deck and shuffle it, then Select and Draw 1 card from your Deck and reveal it, also take X% of your max HP as True Damage (X = the highest cost on that card; if it has no cost, X = 7).",
+			CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+	}
+
+	/// <summary>
 	/// Emergency Landing (Justin's design, 2026-11-27): the "your HP is 33% or less" innate condition, the legal Evade
 	/// Cast from several places, Frontline with Final Will in one breath, and the Conflict-long "Dragon" lock.
 	/// </summary>
