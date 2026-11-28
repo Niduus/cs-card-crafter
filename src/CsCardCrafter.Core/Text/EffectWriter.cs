@@ -401,7 +401,9 @@ public static class EffectWriter
 			return Finish( $"{head}, you can {OracleText.Continue( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
 		// A Hand effect with nothing to pay that doesn't use this card itself is activated by revealing it (Kitharas
 		// Mordiael, Umbra, the Ruler of Rulers): "You can reveal this card in your hand: Select and Draw 1 ...".
-		if ( head == "You can" && !body.Contains( "this card", StringComparison.OrdinalIgnoreCase ) )
+		// A "Choose one" counts only its own lead-in: its options may use this card (Umbra's Fusion Cast option).
+		var lead_in = body.StartsWith( "Choose one", StringComparison.OrdinalIgnoreCase ) ? "" : body;
+		if ( head == "You can" && !lead_in.Contains( "this card", StringComparison.OrdinalIgnoreCase ) )
 			return Finish( $"You can reveal this card in your hand: {AfterColon( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
 		var text = head == "You can" ? $"You can {OracleText.Continue( body )}"
 			: head.Length > 0 && body.Length > 0 ? $"{head}{(comma ? ", " + OracleText.Continue( body ) : ": " + AfterColon( body ))}" : head + body;
@@ -543,6 +545,11 @@ public static class EffectWriter
 		return text.EndsWith( '.' ) || text.EndsWith( '!' ) ? text : text + ".";
 	}
 
+	/// <summary>The effect whose "Choose one" prints <paramref name="option"/>, or null.</summary>
+	static CardEffect ChoiceHolder( CardDefinition card, CardEffect option ) =>
+		card.Effects.FirstOrDefault( e => e.Section != EffectSection.Option && e.Then.Any( o => o.Op == "OP_Choice"
+			&& ChaosSpells.Rules.Blocks.ChoiceBlock.Options( o ).Any( t => t.Trim() == (option.Text ?? "").Trim() ) ) );
+
 	/// <summary>
 	/// The end note for once-per limits, as Justin's cards print them (2026-11-21): "You can only activate this card's
 	/// Aura and Abyss effects once per turn.", "You can only activate this card's Field effect once per turn and its
@@ -567,14 +574,26 @@ public static class EffectWriter
 		if ( groups.Count == 0 )
 			return "";
 		var parts = new List<string>();
-		foreach ( var (self, effects, per) in groups )
+		foreach ( var (self, all, per) in groups )
 		{
+			// "Choose one" options with their own limit (Umbra, the Ruler of Rulers, game v0.8.123) are named by the effect
+			// that holds the choice: 'each of "Umbra, the Ruler of Rulers"'s Hand effect choices, and its Battlefield and
+			// Abyss effects, once per Conflict'.
+			var choices = all.Where( e => e.Section == EffectSection.Option ).Select( e => ChoiceHolder( card, e ) ).Where( e => e is not null )
+				.Select( e => SectionName( card, e ) ).Distinct().ToList();
+			var effects = all.Where( e => e.Section != EffectSection.Option ).ToList();
 			var names = effects.Select( e => SectionName( card, e ) ).Distinct().ToList();
 			var noun = effects.Count == 1 ? "effect" : "effects";
 			// A limit every copy shares (Usage scope "Same name") names the card: 'You can only activate "Carnage"'s Aura and
 			// Abyss effects once per Conflict.' (Justin 2026-11-27).
-			var shared = effects.Count > 0 && effects.All( e => e.UsageScope == EffectUsageScope.SameName );
+			var shared = all.Count > 0 && all.All( e => e.UsageScope == EffectUsageScope.SameName );
 			var owner = parts.Count == 0 && !self ? (shared ? $"\"{card.Name}\"'s" : "this card's") : "its";
+			if ( choices.Count > 0 && !self )
+			{
+				var each = $"each of {owner} {Series( choices )} effect choices";
+				parts.Add( names.Count == 0 ? $"{each} once per {per}" : $"{each}, and its {Series( names )} {noun}, once per {per}" );
+				continue;
+			}
 			var what = self
 				? (names.Count == 0 ? "this card" : $"this card and its {Series( names )} {noun}")
 				: $"{owner} {Series( names )} {noun}";
