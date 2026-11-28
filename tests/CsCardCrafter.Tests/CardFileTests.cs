@@ -148,6 +148,30 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Ymir the Unsanctioned Ruler, the first Darkness Enhanced card (Justin, 2026-11-28): a Hand effect that reveals the
+	/// card and shuffles it into the Side Deck before a Select and Draw that may take it back, a Mastery-only Shield
+	/// bonus, and a Combat Select and Draw that Voids the card when there is nothing to draw.
+	/// </summary>
+	[Fact]
+	public void YmirWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Ymir the Unsanctioned Ruler" );
+		foreach ( var effect in card.Effects.Where( e => e.Section != EffectSection.Option && e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+		Assert.True( card.IsDarknessEnhanced );
+		Assert.Equal( ChaosSpells.Cards.DeckKind.Side, card.BuildsInto );
+		// Filed with its Mastery and numbered like a regular card, not as a Fusion.
+		Assert.Equal( "Ice", CsCardCrafter.Core.Cards.GameFolder.CollectionFor( card ) );
+		Assert.True( CsCardCrafter.Core.Cards.GameFolder.NextId( card, new[] { card } ) < 1000 );
+		// The crafter keeps a Darkness Enhanced card in the Side Deck whatever its Deck field said.
+		card.Deck = ChaosSpells.Cards.DeckKind.Main;
+		CsCardCrafter.Core.Cards.CardParts.ApplyLook( card );
+		Assert.Equal( ChaosSpells.Cards.DeckKind.Side, card.Deck );
+		Assert.Equal( CsCardCrafter.Core.Cards.CardParts.SideDeckIcon, card.DeckIcon );
+	}
+
+	/// <summary>
 	/// In Desperate Need (Justin's Spirit, 2026-11-28): the whole hand back to the Deck with a shuffle, a Select and
 	/// Draw from either deck picked after that, revealing it, and X% of max HP from the drawn card's highest cost.
 	/// </summary>
