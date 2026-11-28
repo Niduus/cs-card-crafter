@@ -221,6 +221,22 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Mythic Sequester (Justin 2026-11-28): its keyword line "Immunity 3." already says the caster's Immunity, so the
+	/// Combat line doesn't repeat "; you gain Immunity 3" while the block still runs.
+	/// </summary>
+	[Fact]
+	public void MythicSequesterPrintsImmunityOnce()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Mythic Sequester" );
+		var combat = card.Effects.Single( e => e.Section == EffectSection.Combat );
+		Assert.Contains( combat.Then, op => op.Op == "OP_GiveImmunity" );
+		Assert.Equal( "Combat: 1200 Myth damage to target enemy and Stun them for 1 round.", CsCardCrafter.Core.Text.EffectWriter.Write( card, combat ) );
+		Assert.Equal( combat.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, combat ) );
+		Assert.Equal( 1, System.Text.RegularExpressions.Regex.Matches( CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ), "Immunity" ).Count );
+		Assert.StartsWith( "{BEG}Immunity 3.{END}", CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+	}
+
+	/// <summary>
 	/// In Desperate Need (Justin's Spirit, 2026-11-28): the whole hand back to the Deck with a shuffle, a Select and
 	/// Draw from either deck picked after that, revealing it, and X% of max HP from the drawn card's highest cost.
 	/// </summary>
