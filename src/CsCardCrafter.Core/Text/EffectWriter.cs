@@ -135,9 +135,6 @@ public static class EffectWriter
 		var rest = new List<OperationBlock>();
 		foreach ( var op in effect.Then )
 		{
-			// "Immunity 3." already in the keyword line says it (Mythic Sequester, Justin 2026-11-28): no "; you gain Immunity 3".
-			if ( ShownByKeyword( card, op ) )
-				continue;
 			if ( who != Who.You && OracleText.ItemWho( op ) == who && OracleText.Item( op ) is { Length: > 0 } item )
 				list.Add( item );
 			else if ( who != Who.You && op.Op == "OP_ApplyCrowdControl" && BlockRegistry.Get( op.Op )?.Value( op, "Who" ) == who )
@@ -173,14 +170,6 @@ public static class EffectWriter
 		text = Finish( text );
 		return notes.Count > 0 ? Finish( text.TrimEnd( '.' ) + " " + string.Join( " ", notes ) ) : text;
 	}
-
-	/// <summary>
-	/// A "you gain Immunity N" block on a card whose keyword line carries Immunity: the keyword line already prints it
-	/// ("Immunity 3."), so the effect text doesn't repeat it (Mythic Sequester, Justin 2026-11-28). The block still runs.
-	/// </summary>
-	public static bool ShownByKeyword( CardDefinition card, OperationBlock op ) =>
-		op.Op == "OP_GiveImmunity" && card?.Keywords?.Any( k => CardKeywords.Name( k ) == "Immunity" ) == true
-		&& BlockRegistry.Get( op.Op )?.Value( op, "Who" ) == Who.You;
 
 	/// <summary>"a", "a and b", "a, b and c".</summary>
 	static string Series( IReadOnlyList<string> parts ) =>

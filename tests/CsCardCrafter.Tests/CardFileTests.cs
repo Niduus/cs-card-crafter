@@ -209,7 +209,7 @@ public class CardFileTests
 	[Fact]
 	public void WorldsEndWritesItsText()
 	{
-		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "World's End" );
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "@ World's End" );
 		foreach ( var effect in card.Effects.Where( e => e.Section != EffectSection.Option && e.HasOperations ) )
 			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
 		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
@@ -221,19 +221,20 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Mythic Sequester (Justin 2026-11-28): its keyword line "Immunity 3." already says the caster's Immunity, so the
-	/// Combat line doesn't repeat "; you gain Immunity 3" while the block still runs.
+	/// Mythic Sequester (Justin 2026-11-28): Immunity is a Gain keyword, so a player gains it in the effect ("; you gain
+	/// Immunity 3") and it never goes in a keyword line, even when a card lists it as a keyword.
 	/// </summary>
 	[Fact]
-	public void MythicSequesterPrintsImmunityOnce()
+	public void ImmunityIsAGainKeyword()
 	{
 		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Mythic Sequester" );
 		var combat = card.Effects.Single( e => e.Section == EffectSection.Combat );
-		Assert.Contains( combat.Then, op => op.Op == "OP_GiveImmunity" );
-		Assert.Equal( "Combat: 1200 Myth damage to target enemy and Stun them for 1 round.", CsCardCrafter.Core.Text.EffectWriter.Write( card, combat ) );
+		Assert.Equal( "Combat: 1200 Myth damage to target enemy and Stun them for 1 round; you gain Immunity 3.", CsCardCrafter.Core.Text.EffectWriter.Write( card, combat ) );
 		Assert.Equal( combat.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, combat ) );
-		Assert.Equal( 1, System.Text.RegularExpressions.Regex.Matches( CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ), "Immunity" ).Count );
-		Assert.StartsWith( "{BEG}Immunity 3.{END}", CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+		Assert.DoesNotContain( "{BEG}Immunity", card.Description );
+		Assert.True( CsCardCrafter.Core.Text.KeywordLine.IsGainKeyword( "Immunity" ) );
+		card.Keywords.Add( "Immunity" );
+		Assert.DoesNotContain( "{BEG}Immunity", CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
 	}
 
 	/// <summary>

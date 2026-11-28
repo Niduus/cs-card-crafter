@@ -28,7 +28,14 @@ public static class KeywordLine
 	static bool IsCardKeyword( string name ) =>
 		CardKeywords.Glossary.TryGetValue( name, out var meaning )
 		&& !meaning.Contains( "Mend protects from Crowd Control", StringComparison.Ordinal )
-		&& name is not ("Crowd Control" or "Healing" or "Overhealing" or "Detonate");
+		&& name is not ("Crowd Control" or "Healing" or "Overhealing" or "Detonate")
+		&& !IsGainKeyword( name );
+
+	/// <summary>
+	/// Gain keywords (Justin, 2026-11-28): a player gains them, never a card, so they are written in the effect that
+	/// gives them ("you gain Immunity 3") and never in a card's keyword line.
+	/// </summary>
+	public static bool IsGainKeyword( string name ) => CardKeywords.Name( name ) is "Immunity";
 
 	/// <summary>
 	/// The keywords of a paragraph when it is a keyword line (every part a keyword, list keywords may run on), else null.
@@ -58,11 +65,6 @@ public static class KeywordLine
 
 	static string Join( List<(string Keyword, string Text)> parts ) => string.Join( ", ", parts.Select( p => p.Text ) ) + ".";
 
-	/// <summary>The rounds of the card's own "you gain Immunity N" block, or empty.</summary>
-	static string ImmunityRounds( CardDefinition card ) =>
-		card.Effects?.SelectMany( e => e.Then ).FirstOrDefault( op => op.Op == "OP_GiveImmunity" ) is { } op
-			? ChaosSpells.Rules.BlockRegistry.Get( op.Op )?.Value( op, "Rounds" ) ?? "" : "";
-
 	/// <summary>How a newly added keyword prints, using the card's own values where it has them.</summary>
 	public static string Phrase( CardDefinition card, string keyword ) => keyword switch
 	{
@@ -71,8 +73,6 @@ public static class KeywordLine
 		"Lifesteal" when card.LifestealFlat > 0 && card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealFlat} + {card.LifestealPercent}%",
 		"Lifesteal" when card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealPercent}%",
 		"Lifesteal" when card.LifestealFlat > 0 => $"Lifesteal: {card.LifestealFlat}",
-		// "Immunity 3." takes its rounds from the card's own "you gain Immunity" block (Mythic Sequester).
-		"Immunity" when ImmunityRounds( card ) is { Length: > 0 } rounds => "Immunity " + rounds,
 		"Sturdy" or "Rooted" or "Sanctified" or "Tethered" => keyword + " 1 Usage",
 		_ => keyword,
 	};
