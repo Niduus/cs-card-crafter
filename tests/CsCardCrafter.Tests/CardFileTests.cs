@@ -203,6 +203,24 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// World's End (Justin's Domain, 2026-11-28, game v0.8.116): one "While this card is on the field" statement for the
+	/// field card limit, the Void-down and the granted tribute, after its Final Will keyword line.
+	/// </summary>
+	[Fact]
+	public void WorldsEndWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "World's End" );
+		foreach ( var effect in card.Effects.Where( e => e.Section != EffectSection.Option && e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+		Assert.Contains( "While this card is on the field, every player can only control 1 card (Attachments count, Domains do not), every player Voids Select cards they control until only 1 remains, and every player can tribute the card they control.", card.Description );
+		Assert.Equal( "Shadow", CsCardCrafter.Core.Cards.GameFolder.CollectionFor( card ) );
+		// The block is general: 2 cards, and no granted tribute.
+		var op = new OperationBlock { Op = "OP_FieldCardLimit", Params = { ["Count"] = "2", ["Tribute"] = "false" } };
+		Assert.Equal( "While this card is on the field, every player can only control 2 cards (Attachments count, Domains do not), and every player Voids Select cards they control until only 2 remain", CsCardCrafter.Core.Text.OracleText.Of( op ) );
+	}
+
+	/// <summary>
 	/// In Desperate Need (Justin's Spirit, 2026-11-28): the whole hand back to the Deck with a shuffle, a Select and
 	/// Draw from either deck picked after that, revealing it, and X% of max HP from the drawn card's highest cost.
 	/// </summary>
