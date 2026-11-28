@@ -356,6 +356,10 @@ public static class EffectWriter
 		// Mordiael and Andromeda, game v0.8.52): "While this card is on the Battlefield, you can tribute it: ...".
 		if ( effect.Section == EffectSection.Battlefield && (activated || response) )
 			lead = lead.Length == 0 ? "While this card is on the Battlefield" : $"While this card is on the Battlefield, {LowerWhen( lead )}";
+		// A Field effect that answers from the field says so too, attachments included (Taziiteth the Heavenly Dragon,
+		// game v0.8.115): "While this card is on the field, when another player's Cast or activation targets you, ...".
+		else if ( effect.Section == EffectSection.Field && response && !IsAura( card ) )
+			lead = lead.Length == 0 ? "While this card is on the field" : $"While this card is on the field, {LowerWhen( lead )}";
 		// An Aura's activated effects work from the Aura zone and say so (Kitharas Was Silenced, Justin 2026-11-20). You only
 		// ever have one Aura, so the card IS your Aura (Justin 2026-11-27): "While this card is your Aura, you can Evade Cast ...".
 		var fromAura = effect.Section == EffectSection.Field && activated && IsAura( card );
