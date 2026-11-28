@@ -149,6 +149,9 @@ public static class OracleText
 			if ( int.TryParse( block.Value( op, "FallbackDamage" ), out var hurt ) && hurt > 0 )
 				main += $" and take {hurt} True Damage";
 		}
+		// Ymir the Unsanctioned Ruler (game v0.8.110): '; if you have none, Void this card'.
+		if ( block.Value( op, "IfNone" ) == "Void this card" )
+			main += "; if you have none, Void this card";
 		return main;
 	}
 

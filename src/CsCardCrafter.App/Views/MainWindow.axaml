@@ -127,7 +127,7 @@
 						<TextBlock Classes="h" Text="Deck and costs" />
 						<Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto" Classes="form">
 							<TextBlock Classes="label" Text="Deck" />
-							<ComboBox Grid.Column="1" ItemsSource="{x:Static vm:MainViewModel.Decks}" SelectedItem="{Binding Deck}" HorizontalAlignment="Stretch" />
+							<ComboBox Grid.Column="1" ItemsSource="{x:Static vm:MainViewModel.Decks}" SelectedItem="{Binding Deck}" IsEnabled="{Binding DeckEditable}" HorizontalAlignment="Stretch" ToolTip.Tip="Main, Side or Spirit. A Damage card that costs DARKNESS Mana is Darkness Enhanced and always goes in the Side Deck." />
 							<TextBlock Grid.Column="3" Classes="label" Text="Copy limit" />
 							<NumericUpDown Grid.Column="4" Value="{Binding MaxCopies}" Minimum="0" Maximum="3" FormatString="0" ToolTip.Tip="Copies a deck may hold: 3 at most (1 for Spirit cards)." />
 

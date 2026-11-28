@@ -109,6 +109,9 @@ public static class CardParts
 	/// <summary>Sets the background, crest, type and deck icons from the card's Mastery, type and deck, as the game's cards have them.</summary>
 	public static void ApplyLook( CardDefinition card )
 	{
+		// Darkness Enhanced (game v0.8.110): a Damage card with a DARKNESS cost belongs in the Side Deck only.
+		if ( card.IsDarknessEnhanced )
+			card.Deck = DeckKind.Side;
 		card.Background = Background( card.Mastery, card.Types );
 		card.ClassIcon = Crest( card.Mastery );
 		card.TypeIcon = Type( card.Types.FirstOrDefault() )?.Icon ?? "";

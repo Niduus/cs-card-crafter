@@ -153,7 +153,7 @@ public sealed class GameFolder
 	{
 		if ( card.IsSpirit ) return "Spirit";
 		if ( card.IsQuickCast ) return "QuickCast";
-		if ( card.Deck == DeckKind.Side || card.HasType( "Fusion" ) ) return "Fusion";
+		if ( card.Deck == DeckKind.Side && !card.IsDarknessEnhanced || card.HasType( "Fusion" ) ) return "Fusion";
 		if ( card.Series.Count > 0 ) return "Series";
 		var mastery = Masteries.Get( card.Mastery ).Name;
 		return mastery == "Darkness" ? "Shadow" : mastery;
@@ -170,7 +170,7 @@ public sealed class GameFolder
 	public static int NextId( CardDefinition card, IEnumerable<CardDefinition> others )
 	{
 		var ids = others.Select( c => c.Id ).ToList();
-		if ( card.IsSpirit || card.Deck == DeckKind.Side || card.HasType( "Fusion" ) )
+		if ( card.IsSpirit || card.Deck == DeckKind.Side && !card.IsDarknessEnhanced || card.HasType( "Fusion" ) )
 			return Math.Max( 10000, ids.Where( i => i >= 10000 ).DefaultIfEmpty( 10000 ).Max() + 1 );
 		return ids.Where( i => i > 0 && i < 1000 ).DefaultIfEmpty( 0 ).Max() + 1;
 	}
