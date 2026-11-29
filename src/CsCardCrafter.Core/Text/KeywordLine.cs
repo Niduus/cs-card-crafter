@@ -73,9 +73,42 @@ public static class KeywordLine
 		"Lifesteal" when card.LifestealFlat > 0 && card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealFlat} + {card.LifestealPercent}%",
 		"Lifesteal" when card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealPercent}%",
 		"Lifesteal" when card.LifestealFlat > 0 => $"Lifesteal: {card.LifestealFlat}",
-		"Sturdy" or "Rooted" or "Sanctified" or "Tethered" => keyword + " 1 Usage",
+		"Sturdy" or "Rooted" or "Sanctified" or "Tethered" => Usages( card, keyword ),
 		_ => keyword,
 	};
+
+	/// <summary>
+	/// Reads usage counts typed in the keyword line ("Sanctified 2 Usages", "Sturdy 3 Usages") into the card's keyword
+	/// settings ("sanctifiedUsages"), which the game plays by. Type the number in the line; this keeps them in step.
+	/// </summary>
+	public static void ReadUsages( CardDefinition card )
+	{
+		if ( card is null )
+			return;
+		var line = Paragraph.Matches( card.Description ?? "" ).Select( m => Parts( m.Groups[1].Value ) ).FirstOrDefault( p => p is not null );
+		if ( line is null )
+			return;
+		card.KeywordParams ??= new();
+		foreach ( var (keyword, text) in line )
+		{
+			if ( keyword is not ("Sturdy" or "Rooted" or "Sanctified" or "Tethered") )
+				continue;
+			var match = Regex.Match( text, @"(\d+)\s+Usages?", RegexOptions.IgnoreCase );
+			var key = char.ToLowerInvariant( keyword[0] ) + keyword[1..] + "Usages";
+			if ( match.Success && int.TryParse( match.Groups[1].Value, out var n ) && n > 1 )
+				card.KeywordParams[key] = n.ToString();
+			else
+				card.KeywordParams.Remove( key );
+		}
+	}
+
+	/// <summary>"Sanctified 2 Usages" (Djinn of all Crazed): the card's own count ("sanctifiedUsages"), 1 when it has none.</summary>
+	static string Usages( CardDefinition card, string keyword )
+	{
+		var key = char.ToLowerInvariant( keyword[0] ) + keyword[1..] + "Usages";
+		var count = card.KeywordParams is not null && card.KeywordParams.TryGetValue( key, out var text ) && int.TryParse( text, out var n ) && n > 0 ? n : 1;
+		return $"{keyword} {count} Usage" + (count == 1 ? "" : "s");
+	}
 
 	/// <summary>
 	/// The description with every keyword of the card in its keyword line: missing ones are added at the end of the

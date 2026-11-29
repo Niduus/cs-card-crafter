@@ -451,6 +451,8 @@ public static class EffectWriter
 			: text.StartsWith( "For the rest of ", StringComparison.Ordinal ) ? "f" + text[1..]
 			// "... : until the start of your next turn, ..." (Overdose, game v0.8.124).
 			: text.StartsWith( "Until the start of ", StringComparison.Ordinal ) ? "u" + text[1..]
+			// "If your Mastery is Fire: the next Combat you activate this turn also gives ..." (Djinn of all Crazed, game v0.8.138).
+			: text.StartsWith( "The next Combat ", StringComparison.Ordinal ) ? "t" + text[1..]
 			: OracleText.Capitalize( text );
 
 	/// <summary>The card a WHEN block is about, as a card blank names it ("this card"), or empty when it names another.</summary>
