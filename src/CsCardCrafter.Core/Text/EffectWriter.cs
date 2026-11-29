@@ -265,7 +265,7 @@ public static class EffectWriter
 	/// </summary>
 	static string Lasting( CardDefinition card, CardEffect effect )
 	{
-		var texts = effect.Always.Select( OracleText.Of ).Where( t => t.Length > 0 ).ToList();
+		var texts = JoinGrants( effect.Always.Select( OracleText.Of ).Where( t => t.Length > 0 ).ToList() );
 		if ( texts.Count == 0 )
 			return "";
 		var bare = effect.Section == EffectSection.Field && card?.Types.Any( t => t is "Domain" or "PositiveAura" or "NegativeAura" or "Aura" ) == true;
@@ -283,6 +283,26 @@ public static class EffectWriter
 		};
 		var first = Finish( $"While this card is {where}, {OracleText.Continue( LowerFirst( texts[0] ) )}" );
 		return string.Join( " ", new[] { first }.Concat( texts.Skip( 1 ).Select( t => Finish( OracleText.Capitalize( t ) ) ) ) );
+	}
+
+	/// <summary>
+	/// Grants to the same cards read as one sentence (Justin, 2026-11-28: join statements): ""Kitharas" cards you control
+	/// gain Anchored" + "... gain Frontline 2" reads "... gain Anchored and Frontline 2" (Kitharas Lamia, game v0.8.139).
+	/// </summary>
+	static List<string> JoinGrants( List<string> texts )
+	{
+		var joined = new List<string>();
+		foreach ( var text in texts )
+		{
+			var at = text.LastIndexOf( " gain ", StringComparison.Ordinal );
+			var prev = joined.Count > 0 ? joined[^1] : null;
+			var prevAt = prev?.LastIndexOf( " gain ", StringComparison.Ordinal ) ?? -1;
+			if ( at > 0 && prevAt > 0 && prev[..prevAt] == text[..at] )
+				joined[^1] = prev.Replace( " and ", ", " ) + " and " + text[(at + 6)..];
+			else
+				joined.Add( text );
+		}
+		return joined;
 	}
 
 	/// <summary>Lower-cases a leading "You"/"Only"/"All" so the clause reads on after a comma; names and keywords keep theirs.</summary>

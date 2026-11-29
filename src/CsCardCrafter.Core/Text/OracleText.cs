@@ -53,7 +53,9 @@ public static class OracleText
 			"OP_RegisterVariableCostBoon" => VariableBoon( block, op ),
 			"OP_CostDiscardMatching" => DiscardMatching( block, op ),
 			"OP_GrantAnchored" => Grant( block, op, "Anchored" + (block.Number( op, "Rounds" ) > 0 ? " " + block.Value( op, "Rounds" ) : "") ),
-			"OP_GrantKeyword" => Grant( block, op, KeywordName( block.Value( op, "Keyword" ) ) ),
+			// "Kitharas cards you control gain Frontline 2" (Kitharas Lamia, game v0.8.139): Frontline prints its Shields.
+			"OP_GrantKeyword" => Grant( block, op, KeywordName( block.Value( op, "Keyword" ) )
+				+ (block.Value( op, "Keyword" ) == "Frontline" ? " " + Math.Max( 1, block.Number( op, "Count" ) ) : "") ),
 			"OP_ConvertBoons" => $"{(block.Value( op, "Select" ) == "Select" ? "Select and convert" : "Convert")} up to {block.Value( op, "Amount" )} {block.Value( op, "Percent" )} {Spaced( block.Value( op, "Kind" ) )}s on yourself",
 			// "Tribute 1 or more of your Select flat Shields, paying 1 Light Mana each" (Ice Shattering Discovery, game v0.8.47).
 			"OP_TributeFlatShields" => $"Tribute 1 or more of your {(block.Value( op, "Select" ) == "Select" ? "Select " : "")}flat Shields, paying 1 Light Mana each",
