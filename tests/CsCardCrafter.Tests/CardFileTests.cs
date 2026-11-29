@@ -454,4 +454,14 @@ public class CardFileTests
 		Assert.Equal( "", CsCardCrafter.Core.Text.EffectWriter.Write( card, card.Effects[1] ) );
 		Assert.StartsWith( "{BEG}This card is also a \"Knight\" card, and is Embraced and Light.{END}{BEG}You can Fusion Cast", CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
 	}
+
+	/// <summary>Kitharas Lamia (game v0.8.139): the auto-written grant prints Frontline's Shield count.</summary>
+	[Fact]
+	public void LamiaGrantsFrontlineTwo()
+	{
+		var lamia = Game.LoadCards().First( c => c.Card.Name == "Kitharas Lamia" ).Card;
+		var text = CsCardCrafter.Core.Text.CardWriter.Description( lamia, keepTyped: false );
+		Assert.Contains( "\"Kitharas\" cards you control gain Frontline 2.", text );
+		Assert.DoesNotContain( "Anchored", text );
+	}
 }
