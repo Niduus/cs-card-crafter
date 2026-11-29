@@ -425,6 +425,11 @@ public static class EffectWriter
 		var lead_in = body.StartsWith( "Choose one", StringComparison.OrdinalIgnoreCase ) ? "" : body;
 		if ( head == "You can" && !lead_in.Contains( "this card", StringComparison.OrdinalIgnoreCase ) )
 			return Finish( $"You can reveal this card in your hand: {AfterColon( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
+		// A Hand effect that casts this card itself once its condition holds reads as a permission (Sin, Kitharas
+		// Umbella, game v0.8.140): "While you have exactly 4 Light Mana, ..., you can Evade Cast this card from your hand."
+		if ( activated && effect.Section == EffectSection.Hand && costs.Count == 0 && conditions.Count > 0 && lasting.Length == 0
+			&& Regex.IsMatch( body, "^(Evade|Elude) Cast this card$" ) )
+			return Finish( $"{head}, you can {body} from your hand" );
 		var text = head == "You can" ? $"You can {OracleText.Continue( body )}"
 			: head.Length > 0 && body.Length > 0 ? $"{head}{(comma ? ", " + OracleText.Continue( body ) : ": " + AfterColon( body ))}" : head + body;
 		if ( text.Length > 0 && lasting.Length > 0 )
@@ -497,7 +502,12 @@ public static class EffectWriter
 
 	static string Chain( IEnumerable<string> texts, bool first )
 	{
-		var parts = texts.Where( t => t.Length > 0 ).ToList();
+		var parts = JoinDraws( texts.Where( t => t.Length > 0 ).ToList() );
+		// "For the rest of this turn, you can only Cast or activate Crimson cards" after what the effect does opens its
+		// own sentence (Kitharas Mordiael and Umbella, game v0.8.140): "... from your Main Deck. For the rest of this turn, ...".
+		var rest = parts.Count < 2 ? -1 : parts.FindIndex( 1, p => p.StartsWith( "for the rest of this turn, you can only", StringComparison.OrdinalIgnoreCase ) );
+		if ( rest > 0 )
+			return Finish( Chain( parts.Take( rest ), first ) ) + " " + OracleText.Capitalize( Chain( parts.Skip( rest ), true ).TrimStart( ',', ' ' ) );
 		// A gate such as "If your mastery is Fire:" ends the sentence; what follows is a new one under that gate.
 		var gate = parts.FindIndex( p => p.EndsWith( ':' ) );
 		if ( gate >= 0 )
@@ -548,6 +558,27 @@ public static class EffectWriter
 				: $", and {OracleText.Continue( parts[i] )}";
 		}
 		return text;
+	}
+
+	/// <summary>
+	/// Two Select and Draws from the same place read as one: "Select and Draw 1 card with a listed cost of 7 Light Mana
+	/// and 1 "Kitharas" card from your Main Deck" (Kitharas Umbella, game v0.8.140).
+	/// </summary>
+	static List<string> JoinDraws( List<string> parts )
+	{
+		var joined = new List<string>();
+		foreach ( var part in parts )
+		{
+			var prev = joined.Count > 0 ? joined[^1] : null;
+			var from = part.LastIndexOf( " from your ", StringComparison.Ordinal );
+			var prevFrom = prev?.LastIndexOf( " from your ", StringComparison.Ordinal ) ?? -1;
+			if ( from > 0 && prevFrom > 0 && part.StartsWith( "Select and Draw ", StringComparison.Ordinal ) && prev.StartsWith( "Select and Draw ", StringComparison.Ordinal )
+				&& part[from..] == prev[prevFrom..] && !prev["Select and Draw ".Length..prevFrom].Contains( " and " ) )
+				joined[^1] = prev[..prevFrom] + " and " + part["Select and Draw ".Length..];
+			else
+				joined.Add( part );
+		}
+		return joined;
 	}
 
 	/// <summary>Keywords as one list: "Lifesteal: 50%, Final Will."</summary>
