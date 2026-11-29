@@ -124,8 +124,8 @@ public sealed class CardFaceView : Control
 		if ( spirit )
 		{
 			DrawContain( ctx, Images.Get( SpiritIcon ), only );
-			if ( !string.IsNullOrWhiteSpace( card.SpiritLimit ) )
-				DrawBadgeText( ctx, card.SpiritPoints.ToString( CultureInfo.InvariantCulture ), only, 0.09 );
+			// The Spirit points always show, 0 included (a blank limit counts as 0, as in the game).
+			DrawBadgeText( ctx, card.SpiritPoints.ToString( CultureInfo.InvariantCulture ), only, 0.09 );
 		}
 		else if ( !string.IsNullOrEmpty( card.OnlyIcon ) )
 			DrawContain( ctx, Images.Get( card.OnlyIcon ), only );

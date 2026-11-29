@@ -35,8 +35,10 @@ public static class CardChecks
 			Problem( "The card face shows at most 3 costs." );
 		foreach ( var cost in card.Costs.Where( c => string.IsNullOrWhiteSpace( c.Amount ) ) )
 			Warn( $"A {CardParts.CostOf( cost ).Label} cost has no amount. Write 0 for a free card (0 still shows on the face)." );
-		if ( card.IsSpirit && card.SpiritPoints is < 1 or > 6 )
-			Problem( "A Spirit card needs 1 to 6 Spirit points (a Spirit Deck holds at most 6 cards and 6 points)." );
+		if ( card.IsSpirit && !int.TryParse( card.SpiritLimit, out _ ) )
+			Problem( "Write the Spirit points as a number, 0 to 6 (write 0 for a free Spirit card; 0 still shows on the face)." );
+		else if ( card.IsSpirit && card.SpiritPoints > 6 )
+			Problem( "A Spirit card can cost at most 6 Spirit points (a Spirit Deck holds at most 6 cards and 6 points)." );
 		if ( card.IsSpirit && card.MaxCopies != 1 )
 			Warn( "Spirit Decks take 1 copy of each Spirit card; set the copy limit to 1." );
 		if ( card.MaxCopies > MaxCopiesCap )

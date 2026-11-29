@@ -135,7 +135,7 @@
 							<NumericUpDown Grid.Column="4" Value="{Binding MaxCopies}" Minimum="0" Maximum="3" FormatString="0" ToolTip.Tip="Copies a deck may hold: 3 at most (1 for Spirit cards)." />
 
 							<TextBlock Grid.Row="1" Classes="label" Text="Spirit points" />
-							<TextBox Grid.Row="1" Grid.Column="1" Text="{Binding SpiritLimit}" Watermark="Spirit cards: 1 to 6" />
+							<TextBox Grid.Row="1" Grid.Column="1" Text="{Binding SpiritLimit}" Watermark="Spirit cards: 0 to 6" />
 							<TextBlock Grid.Row="1" Grid.Column="3" Classes="label" Text="Spirit uses" />
 							<NumericUpDown Grid.Row="1" Grid.Column="4" Value="{Binding SpiritUses}" Minimum="0" Maximum="99" FormatString="0" />
 
