@@ -464,4 +464,19 @@ public class CardFileTests
 		Assert.Contains( "\"Kitharas\" cards you control gain Frontline 2.", text );
 		Assert.DoesNotContain( "Anchored", text );
 	}
+
+	/// <summary>
+	/// Kitharas Umbella (Justin's design, 2026-11-29, game v0.8.140): the "exactly 4 Light Mana, or a listed 4 Light card
+	/// on your Battlefield" condition, the listed-cost Select and Draw that is skipped when nothing fits, the Crimson
+	/// lock for the rest of the turn and "it and this card gain Anchored 2 Rounds".
+	/// </summary>
+	[Fact]
+	public void UmbellaWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Kitharas Umbella" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+		Assert.Equal( "Series", CsCardCrafter.Core.Cards.GameFolder.CollectionFor( card ) );
+	}
 }

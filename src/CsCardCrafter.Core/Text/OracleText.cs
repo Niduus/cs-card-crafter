@@ -145,7 +145,9 @@ public static class OracleText
 		var name = block.Value( op, "Name" );
 		if ( name.Length > 0 && name.Split( '|' ).All( n => n.Trim().Contains( ' ' ) ) && kind.Length == 0 && mentions.Length == 0 && distinct.Length == 0 && block.Value( op, "Duo" ) != "true" )
 			return $"Select and Draw {block.Value( op, "Amount" )} {string.Join( " or ", name.Split( '|' ).Select( n => $"\"{n.Trim()}\"" ) )} from {pile}{except}";
-		var main = $"Select and Draw {block.Value( op, "Amount" )} {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}card{distinct}{mentions} from {pile}{except}";
+		// "1 card with a listed cost of 7 Light Mana" (Kitharas Umbella, game v0.8.140).
+		var cost = block.Number( op, "ExactLight" ) > 0 ? $" with a listed cost of {block.Number( op, "ExactLight" )} Light Mana" : "";
+		var main = $"Select and Draw {block.Value( op, "Amount" )} {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}card{cost}{distinct}{mentions} from {pile}{except}";
 		// Umbra (game v0.8.103): '; if you have none, Select and Draw 1 card from your Side Deck instead and take 700 True Damage'.
 		if ( block.Value( op, "Fallback" ) == "true" )
 		{
