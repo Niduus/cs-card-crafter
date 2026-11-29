@@ -116,6 +116,8 @@ public sealed class GameFolder
 		var others = LoadCards().Where( c => !inGame || !SamePath( c.Path, existingPath ) ).ToList();
 
 		copy.IsCustom = false;
+		// "Sanctified 2 Usages" typed in the keyword line is how many times the game lets it work.
+		CsCardCrafter.Core.Text.KeywordLine.ReadUsages( copy );
 		if ( !inGame || string.IsNullOrEmpty( copy.Collection ) )
 			copy.Collection = CollectionFor( copy );
 		if ( copy.Id <= 0 || others.Any( c => c.Card.Id == copy.Id ) )

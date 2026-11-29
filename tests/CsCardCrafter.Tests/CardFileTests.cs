@@ -186,6 +186,34 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Djinn of all Crazed (Justin's design, 2026-11-29, game v0.8.138): the second Darkness Enhanced card, with the
+	/// "next Combat also gives Traps" block, a Damage Overtime Combat and an Abyss draw of a Life card that mentions
+	/// "Overtime". Ymir became Limit 2 with No Reshuffle.
+	/// </summary>
+	[Fact]
+	public void DjinnWritesItsText()
+	{
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		var card = cards.First( c => c.Name == "Djinn of all Crazed" );
+		foreach ( var effect in card.Effects.Where( e => e.Section != EffectSection.Option && e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+		Assert.True( card.IsDarknessEnhanced );
+		Assert.Equal( "Fire", CsCardCrafter.Core.Cards.GameFolder.CollectionFor( card ) );
+		var ymir = cards.First( c => c.Name == "Ymir the Unsanctioned Ruler" );
+		Assert.Equal( 2, ymir.MaxCopies );
+		Assert.Contains( "noreshuffle", ymir.ReshuffleIcon );
+		// The usage count typed in the keyword line is what the game plays by.
+		var typed = CsCardCrafter.Core.Cards.CardFile.Copy( card );
+		typed.KeywordParams.Clear();
+		CsCardCrafter.Core.Text.KeywordLine.ReadUsages( typed );
+		Assert.Equal( "2", typed.KeywordParams["sanctifiedUsages"] );
+		typed.Description = typed.Description.Replace( "Sanctified 2 Usages", "Sanctified 1 Usage" );
+		CsCardCrafter.Core.Text.KeywordLine.ReadUsages( typed );
+		Assert.False( typed.KeywordParams.ContainsKey( "sanctifiedUsages" ) );
+	}
+
+	/// <summary>
 	/// Taziiteth the Heavenly Dragon (Justin's design, 2026-11-28, game v0.8.115): the Elude that says what it eludes, a
 	/// Field answer to another player targeting you or your cards, the Final Will step-up, the Masterless lock and the
 	/// Abyss cost that Voids the whole Abyss.
