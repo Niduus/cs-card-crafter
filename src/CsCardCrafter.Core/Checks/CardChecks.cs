@@ -29,6 +29,8 @@ public static class CardChecks
 			Problem( "Pick a card type." );
 		if ( card.IsDev )
 			Warn( "Dev cards never reach play (decks and random deals skip them)." );
+		if ( card.IsTutorial )
+			Warn( "Tutorial cards only appear in the game's tutorial lessons (never in the Deck Editor, decks or normal duels)." );
 		if ( card.Costs.Count > 3 )
 			Problem( "The card face shows at most 3 costs." );
 		foreach ( var cost in card.Costs.Where( c => string.IsNullOrWhiteSpace( c.Amount ) ) )

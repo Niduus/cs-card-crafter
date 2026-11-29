@@ -20,12 +20,12 @@ public class CardFileTests
 
 	/// <summary>
 	/// Opening and saving a game card without edits gives back the same file, so the crafter never rewrites cards it
-	/// didn't change. The one allowed difference: older imports have no DuoMasteries line, which saving adds empty.
+	/// didn't change. The allowed differences: older cards have no DuoMasteries or IsTutorial line, which saving adds empty.
 	/// </summary>
 	[Fact]
 	public void GameCardsRoundTripUnchanged()
 	{
-		static string Plain( string json ) => json.Replace( "\r\n", "\n" ).Replace( "  \"DuoMasteries\": [],\n", "" ).TrimEnd() + "\n";
+		static string Plain( string json ) => json.Replace( "\r\n", "\n" ).Replace( "  \"DuoMasteries\": [],\n", "" ).Replace( "  \"IsTutorial\": false,\n", "" ).TrimEnd() + "\n";
 		var changed = Game.LoadCards()
 			.Where( c => Plain( CardFile.Write( c.Card ) ) != Plain( File.ReadAllText( c.Path ) ) )
 			.Select( c => Path.GetFileName( c.Path ) )

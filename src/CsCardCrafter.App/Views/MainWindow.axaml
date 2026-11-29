@@ -121,7 +121,10 @@
 							<TextBlock Grid.Row="3" Classes="label" Text="Series" />
 							<TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Series}" Watermark="e.g. Knight, Kitharas" ToolTip.Tip="Series make the card a &quot;Knight&quot; card for tutors and counts" />
 							<TextBlock Grid.Row="3" Grid.Column="3" Classes="label" Text="Dev card" />
-							<CheckBox Grid.Row="3" Grid.Column="4" IsChecked="{Binding IsDev}" Content="Never reaches play" />
+							<StackPanel Grid.Row="3" Grid.Column="4" Orientation="Horizontal" Spacing="16">
+								<CheckBox IsChecked="{Binding IsDev}" Content="Never reaches play" />
+								<CheckBox IsChecked="{Binding IsTutorial}" Content="Tutorial card" ToolTip.Tip="Made for the game's tutorial lessons only: never in the Deck Editor, decks or normal duels. Keep these in the Tutorial collection." />
+							</StackPanel>
 						</Grid>
 
 						<TextBlock Classes="h" Text="Deck and costs" />
