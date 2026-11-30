@@ -82,6 +82,13 @@ public static class CardChecks
 				Warn( $"Effect {i + 1} ({effect.Section}) has text but no blocks, so it won't do anything in a duel yet." );
 		}
 
+		// The quote goes at the very top of the card (Justin 2026-11-30).
+		if ( card.Effects.FindIndex( e => e.Section == EffectSection.Flavor ) is > 0 )
+			Warn( "The quote should be the first effect: it prints at the very top of the card." );
+		if ( System.Text.RegularExpressions.Regex.Matches( card.Description ?? "", @"\{BEG\}(.*?)\{END\}", System.Text.RegularExpressions.RegexOptions.Singleline )
+			.Select( m => m.Groups[1].Value.Trim() ).ToList() is { Count: > 1 } paragraphs && paragraphs.Skip( 1 ).Any( p => p.StartsWith( "<i>", StringComparison.OrdinalIgnoreCase ) ) )
+			Warn( "The card's quote is printed below its effects: it goes at the very top of the card." );
+
 		// A "Choose one" option or Coin Flip branch runs the Option effect printed the same way.
 		var branches = card.Effects.SelectMany( e => e.Then ).Where( op => op.Op is "OP_Choice" or "OP_CallCoinFlip" )
 			.SelectMany( op => op.Params.Values ).Where( t => !string.IsNullOrWhiteSpace( t ) ).Select( t => t.Trim() ).ToList();

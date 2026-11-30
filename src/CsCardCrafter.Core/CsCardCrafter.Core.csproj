@@ -22,5 +22,7 @@
 		<Compile Include="$(GameRoot)Code/Board/*.cs" LinkBase="Game/Code/Board" />
 		<Compile Include="$(GameRoot)Code/Rules/**/*.cs" LinkBase="Game/Code/Rules" />
 		<Compile Include="$(GameRoot)Code/Decks/DeckList.cs" LinkBase="Game/Code/Decks" />
+		<!-- CardChanges.cs (game v0.8.14x) stamps snapshots with the newest patch note. -->
+		<Compile Include="$(GameRoot)Code/UI/PatchNotes.cs" LinkBase="Game/Code/UI" />
 	</ItemGroup>
 </Project>
