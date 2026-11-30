@@ -28,7 +28,9 @@ public static class KeywordLine
 	static bool IsCardKeyword( string name ) =>
 		CardKeywords.Glossary.TryGetValue( name, out var meaning )
 		&& !meaning.Contains( "Mend protects from Crowd Control", StringComparison.Ordinal )
-		&& name is not ("Crowd Control" or "Healing" or "Overhealing" or "Detonate" or "Intercept" or "Seal" or "Reality")
+		&& name is not ("Crowd Control" or "Healing" or "Overhealing" or "Detonate" or "Intercept" or "Seal" or "Reality"
+			// Effect words, not keyword-line keywords (game v0.8.164): Oath has its own line, the rest are in effects.
+			or "Oath" or "Possess" or "Frozen" or "Exorcise")
 		&& !IsGainKeyword( name );
 
 	/// <summary>
@@ -78,8 +80,22 @@ public static class KeywordLine
 		"Sturdy" or "Rooted" or "Sanctified" or "Tethered" => Usages( card, keyword ),
 		// "Guard 725" (Shaang, game v0.8.160): the card's "guardAmount" setting.
 		"Guard" => "Guard " + (card.KeywordParams?.GetValueOrDefault( "guardAmount" ) is { Length: > 0 } g ? g : "725"),
+		// "Incubate 3", "Crescendo 150", "Thaw 2", "Haunt 3" (game v0.8.164): the card's keyword value.
+		"Incubate" or "Crescendo" or "Thaw" or "Haunt" => keyword + " " + (card.KeywordParams?.GetValueOrDefault( ValueKey( keyword ) ) is { Length: > 0 } v ? v : ValueDefault( keyword )),
 		_ => keyword,
 	};
+
+	/// <summary>The keyword setting that holds a valued keyword's X ("incubateAmount"), as the game reads it.</summary>
+	public static string ValueKey( string keyword ) => keyword switch
+	{
+		"Incubate" => "incubateAmount",
+		"Crescendo" => "crescendoAmount",
+		"Thaw" => "thawRounds",
+		"Haunt" => "hauntAmount",
+		_ => "",
+	};
+
+	static string ValueDefault( string keyword ) => keyword switch { "Crescendo" => "100", "Thaw" => "2", _ => "3" };
 
 	/// <summary>
 	/// Reads usage counts typed in the keyword line ("Sanctified 2 Usages", "Sturdy 3 Usages") into the card's keyword
@@ -99,6 +115,13 @@ public static class KeywordLine
 			if ( keyword == "Guard" && Regex.Match( text, @"Guard\s+(\d+)", RegexOptions.IgnoreCase ) is { Success: true } guard )
 			{
 				card.KeywordParams["guardAmount"] = guard.Groups[1].Value;
+				continue;
+			}
+			// "Incubate 4", "Crescendo 150", "Thaw 2", "Haunt 3" typed in the line are the card's keyword values (game v0.8.164).
+			if ( ValueKey( keyword ) is { Length: > 0 } valueKey )
+			{
+				if ( Regex.Match( text, keyword + @"\s+(\d+)", RegexOptions.IgnoreCase ) is { Success: true } value )
+					card.KeywordParams[valueKey] = value.Groups[1].Value;
 				continue;
 			}
 			if ( keyword is not ("Sturdy" or "Rooted" or "Sanctified" or "Tethered") )

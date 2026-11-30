@@ -338,4 +338,68 @@ public class RevampWordingTests
 		Assert.DoesNotContain( CsCardCrafter.Core.Checks.CardChecks.Run( card ), r => r.Message.Contains( "works only on the Battlefield" ) );
 		Assert.Equal( "You can only activate this card's Battlefield effect once per turn.", EffectWriter.UsageLine( card ) );
 	}
+
+	// ---- New mechanics (game v0.8.164) ----
+
+	static CardDefinition Card( string mastery = "Ice", string combat = "150" ) =>
+		new() { Name = "Test", Mastery = mastery, Combat = combat, Types = { "Damage" } };
+
+	[Fact]
+	public void OathPrintsItsOwnThreeColouredLines()
+	{
+		var effect = new CardEffect { Section = EffectSection.Field, Then = { Op( "OP_Oath", ("Task", "cards conduct Combat"), ("Count", "2"), ("Mastery", "Light"),
+			("Reward", "Allies gain three 300 Shields and you gain 2 Light Mana."), ("Break", "you take 600 True Damage.") ) } };
+		var card = Card( "Sun", "" ); card.Types = new() { "Cast" };
+		Assert.Equal( "<b><color=#1c2f6e>Oath:</color></b> 2 or more Light cards you control conduct Combat this turn.\n"
+			+ "<b><color=#0f5a78>Reward:</color></b> Allies gain three 300 Shields and you gain 2 Light Mana.\n"
+			+ "<b><color=#7a1f5c>Break:</color></b> you take 600 True Damage.", EffectWriter.Write( card, effect ) );
+	}
+
+	[Fact]
+	public void EnhanceCastByTributingBoons()
+	{
+		var effect = new CardEffect { Section = EffectSection.Hand, When = { Op( "OP_Activate" ) }, If = { Op( "OP_IfCanCast", ("Darkness", "0") ) },
+			Cost = { Op( "OP_TributeBoons", ("Count", "3"), ("Kind", "Shield") ) }, Then = { Op( "OP_EnhanceCast" ) } };
+		Assert.Equal( "You can Enhance Cast this card by tributing 3 of your Shields.", EffectWriter.Write( Card(), effect ) );
+		var libra = new CardEffect { Section = EffectSection.Hand, When = { Op( "OP_Activate" ) },
+			Cost = { Op( "OP_TributeBoons", ("Count", "1"), ("Kind", "Blade"), ("Count2", "1"), ("Kind2", "Mantle or Trap") ) }, Then = { Op( "OP_EnhanceCast" ) } };
+		Assert.Equal( "You can Enhance Cast this card by tributing 1 of your Blades and 1 Mantle or Trap on yourself.", EffectWriter.Write( Card(), libra ) );
+	}
+
+	[Fact]
+	public void PayHpInsteadOfDarkness()
+	{
+		var effect = new CardEffect { Section = EffectSection.Hand, When = { Op( "OP_Activate" ) }, Then = { Op( "OP_CastPayingHp", ("Health", "1500") ) } };
+		Assert.Equal( "You can pay 1500 HP instead of this card's Darkness Mana.", EffectWriter.Write( Card(), effect ) );
+	}
+
+	[Fact]
+	public void HauntEffectsLeadWithTheHaunt()
+	{
+		var rule = new CardEffect { Section = EffectSection.Persistent, If = { Op( "OP_IfHaunting" ) }, Always = { Op( "OP_HauntRule", ("Rule", "they can not Select and Draw") ) } };
+		Assert.Equal( "While this card Haunts an enemy, they can not Select and Draw.", EffectWriter.Write( Card(), rule ) );
+		var trigger = new CardEffect { Section = EffectSection.Persistent, When = { Op( "OP_WhenHaunted", ("What", "whenever they gain Light Mana") ) }, If = { Op( "OP_IfHaunting" ) },
+			Then = { Op( "OP_GainMana", ("Amount", "1"), ("Who", "you"), ("Mana", "Light") ) } };
+		Assert.StartsWith( "While this card Haunts an enemy, whenever they gain Light Mana, you gain 1 Light", EffectWriter.Write( Card(), trigger ) );
+	}
+
+	[Fact]
+	public void ThawTriggerNeedsNoWhileLead()
+	{
+		var effect = new CardEffect { Section = EffectSection.Field, When = { Op( "OP_WhenThaws" ) }, Then = { Op( "OP_GiveBoon", ("Kind", "Shield"), ("Count", "2"), ("Amount", "400"), ("Who", "allies") ) } };
+		Assert.Equal( "When this card Thaws: Allies gain two 400 Shields.", EffectWriter.Write( Card(), effect ) );
+	}
+
+	[Fact]
+	public void ValuedKeywordsPrintTheirX()
+	{
+		var card = Card(); card.Keywords = new() { "Incubate", "Crescendo", "Possess", "Oath" };
+		card.KeywordParams = new() { ["incubateAmount"] = "4", ["crescendoAmount"] = "150" };
+		var line = KeywordLine.Ensure( card, "{BEG}Combat: 150 Ice damage to target enemy.{END}" );
+		Assert.StartsWith( "{BEG}Incubate 4, Crescendo 150.{END}", line );
+		card.Description = "{BEG}Thaw 3, Haunt 2.{END}"; card.KeywordParams.Clear();
+		KeywordLine.ReadUsages( card );
+		Assert.Equal( "3", card.KeywordParams["thawRounds"] );
+		Assert.Equal( "2", card.KeywordParams["hauntAmount"] );
+	}
 }
