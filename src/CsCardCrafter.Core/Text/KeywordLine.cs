@@ -13,7 +13,7 @@ public static class KeywordLine
 	static readonly Regex Paragraph = new( @"\{BEG\}(.*?)\{END\}", RegexOptions.Singleline );
 
 	/// <summary>Keywords whose value is a list that can itself hold commas ("Exclusive: Fire, Ice").</summary>
-	static readonly string[] ListKeywords = { "Exclusive", "Agnostic" };
+	static readonly string[] ListKeywords = { "Exclusive", "Agnostic", "Bound" };
 
 	/// <summary>The keyword a part of the line starts with ("Sturdy 1 Usage" → Sturdy), or null.</summary>
 	public static string KeywordOf( string part )
@@ -69,6 +69,8 @@ public static class KeywordLine
 	public static string Phrase( CardDefinition card, string keyword ) => keyword switch
 	{
 		"Exclusive" => "Exclusive: " + CsCardCrafter.Core.Cards.CardParts.MasteryLabel( string.IsNullOrEmpty( card.Mastery ) ? "Fire" : card.Mastery ),
+		// "Bound: Crimson, Kitharas" (game v0.8.159): the names and Masteries the card's OP_Bound block allows.
+		"Bound" => "Bound: " + BoundTo( card ),
 		"Anchored" when !card.PermanentAnchored && card.AnchoredRounds > 0 => $"Anchored {card.AnchoredRounds} Rounds",
 		"Lifesteal" when card.LifestealFlat > 0 && card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealFlat} + {card.LifestealPercent}%",
 		"Lifesteal" when card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealPercent}%",
@@ -102,6 +104,15 @@ public static class KeywordLine
 		}
 	}
 
+	/// <summary>The Bound list as the card's OP_Bound block holds it ("Crimson, Kitharas"), else its "boundTo" setting.</summary>
+	static string BoundTo( CardDefinition card )
+	{
+		var op = (card.Effects ?? new()).SelectMany( e => e.Always ).FirstOrDefault( o => o.Op == "OP_Bound" );
+		if ( op is not null && op.Params.TryGetValue( "To", out var to ) && !string.IsNullOrWhiteSpace( to ) )
+			return to.Trim();
+		return card.KeywordParams is not null && card.KeywordParams.TryGetValue( "boundTo", out var kp ) && !string.IsNullOrWhiteSpace( kp ) ? kp.Trim() : "Kitharas";
+	}
+
 	/// <summary>"Sanctified 2 Usages" (Djinn of all Crazed): the card's own count ("sanctifiedUsages"), 1 when it has none.</summary>
 	static string Usages( CardDefinition card, string keyword )
 	{
@@ -127,6 +138,14 @@ public static class KeywordLine
 		if ( missing.Count == 0 )
 			return text;
 		parts.AddRange( missing.Select( m => (m, Phrase( card, m )) ) );
+		// Bound leads the line, the way the game prints it ("Bound: Kitharas, Sturdy 1."): it says what the card allows.
+		var bound = parts.FindIndex( p => p.Keyword == "Bound" );
+		if ( bound > 0 )
+		{
+			var part = parts[bound];
+			parts.RemoveAt( bound );
+			parts.Insert( 0, part );
+		}
 		if ( line is not null )
 			return text[..line.Groups[1].Index] + Join( parts ) + text[(line.Groups[1].Index + line.Groups[1].Length)..];
 		if ( paragraphs.Count == 0 )
