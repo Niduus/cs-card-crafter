@@ -266,6 +266,21 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Quotes go at the very top of the card (Justin 2026-11-30, as on Yharim the Fallen): the writer puts a Flavor
+	/// effect first whatever its place in the list, in italics.
+	/// </summary>
+	[Fact]
+	public void QuoteGoesAtTheTop()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "@ World's End" );
+		Assert.StartsWith( "{BEG}<i>\"This is where everything goes to die\"</i>{END}{BEG}Final Will.{END}", CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+		var flavor = card.Effects.First( e => e.Section == EffectSection.Flavor );
+		card.Effects.Remove( flavor );
+		card.Effects.Add( new CardEffect { Section = EffectSection.Flavor, Text = "\"Plain quote\"" } );
+		Assert.StartsWith( "{BEG}<i>\"Plain quote\"</i>{END}", CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ) );
+	}
+
+	/// <summary>
 	/// In Desperate Need (Justin's Spirit, 2026-11-28): the whole hand back to the Deck with a shuffle, a Select and
 	/// Draw from either deck picked after that, revealing it, and X% of max HP from the drawn card's highest cost.
 	/// </summary>

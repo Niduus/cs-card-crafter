@@ -12,9 +12,11 @@ public static class CardWriter
 	/// <summary>Sections in the order printed cards list them.</summary>
 	static readonly EffectSection[] Order =
 	{
+		// The quote goes at the very top of the card, above everything (Justin 2026-11-30; Yharim the Fallen, Nyxara the Maledictus).
+		EffectSection.Flavor,
 		EffectSection.Keyword, EffectSection.Considered, EffectSection.FusionMaterial, EffectSection.Hand, EffectSection.Field, EffectSection.Battlefield,
 		EffectSection.Combat, EffectSection.Attachment, EffectSection.Persistent, EffectSection.Abyss, EffectSection.Void,
-		EffectSection.ImportantTag, EffectSection.Flavor,
+		EffectSection.ImportantTag,
 	};
 
 	/// <summary>The text an effect would get from its blocks alone, or its own text when it has no blocks.</summary>
@@ -31,12 +33,13 @@ public static class CardWriter
 		// Innate conditions ("Activate only if ...") lead the card, as printed cards have them.
 		// "Choose one" options and Coin Flip branches print inside their choice, not as lines of their own.
 		var effects = card.Effects.Where( e => e.Section != EffectSection.Option )
-			.OrderBy( e => EffectWriter.IsInnate( e ) ? -1 : Array.IndexOf( Order, e.Section ) ).ToList();
+			.OrderBy( e => e.Section == EffectSection.Flavor ? -2 : EffectWriter.IsInnate( e ) ? -1 : Array.IndexOf( Order, e.Section ) ).ToList();
 		// Name-wide limits ('You can only activate 1 "Spawn" card per round.') join the once-per end note in one sentence.
 		var limits = new List<string>();
 		foreach ( var effect in effects )
 		{
 			var text = keepTyped && !string.IsNullOrWhiteSpace( effect.Text ) ? effect.Text.Trim() : Suggest( card, effect );
+			text = effect.Section == EffectSection.Flavor ? Quote( text ) : text;
 			if ( effect.Section == EffectSection.ImportantTag && EffectWriter.IsFamilyLimit( effect ) )
 			{
 				if ( text.Length > 0 && !limits.Contains( text ) )
@@ -54,6 +57,10 @@ public static class CardWriter
 		// Every keyword the card has goes in its keyword line (Justin, 2026-11-03).
 		return KeywordLine.Ensure( card, string.Concat( lines.Select( l => "{BEG}" + l + "{END}" ) ) );
 	}
+
+	/// <summary>A quote prints in italics, as on every card that has one: <c>&lt;i&gt;"Always."&lt;/i&gt;</c>.</summary>
+	public static string Quote( string text ) =>
+		text.Length == 0 || text.Contains( "<i>", StringComparison.OrdinalIgnoreCase ) ? text : $"<i>{text}</i>";
 
 	/// <summary>Writes every effect's suggested text into the effect and the card's description.</summary>
 	public static void Apply( CardDefinition card )

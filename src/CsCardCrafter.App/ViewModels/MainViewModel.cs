@@ -433,8 +433,17 @@ public sealed partial class MainViewModel : ObservableObject
 	{
 		// An innate condition is an Important Tag effect holding only IF blocks ("Activate only if ...").
 		var effect = new CardEffect { Section = section == "Innate" ? EffectSection.ImportantTag : Enum.TryParse<EffectSection>( section, out var s ) ? s : EffectSection.Field };
-		Card.Effects.Add( effect );
-		Effects.Add( new EffectViewModel( this, effect ) );
+		// A quote goes at the very top of the card (Justin 2026-11-30), so it is added as the first effect.
+		if ( effect.Section == EffectSection.Flavor )
+		{
+			Card.Effects.Insert( 0, effect );
+			Effects.Insert( 0, new EffectViewModel( this, effect ) );
+		}
+		else
+		{
+			Card.Effects.Add( effect );
+			Effects.Add( new EffectViewModel( this, effect ) );
+		}
 		Renumber();
 		CardChanged();
 	}
