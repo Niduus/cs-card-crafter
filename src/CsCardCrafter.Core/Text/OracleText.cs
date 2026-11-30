@@ -155,6 +155,9 @@ public static class OracleText
 			if ( int.TryParse( block.Value( op, "FallbackDamage" ), out var hurt ) && hurt > 0 )
 				main += $" and take {hurt} True Damage";
 		}
+		// "... from your Deck that shares a Mastery with the Voided card" (Amblawhale, game v0.8.148).
+		if ( block.Value( op, "SharesVoided" ) == "true" )
+			main += " that shares a Mastery with the Voided card";
 		// Ymir the Unsanctioned Ruler (game v0.8.110): '; if you have none, Void this card'.
 		if ( block.Value( op, "IfNone" ) == "Void this card" )
 			main += "; if you have none, Void this card";
