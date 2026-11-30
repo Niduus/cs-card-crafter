@@ -79,7 +79,8 @@ public static class OracleText
 				? "(x2 if their Mastery is one of this card's Masteries)"
 				: $"(x2 if their Mastery is {Mastery( block.Value( op, "Mastery" ) ).Trim()})",
 			"OP_CombatX" => $"(X = {block.Value( op, "Base" )} + {block.Value( op, "Per" )} per {Mastery( block.Value( op, "Mastery" ) )}card on every field and in every Abyss)",
-			"OP_CombatPerDefender" => $"+{block.Value( op, "Amount" )} per {block.Value( op, "Per" )} they have",
+			// "(+200 per Mend you have)" (Sphinx of the Unspoken Riddle) counts your own.
+			"OP_CombatPerDefender" => $"+{block.Value( op, "Amount" )} per {block.Value( op, "Per" )} {(block.Value( op, "Whose" ) == "you" ? "you" : "they")} have",
 			_ => block.Text( op ),
 		};
 		return Tidy( text );
@@ -97,7 +98,9 @@ public static class OracleText
 	static string CombatPerCount( Block block, OperationBlock op )
 	{
 		var each = $"+{block.Value( op, "Amount" )} per ";
-		var card = $"{Flag( block, op, "NonFusion", "non-Fusion" )}{Flag( block, op, "Duo", "Duo-Mastery" )}{Named( block, op )}card";
+		// "+100 per Death card in your Abyss" (Charon the Unpaid Ferryman): cards of a Mastery.
+		var mastery = block.Value( op, "Mastery" ) is { Length: > 0 } m ? Mastery( m ).Trim() + " " : "";
+		var card = $"{Flag( block, op, "NonFusion", "non-Fusion" )}{Flag( block, op, "Duo", "Duo-Mastery" )}{mastery}{Named( block, op )}card";
 		return block.Value( op, "Where" ) switch
 		{
 			CombatPerCountBlock.Attached => each + "attached " + card,

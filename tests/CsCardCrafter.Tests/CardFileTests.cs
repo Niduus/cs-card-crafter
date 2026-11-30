@@ -186,6 +186,31 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// The Darkness Enhanced set (Justin approved 2026-11-30): one card for each other Mastery, each written by the
+	/// crafter exactly as printed.
+	/// </summary>
+	[Fact]
+	public void DarknessEnhancedSetWritesItsText()
+	{
+		var names = new[] { "Raijin the Unchained Tempest", "Sphinx of the Unspoken Riddle", "Yggdrasil the Withering Root", "Charon the Unpaid Ferryman",
+			"Banshee of the Endless Wail", "Strigoi the Blood-Starved", "Anubis the Unweighed Heart", "Erebus the Lightless Veil", "Seraph of the Eclipsed Sun" };
+		var cards = Game.LoadCards().Select( c => c.Card ).Where( c => names.Contains( c.Name ) ).ToList();
+		Assert.Equal( names.Length, cards.Count );
+		var wrong = new List<string>();
+		foreach ( var card in cards )
+		{
+			Assert.True( card.IsDarknessEnhanced, card.Name );
+			foreach ( var effect in card.Effects.Where( e => e.Section != EffectSection.Option && e.HasOperations ) )
+				if ( CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) is var written && written != effect.Text )
+					wrong.Add( $"{card.Name}\n  printed: {effect.Text}\n  written: {written}" );
+			var description = CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false );
+			if ( description != card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ) )
+				wrong.Add( $"{card.Name}\n  description: {description}" );
+		}
+		Assert.True( wrong.Count == 0, string.Join( "\n", wrong ) );
+	}
+
+	/// <summary>
 	/// Djinn of all Crazed (Justin's design, 2026-11-29, game v0.8.138): the second Darkness Enhanced card, with the
 	/// "next Combat also gives Traps" block, a Damage Overtime Combat and an Abyss draw of a Life card that mentions
 	/// "Overtime". Ymir became Limit 2 with No Reshuffle.
@@ -321,7 +346,8 @@ public class CardFileTests
 	{
 		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == name );
 		var hand = card.Effects.First( e => e.Section == EffectSection.Hand );
-		Assert.Equal( $"While this card is in your hand, you can pay 3 Light Mana and discard this card: Select and Draw 1 {mastery} card from your Main Deck.",
+		// Game v0.8.149: it also locks you into its Mastery for the rest of the turn.
+		Assert.Equal( $"While this card is in your hand, you can pay 3 Light Mana and discard this card: Select and Draw 1 {mastery} card from your Main Deck. For the rest of this turn, you can only Cast or activate {mastery} cards, including from the Hand, Abyss and/or Void.",
 			CsCardCrafter.Core.Text.EffectWriter.Write( card, hand ) );
 		Assert.Equal( hand.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, hand ) );
 		Assert.Equal( "You can only activate this card's Hand effect once per Conflict.", CsCardCrafter.Core.Text.EffectWriter.UsageLine( card ) );
