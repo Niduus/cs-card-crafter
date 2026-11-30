@@ -535,6 +535,15 @@ public class CardFileTests
 		Assert.Equal( "Spirit", CsCardCrafter.Core.Cards.GameFolder.CollectionFor( card ) );
 	}
 
+	/// <summary>Anti-Anchored (Justin, 2026-11-30, game v0.8.161) is a keyword-line keyword: Shurigana prints "Anti-Anchored, Renounce."</summary>
+	[Fact]
+	public void AntiAnchoredIsAKeyword()
+	{
+		Assert.Equal( "Anti-Anchored", CsCardCrafter.Core.Text.KeywordLine.KeywordOf( "Anti-Anchored" ) );
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Shurigana, the First Hatchling" );
+		Assert.StartsWith( "{BEG}Anti-Anchored, Renounce.{END}", card.Description );
+	}
+
 	/// <summary>
 	/// Shaang and the lore cards v2 (Justin, 2026-11-30, game v0.8.160): Guard, Intercept, Seal 1 Reality, the Ruine
 	/// State, the partner Evade Cast, the reveal-or-on-field Mana gain and the Rounds Mastery lock. The writer makes each
