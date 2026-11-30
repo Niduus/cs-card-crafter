@@ -68,6 +68,11 @@ public static class OracleText
 			// Combat bonuses (card-description-revamps, 2026-11-20): "+9 per 1% HP you are missing" counts the attacker's
 			// missing HP; "(x2 if their Mastery is Life)"; X counts every player's cards; the defender's count is "they have".
 			// "Can only be Fusion Cast by its own effect or by "Kitharas Hexation"" (card-description-revamps B18).
+			// 'Exclusive Fusion Cast: "Kitharas Hexation", using 2 or 3 other "Kitharas" Fusion cards you control, with their
+			// attachments, as materials (Elude its Light Mana cost)' (Ahziael, game v0.8.159): the game's own words.
+			// "..., then attach the detached cards to it" (Ahziael's Hand route, game v0.8.159): the writer adds the "then".
+			"OP_AttachDetached" => "attach the detached cards to it",
+			"OP_FusionCastOnlyBy" when block.Value( op, "Exclusive" ) == "true" => block.Text( op ),
 			"OP_FusionCastOnlyBy" => "Can only be Fusion Cast by " + (block.Value( op, "Self" ) == "true" ? "its own effect or by " : "")
 				+ string.Join( " or ", block.Value( op, "Names" ).Split( '|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries ).Select( n => $"\"{n}\"" ) )
 				// 'using a "Kitharas" Fusion card you control as material' (Kitharas Consumer, game v0.8.52).

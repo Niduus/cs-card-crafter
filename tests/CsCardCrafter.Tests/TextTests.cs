@@ -69,7 +69,7 @@ public class TextTests
 			Cost = { Op( "OP_DiscardSelf" ) },
 			Then = { Op( "OP_GiveBoon", ("Kind", "Shield"), ("Count", "1"), ("Amount", "25"), ("Percent", "%"), ("Who", "allies") ) },
 		};
-		Assert.Equal( "You may discard this card: Allies gain one 25% Shield.", EffectWriter.Write( Card(), effect ) );
+		Assert.Equal( "You can discard this card: Allies gain one 25% Shield.", EffectWriter.Write( Card(), effect ) );
 	}
 
 	[Fact]

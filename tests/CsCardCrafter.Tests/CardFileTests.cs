@@ -82,7 +82,7 @@ public class CardFileTests
 			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
 		Assert.Equal( "While this card is your Aura, you can Evade Cast 1 Select non-Fusion Damage type \"Kitharas\" card from your hand, then it gains Final Will.",
 			CsCardCrafter.Core.Text.EffectWriter.Write( card, card.Effects.First( e => e.Section == EffectSection.Field ) ) );
-		Assert.Equal( "While this card is in your Abyss, you can Void this card: Evade Cast 1 target \"Kitharas\" card with a listed cost of 7 Light Mana from your Abyss, then it gains Anchored 3 Rounds.",
+		Assert.Equal( "While this card is in your Abyss, you can Void this card: Evade Cast 1 target non-Fusion \"Kitharas\" card with a listed cost of 7 Light Mana from your Abyss, then it gains Anchored 3 Rounds.",
 			CsCardCrafter.Core.Text.EffectWriter.Write( card, card.Effects.First( e => e.Section == EffectSection.Abyss ) ) );
 		// The once-per limit is the end note (Justin, 2026-11-21).
 		Assert.Equal( "You can only activate this card's Aura and Abyss effects once per turn.", CsCardCrafter.Core.Text.EffectWriter.UsageLine( card ) );
@@ -362,7 +362,7 @@ public class CardFileTests
 	/// words from its blocks, and the once-per end note names Battlefield effects.
 	/// </summary>
 	[Theory]
-	[InlineData( "Kitharas Mordiael", "You can only activate this card's Hand and Battlefield effects once per turn." )]
+	[InlineData( "Kitharas Mordiael", "You can only activate this card's Hand and tributed effects once per turn." )]
 	[InlineData( "Kitharas Tribute", "You can only activate this card and its Abyss effect once per turn." )]
 	[InlineData( "Kitharas Sentence", "You can only activate this card once per turn." )]
 	[InlineData( "Kitharas Hexation", "You can only activate this card once per turn." )]
@@ -515,7 +515,7 @@ public class CardFileTests
 	public void UmbellaWritesItsText()
 	{
 		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Kitharas Umbella" );
-		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations && e.Section != EffectSection.Keyword ) )
 			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
 		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
 		Assert.Equal( "Series", CsCardCrafter.Core.Cards.GameFolder.CollectionFor( card ) );
@@ -533,5 +533,43 @@ public class CardFileTests
 			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
 		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
 		Assert.Equal( "Spirit", CsCardCrafter.Core.Cards.GameFolder.CollectionFor( card ) );
+	}
+
+	/// <summary>
+	/// The Kitharas v3 review (game v0.8.159): Bound, Exclusive Fusion Cast with 2 or 3 Kitharas Fusions, the duos'
+	/// Elude Cast from the hand, Ahziael gaining its attachments' keywords. The writer makes the rebuilt effects' words
+	/// (Abyss and Persistent effects keep their typed wording, as in the redesign test above).
+	/// </summary>
+	[Theory]
+	[InlineData( "Ahziael, the True Form of Kitharas" )]
+	[InlineData( "Kitharas Hexation" )]
+	[InlineData( "Kitharas Tribute" )]
+	[InlineData( "Kitharas Sentence" )]
+	[InlineData( "Kitharas Devourer" )]
+	[InlineData( "Kitharas Was Silenced" )]
+	[InlineData( "Kitharas Hart" )]
+	[InlineData( "Kitharas Hydra" )]
+	[InlineData( "Kitharas Libra" )]
+	[InlineData( "Kitharas Mythis" )]
+	[InlineData( "Kitharas Shade" )]
+	[InlineData( "Kitharas Roc" )]
+	[InlineData( "Kitharas Jackal" )]
+	[InlineData( "Kitharas Wraith" )]
+	[InlineData( "Kitharas Moon" )]
+	[InlineData( "Kitharas Lamia" )]
+	public void KitharasV3WritesItsText( string name )
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == name );
+		var rebuilt = card.Effects.Where( e => e.HasOperations && (e.Section is EffectSection.FusionMaterial or EffectSection.Battlefield
+			|| e.Section == EffectSection.Hand && e.Then.Any( t => t.Op is "OP_EludeCastSelf" )
+			|| e.Section == EffectSection.Field && e.Text.Length > 0 && !e.Text.StartsWith( "While this card is on the Battlefield" )) ).ToList();
+		foreach ( var effect in rebuilt )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		// Bound prints in the keyword line with its list, and the line reads back as keywords.
+		if ( !card.Keywords.Contains( "Bound" ) )
+			return;
+		var line = CsCardCrafter.Core.Text.KeywordLine.Ensure( card, CsCardCrafter.Core.Text.KeywordLine.Remove( card.Description, "Bound" ) );
+		Assert.Contains( "{BEG}Bound: ", line );
+		Assert.Equal( card.Description.Split( "{END}" )[0], line.Split( "{END}" )[0] );
 	}
 }

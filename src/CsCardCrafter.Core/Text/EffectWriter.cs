@@ -95,6 +95,7 @@ public static class EffectWriter
 		var notes = new List<string>();
 		var combatNotes = new List<string>();
 		var also = "";
+		var gapX = false;
 		foreach ( var op in effect.Always )
 		{
 			var bonus = OracleText.Of( op );
@@ -107,6 +108,12 @@ public static class EffectWriter
 				damage = (own == "Sun" ? "Light" : own) + " damage";
 			else if ( bonus.Length == 0 )
 				continue;
+			// A Combat of 0 that is all X reads "X Crimson damage to target enemy (X = difference in HP ...)" (Ahziael, game v0.8.159).
+			else if ( bonus.StartsWith( "+X (", StringComparison.Ordinal ) && (card?.Combat ?? "").Trim() is "" or "0" )
+			{
+				gapX = true;
+				inline = " (" + bonus[4..].TrimEnd( ')' ) + ")" + inline;
+			}
 			else if ( bonus.StartsWith( "+X (", StringComparison.Ordinal ) )
 				bonuses.Add( "+X. " + bonus[4..].TrimEnd( ')' ) );
 			else if ( bonus.StartsWith( '+' ) )
@@ -125,7 +132,7 @@ public static class EffectWriter
 			_ => Who.TargetEnemy,
 		};
 		var target = who == Who.You ? "yourself" : who;
-		var value = string.IsNullOrWhiteSpace( card?.Combat ) ? "X" : card.Combat.Trim();
+		var value = gapX || string.IsNullOrWhiteSpace( card?.Combat ) ? "X" : card.Combat.Trim();
 
 		// What the Combat's own target also gets, and crowd control on them.
 		var list = new List<string> { $"{value} {damage}" };
@@ -272,7 +279,9 @@ public static class EffectWriter
 		// "This card gains additional Masteries ..." is fixed at the Fusion Cast, not something that holds on the field.
 		// A card rule that names its own subject ("This card can not declare Combat the turn it was Fusion Cast") prints bare.
 		if ( bare || texts[0].StartsWith( "While ", StringComparison.OrdinalIgnoreCase ) || texts[0].StartsWith( "This card gains additional Masteries" )
-			|| texts[0].StartsWith( "This card can", StringComparison.Ordinal ) || texts[0].StartsWith( "Its ", StringComparison.Ordinal ) )
+			|| texts[0].StartsWith( "This card can", StringComparison.Ordinal ) || texts[0].StartsWith( "Its ", StringComparison.Ordinal )
+			// Ahziael (game v0.8.159): "Only these two effects can put this card on the field", "This card gains its attachments' ...".
+			|| texts[0].StartsWith( "Only these", StringComparison.Ordinal ) || texts[0].StartsWith( "This card gains its attachments'", StringComparison.Ordinal ) )
 			return Sentences( effect.Always );
 		var where = effect.Section switch
 		{
@@ -399,7 +408,7 @@ public static class EffectWriter
 		var cost = string.Join( " and ", costs );
 		// A Cast card's own "Tribute ...:" is its cost as printed; an effect you choose to activate says "you can tribute".
 		if ( cost.Length > 0 && (activated || response || effect.Section is EffectSection.Abyss or EffectSection.Void) && (!cost.StartsWith( "Tribute", StringComparison.Ordinal ) || activated) )
-			cost = (lead.Length == 0 ? "You may " : "you can ") + (cost.StartsWith( "Tribute", StringComparison.Ordinal ) ? "t" + cost[1..] : OracleText.Continue( cost ));
+			cost = (lead.Length == 0 ? "You can " : "you can ") + (cost.StartsWith( "Tribute", StringComparison.Ordinal ) ? "t" + cost[1..] : OracleText.Continue( cost ));
 
 		var head = Join( lead, cost );
 		if ( head.Length == 0 && activated && effect.Section == EffectSection.Hand && effect.Then.Count > 0 )
@@ -430,6 +439,10 @@ public static class EffectWriter
 		if ( activated && effect.Section == EffectSection.Hand && costs.Count == 0 && conditions.Count > 0 && lasting.Length == 0
 			&& Regex.IsMatch( body, "^(Evade|Elude) Cast this card$" ) )
 			return Finish( $"{head}, you can {body} from your hand" );
+		// A Cast card's printed tribute followed by a check on the tributed card reads as two sentences (Kitharas Tribute,
+		// game v0.8.159): "Tribute 1 Select card in your hand. If it has a listed cost of 7 Light Mana ..., Evade Cast ...".
+		if ( !activated && head == cost && cost.StartsWith( "Tribute", StringComparison.Ordinal ) && body.StartsWith( "If ", StringComparison.Ordinal ) )
+			return Finish( $"{head}. {body}" ) + (lasting.Length > 0 ? " " + lasting : "");
 		var text = head == "You can" ? $"You can {OracleText.Continue( body )}"
 			: head.Length > 0 && body.Length > 0 ? $"{head}{(comma ? ", " + OracleText.Continue( body ) : ": " + AfterColon( body ))}" : head + body;
 		if ( text.Length > 0 && lasting.Length > 0 )
@@ -697,6 +710,10 @@ public static class EffectWriter
 			return "Aura";
 		if ( effect.Section == EffectSection.Field && card?.Types.Contains( "Domain" ) == true )
 			return "Domain";
+		// "this card's Hand and tributed effects" (Kitharas Mordiael, game v0.8.159): a Persistent "When this card is
+		// tributed" effect is named by what starts it.
+		if ( effect.Section == EffectSection.Persistent && effect.When.Count == 1 && effect.When[0].Op == "OP_WhenTributed" )
+			return "tributed";
 		return effect.Section.ToString();
 	}
 }
