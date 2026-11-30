@@ -141,9 +141,14 @@ public static class EffectWriter
 			list.Add( also );
 		var controls = new List<string>();
 		var rest = new List<OperationBlock>();
+		var gated = false;
 		foreach ( var op in effect.Then )
 		{
-			if ( who != Who.You && OracleText.ItemWho( op ) == who && OracleText.Item( op ) is { Length: > 0 } item )
+			// After a gate ("if Crescendo counted 4 or more cards:", game v0.8.164) everything reads in its own sentence.
+			gated |= OracleText.Of( op ).TrimEnd().EndsWith( ':' );
+			if ( gated )
+				rest.Add( op );
+			else if ( who != Who.You && OracleText.ItemWho( op ) == who && OracleText.Item( op ) is { Length: > 0 } item )
 				list.Add( item );
 			else if ( who != Who.You && op.Op == "OP_ApplyCrowdControl" && BlockRegistry.Get( op.Op )?.Value( op, "Who" ) == who )
 				controls.Add( OracleText.CrowdControlOn( op, "them" ) );
@@ -325,8 +330,24 @@ public static class EffectWriter
 	/// <summary>An effect that starts on an event or that the player activates: lead, conditions, cost, then what it does.</summary>
 	static string Activated( CardDefinition card, CardEffect effect )
 	{
+		// "You can Enhance Cast this card by tributing 3 of your Shields." (Darkness Enhanced, game v0.8.164): boons pay for it.
+		if ( effect.Then.Count == 1 && effect.Then[0].Op == "OP_EnhanceCast" && effect.Cost.FirstOrDefault( c => c.Op == "OP_TributeBoons" ) is { } boons )
+			return Finish( "You can Enhance Cast this card by " + OracleText.Of( boons ) );
 		if ( effect.Then.Count == 1 && effect.Then[0].Op == "OP_EnhanceCast" )
 			return Finish( "You may " + OracleText.Of( effect.Then[0] ) );
+		// The Oath line (game v0.8.164): "Oath: ...", "Reward: ..." and "Break: ..." each on their own line, in their own colour.
+		if ( effect.Then.FirstOrDefault( o => o.Op == "OP_Oath" ) is { } oath )
+			return OathLine( oath );
+		// "While this card Haunts an enemy, whenever they Cast a card, they take ..." (game v0.8.164): the Haunt leads.
+		if ( effect.If.Any( o => o.Op == "OP_IfHaunting" ) )
+			return Haunting( card, effect );
+		// "While this card is Frozen, at the start of your turn, you gain one 200 Shield." (Permafrost Bastion).
+		if ( effect.If.Any( o => o.Op == "OP_IfFrozen" ) && effect.When.Count > 0 )
+		{
+			var rest = new CardEffect { Section = EffectSection.Hand, When = effect.When, If = effect.If.Where( o => o.Op != "OP_IfFrozen" ).ToList(), Cost = effect.Cost, Then = effect.Then, Always = effect.Always };
+			var said = Activated( card, rest ).TrimEnd( '.' );
+			return Finish( "While this card is Frozen, " + LowerWhen( said ).Replace( ": ", ", ", StringComparison.Ordinal ) );
+		}
 
 		// 'Exclusive Fusion Cast: Reveal this card in your hand and Void 1 "Sirius", 1 "Solstice" and 1 "Selene" card from
 		// your hand, field and/or Abyss, Fusion Cast this card.' (Galacticus Trio, the Astral Dragon, game v0.8.160): an
@@ -407,7 +428,8 @@ public static class EffectWriter
 		if ( fromAura )
 			lead = lead.Length == 0 ? "While this card is your Aura" : $"While this card is your Aura, {LowerWhen( lead )}";
 		// Effects that work from the Abyss or Void say so first, unless the trigger is this card arriving there.
-		if ( effect.Section is EffectSection.Abyss or EffectSection.Void && !effect.When.Any( w => w.Op == "OP_WhenSentTo" ) )
+		// "When an enemy Exorcises this card" happens as the card lands in your Abyss (game v0.8.164).
+		if ( effect.Section is EffectSection.Abyss or EffectSection.Void && !effect.When.Any( w => w.Op is "OP_WhenSentTo" or "OP_WhenExorcised" ) )
 		{
 			// "in your Abyss": only you can use your own card's Abyss effects ("in the Abyss" would read as anyone's, Justin 2026-11-27).
 			var where = $"While this card is in your {effect.Section}";
@@ -422,7 +444,9 @@ public static class EffectWriter
 		if ( costs.Count > 1 && costs[^1].StartsWith( "tribute this card", StringComparison.OrdinalIgnoreCase ) )
 			cost = string.Join( " and ", costs.Take( costs.Count - 1 ) ) + ", then " + OracleText.Continue( costs[^1] );
 		// A Cast card's own "Tribute ...:" is its cost as printed; an effect you choose to activate says "you can tribute".
-		if ( cost.Length > 0 && (activated || response || effect.Section is EffectSection.Abyss or EffectSection.Void) && (!cost.StartsWith( "Tribute", StringComparison.Ordinal ) || activated) )
+		// "When this card arrives on the Battlefield, you can pay 1000 HP: Possess ..." (Stolen Silhouette, game v0.8.164).
+		var arrives = effect.When.Count == 1 && effect.When[0].Op == "OP_WhenArrives";
+		if ( cost.Length > 0 && (activated || response || arrives || effect.Section is EffectSection.Abyss or EffectSection.Void) && (!cost.StartsWith( "Tribute", StringComparison.Ordinal ) || activated) )
 			cost = (lead.Length == 0 ? "You can " : "you can ") + (cost.StartsWith( "Tribute", StringComparison.Ordinal ) ? "t" + cost[1..] : OracleText.Continue( cost ));
 
 		var head = Join( lead, cost );
@@ -476,6 +500,46 @@ public static class EffectWriter
 		return text.Length > 0 ? Finish( text ) : lasting;
 	}
 
+	/// <summary>The colours of the Oath line (Justin, 2026-11-30: navy, petrol and plum, so the three read apart).</summary>
+	public const string OathColor = "#1c2f6e", RewardColor = "#0f5a78", BreakColor = "#7a1f5c";
+
+	/// <summary>"Oath: ...\nReward: ...\nBreak: ...", each word bold in its colour; the Reward and Break are the Oath block's texts.</summary>
+	public static string OathLine( OperationBlock oath )
+	{
+		var block = BlockRegistry.Get<ChaosSpells.Rules.Blocks.OathBlock>();
+		static string Part( string word, string color, string text ) => $"<b><color={color}>{word}:</color></b> {text.Trim()}";
+		var reward = block.Value( oath, "Reward" ).Trim();
+		var broken = block.Value( oath, "Break" ).Trim();
+		return string.Join( "\n", new[]
+		{
+			Part( "Oath", OathColor, block.TaskText( oath ) ),
+			Part( "Reward", RewardColor, reward.Length > 0 ? Finish( reward ) : "nothing." ),
+			Part( "Break", BreakColor, broken.Length > 0 ? Finish( broken ) : "nothing." ),
+		} );
+	}
+
+	/// <summary>
+	/// "While this card Haunts an enemy, ..." (game v0.8.164): a rule ("they can not Select and Draw") or a trigger on the
+	/// haunted enemy ("whenever they Cast a card, they take 100 Spectre damage").
+	/// </summary>
+	static string Haunting( CardDefinition card, CardEffect effect )
+	{
+		const string lead = "While this card Haunts an enemy, ";
+		var rules = effect.Always.Select( OracleText.Of ).Where( t => t.Length > 0 ).Select( t => t.StartsWith( lead, StringComparison.Ordinal ) ? t[lead.Length..] : t ).ToList();
+		var when = effect.When.Select( w => OracleText.Of( w ).TrimEnd( ':' ) ).Where( t => t.Length > 0 ).ToList();
+		var body = Chain( effect.Then, first: true ).TrimStart( ',', ' ' );
+		// "..., they take 100 Spectre damage": the haunted enemy reads on in lower case.
+		if ( body.StartsWith( "They ", StringComparison.Ordinal ) )
+			body = "t" + body[1..];
+		var parts = new List<string>();
+		if ( when.Count > 0 && body.Length > 0 )
+			parts.Add( $"{LowerWhen( string.Join( " or ", when ) )}, {OracleText.Continue( body )}" );
+		else if ( body.Length > 0 )
+			parts.Add( OracleText.Continue( body ) );
+		parts.AddRange( rules );
+		return parts.Count == 0 ? "" : Finish( lead + string.Join( ", and ", parts ) );
+	}
+
 	/// <summary>"if this card is in your hand" and nowhere else: the precondition of a Hand effect.</summary>
 	static bool IsThisCardInHand( OperationBlock op )
 	{
@@ -488,6 +552,8 @@ public static class EffectWriter
 	static readonly HashSet<string> SelfTriggers = new( StringComparer.Ordinal )
 	{
 		"OP_WhenArrives", "OP_WhenLeavesField", "OP_WhenCast", "OP_WhenSentTo", "OP_WhenDiscarded", "OP_WhenTributed", "OP_Activate", "OP_QuickCastResponse",
+		// "When this card Thaws" (game v0.8.164).
+		"OP_WhenThaws",
 	};
 
 	/// <summary>"When this card is Fusion Cast" (Kitharas Devourer): a trigger about this card itself.</summary>
