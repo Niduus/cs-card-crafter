@@ -132,7 +132,8 @@ public static class EffectWriter
 			_ => Who.TargetEnemy,
 		};
 		var target = who == Who.You ? "yourself" : who;
-		var value = gapX || string.IsNullOrWhiteSpace( card?.Combat ) ? "X" : card.Combat.Trim();
+		// "Combat: X ... (X = 500 + the damage this card's Guard took since your last turn)" (Shaang, game v0.8.160).
+		var value = gapX || string.IsNullOrWhiteSpace( card?.Combat ) || card.Combat.Trim() == "0" && combatNotes.Any( n => n.StartsWith( "(X =" ) ) ? "X" : card.Combat.Trim();
 
 		// What the Combat's own target also gets, and crowd control on them.
 		var list = new List<string> { $"{value} {damage}" };
@@ -327,6 +328,17 @@ public static class EffectWriter
 		if ( effect.Then.Count == 1 && effect.Then[0].Op == "OP_EnhanceCast" )
 			return Finish( "You may " + OracleText.Of( effect.Then[0] ) );
 
+		// 'Exclusive Fusion Cast: Reveal this card in your hand and Void 1 "Sirius", 1 "Solstice" and 1 "Selene" card from
+		// your hand, field and/or Abyss, Fusion Cast this card.' (Galacticus Trio, the Astral Dragon, game v0.8.160): an
+		// Exclusive Fusion Cast with no materials names what it pays after the reveal.
+		if ( effect.Then.Count == 1 && effect.Then[0].Op == "OP_FusionCastSelf" && effect.Cost.Count > 0
+			&& BlockRegistry.Get( "OP_FusionCastSelf" ) is { } fuse && fuse.Value( effect.Then[0], "Exclusive" ) == "true"
+			&& fuse.Text( effect.Then[0] ) is var fusion && fusion.EndsWith( "Reveal this card in your hand, Fusion Cast this card", StringComparison.Ordinal ) )
+		{
+			var paid = string.Join( " and ", effect.Cost.Select( c => OracleText.Continue( OracleText.Of( c ).TrimEnd( ':' ) ) ).Where( t => t.Length > 0 ) );
+			return Finish( fusion.Replace( "in your hand, Fusion Cast", $"in your hand and {paid}, Fusion Cast" ) );
+		}
+
 		var when = effect.When.Where( w => w.Op != "OP_Activate" ).Select( w => OracleText.Of( w ).TrimEnd( ':' ) ).Where( t => t.Length > 0 ).ToList();
 		var activated = effect.When.Any( w => w.Op == "OP_Activate" );
 		var costs = effect.Cost.Select( c => OracleText.Of( c ).TrimEnd( ':' ) ).Where( t => t.Length > 0 ).ToList();
@@ -406,6 +418,9 @@ public static class EffectWriter
 
 		// Costs are optional when you choose to activate, or to answer a trigger ("you can Void this card").
 		var cost = string.Join( " and ", costs );
+		// "detach 1 attachment from a card you control, then tribute this card" (Grandmaster of the Abyssal Seal, game v0.8.160).
+		if ( costs.Count > 1 && costs[^1].StartsWith( "tribute this card", StringComparison.OrdinalIgnoreCase ) )
+			cost = string.Join( " and ", costs.Take( costs.Count - 1 ) ) + ", then " + OracleText.Continue( costs[^1] );
 		// A Cast card's own "Tribute ...:" is its cost as printed; an effect you choose to activate says "you can tribute".
 		if ( cost.Length > 0 && (activated || response || effect.Section is EffectSection.Abyss or EffectSection.Void) && (!cost.StartsWith( "Tribute", StringComparison.Ordinal ) || activated) )
 			cost = (lead.Length == 0 ? "You can " : "you can ") + (cost.StartsWith( "Tribute", StringComparison.Ordinal ) ? "t" + cost[1..] : OracleText.Continue( cost ));
@@ -415,12 +430,23 @@ public static class EffectWriter
 			head = "You can";
 		var body = Chain( effect.Then, first: true ).TrimStart( ',', ' ' );
 		var lasting = Sentences( effect.Always );
+		// "you can reveal this card in your hand: ..." answers (Shaang's Intercept, Enter the Ruine State, game v0.8.160).
+		if ( response && costs.Count == 0 && EffectEngine.ResponseFrom( effect ) == "Reveal" && head.Length > 0 && body.Length > 0 )
+		{
+			const string attach = "Attach this card to that card: ";
+			var answer = body.StartsWith( attach, StringComparison.Ordinal )
+				? $"{head}, you can reveal this card and attach it to that card: {AfterColon( body[attach.Length..] )}"
+				: $"{head}, you can reveal this card in your hand: {AfterColon( body )}";
+			return (EffectEngine.AnswersTeamTargets( effect ) ? "Intercept: " : "") + Finish( answer ) + (lasting.Length > 0 ? " " + lasting : "");
+		}
 		// "If this card is tributed, Evade Cast this card": an "If ..." trigger with nothing to pay reads on with a comma,
 		// as the game's cards print it (Kitharas Mordiael).
 		var comma = !activated && costs.Count == 0 && conditions.Count == 0 && when.Count == 1 && lead.StartsWith( "If ", StringComparison.Ordinal )
 			// "When this card arrives on the Battlefield, you can attach ..." (Kitharas Consumer): an optional step reads on with a comma.
 			|| !activated && !response && costs.Count == 0 && conditions.Count == 0 && when.Count == 1 && lead.StartsWith( "When this card", StringComparison.Ordinal )
-				&& body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase );
+				&& body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase )
+			// "When this card is Fusion Cast, Seal 1 Reality." (Shaang, game v0.8.160).
+			|| !activated && !response && costs.Count == 0 && conditions.Count == 0 && effect.When.Count == 1 && IsSelfFusionCast( effect.When[0] );
 		// An optional effect with nothing to pay says "you can" before what it does ("While this card is your Aura, you can ...").
 		if ( fromAura && costs.Count == 0 && conditions.Count == 0 && head.Length > 0 && body.Length > 0 )
 			return Finish( $"{head}, you can {OracleText.Continue( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
@@ -431,7 +457,7 @@ public static class EffectWriter
 		// A Hand effect with nothing to pay that doesn't use this card itself is activated by revealing it (Kitharas
 		// Mordiael, Umbra, the Ruler of Rulers): "You can reveal this card in your hand: Select and Draw 1 ...".
 		// A "Choose one" counts only its own lead-in: its options may use this card (Umbra's Fusion Cast option).
-		var lead_in = body.StartsWith( "Choose one", StringComparison.OrdinalIgnoreCase ) ? "" : body;
+		var lead_in = body.StartsWith( "Choose one", StringComparison.OrdinalIgnoreCase ) ? "" : body.Replace( "attach this card to it as material", "" );
 		if ( head == "You can" && !lead_in.Contains( "this card", StringComparison.OrdinalIgnoreCase ) )
 			return Finish( $"You can reveal this card in your hand: {AfterColon( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
 		// A Hand effect that casts this card itself once its condition holds reads as a permission (Sin, Kitharas
@@ -532,7 +558,10 @@ public static class EffectWriter
 		}
 		// A block that opens its own sentence ("Then, if you do not control another "Kitharas" card, Void this card")
 		// ends the one before it rather than stacking a second "Then".
-		var own = parts.Count < 2 ? -1 : parts.FindIndex( 1, p => p.StartsWith( "Then, " ) );
+		// "If you do, for the next 6 Rounds ..." (the Creation Dragons, game v0.8.161) opens its own sentence too.
+		// "Then you heal 125 per ..." (The Love of Two Knights) and "If a "Creation Dragon" card is on the field, ..."
+		// (Shurigana, the First Hatchling, game v0.8.160) as well.
+		var own = parts.Count < 2 ? -1 : parts.FindIndex( 1, p => p.StartsWith( "Then, " ) || p.StartsWith( "If you do, " ) || p.StartsWith( "Then you " ) || p.StartsWith( "If ", StringComparison.Ordinal ) );
 		if ( own > 0 )
 			return Finish( Chain( parts.Take( own ), first ) ) + " " + Chain( parts.Skip( own ), true ).TrimStart( ',', ' ' );
 		var text = "";
@@ -649,17 +678,33 @@ public static class EffectWriter
 			// Abyss effects, once per Conflict'.
 			var choices = all.Where( e => e.Section == EffectSection.Option ).Select( e => ChoiceHolder( card, e ) ).Where( e => e is not null )
 				.Select( e => SectionName( card, e ) ).Distinct().ToList();
-			var effects = all.Where( e => e.Section != EffectSection.Option ).ToList();
+			// An effect printed under its own ability name ("Intercept: When an enemy ...", Shaang) is named by it:
+			// "You can only activate this card's Intercept once per Conflict and its Field effect once per turn."
+			var abilities = all.Where( e => e.Section != EffectSection.Option ).Select( AbilityName ).Where( n => n is not null ).Distinct().ToList();
+			var effects = all.Where( e => e.Section != EffectSection.Option && AbilityName( e ) is null ).ToList();
 			var names = effects.Select( e => SectionName( card, e ) ).Distinct().ToList();
 			var noun = effects.Count == 1 ? "effect" : "effects";
 			// A limit every copy shares (Usage scope "Same name") names the card: 'You can only activate "Carnage"'s Aura and
 			// Abyss effects once per Conflict.' (Justin 2026-11-27).
 			var shared = all.Count > 0 && all.All( e => e.UsageScope == EffectUsageScope.SameName );
 			var owner = parts.Count == 0 && !self ? (shared ? $"\"{card.Name}\"'s" : "this card's") : "its";
+			if ( abilities.Count > 0 && choices.Count == 0 && !self )
+			{
+				var named = names.Count == 0 ? Series( abilities ) : $"{Series( abilities )} and {Series( names )} {noun}";
+				parts.Add( $"{owner} {named} once per {per}" );
+				continue;
+			}
 			if ( choices.Count > 0 && !self )
 			{
 				var each = $"each of {owner} {Series( choices )} effect choices";
 				parts.Add( names.Count == 0 ? $"{each} once per {per}" : $"{each}, and its {Series( names )} {noun}, once per {per}" );
+				continue;
+			}
+			// A Cast or Quick Cast card whose limit every copy shares: 'You can only activate 1 "Recreation of a Creation
+			// Dragon" per Conflict.' (game v0.8.160).
+			if ( self && names.Count == 0 && parts.Count == 0 && card.Effects.Where( e => IsSelf( card, e ) ).All( e => e.UsageScope == EffectUsageScope.SameName ) )
+			{
+				parts.Add( $"1 \"{card.Name}\" per {per}" );
 				continue;
 			}
 			var what = self
@@ -668,6 +713,13 @@ public static class EffectWriter
 			parts.Add( $"{what} once per {per}" );
 		}
 		return $"You can only activate {Series( parts )}.";
+	}
+
+	/// <summary>The ability name an effect's text opens with ("Intercept: ..."), or null. Combat lines are not abilities.</summary>
+	static string AbilityName( CardEffect effect )
+	{
+		var m = System.Text.RegularExpressions.Regex.Match( effect.Text ?? "", @"^([A-Z][A-Za-z]+):\s" );
+		return m.Success && m.Groups[1].Value is not ("Combat" or "Agnostic" or "Bound" or "Exclusive") ? m.Groups[1].Value : null;
 	}
 
 	/// <summary>
@@ -714,6 +766,9 @@ public static class EffectWriter
 		// tributed" effect is named by what starts it.
 		if ( effect.Section == EffectSection.Persistent && effect.When.Count == 1 && effect.When[0].Op == "OP_WhenTributed" )
 			return "tributed";
+		// "this card's Exclusive Fusion Cast once per turn" (Galacticus Trio, the Astral Dragon, game v0.8.160; Siaenar).
+		if ( effect.Then.Any( o => o.Op == "OP_FusionCastSelf" && o.Params.GetValueOrDefault( "Exclusive" ) == "true" ) )
+			return "Exclusive Fusion Cast";
 		return effect.Section.ToString();
 	}
 }

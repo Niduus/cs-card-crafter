@@ -610,6 +610,8 @@ public sealed partial class MainViewModel : ObservableObject
 		.Where( k => !k.Value.Contains( "Mend protects from Crowd Control", StringComparison.Ordinal )
 			// Exclusive Fusion Cast labels an effect: it is the Exclusive option on the "Fusion Cast this card" block.
 			&& k.Key is not ("Crowd Control" or "Healing" or "Overhealing" or "Detonate" or "Exclusive Fusion Cast")
+			// Intercept labels a response, and Seal / Reality are what the "Seal 1 Reality" block does (Shaang, game v0.8.160).
+			&& k.Key is not ("Intercept" or "Seal" or "Reality")
 			// Immunity is a Gain keyword (Justin, 2026-11-28): a player gains it in an effect, never a card keyword.
 			&& !CsCardCrafter.Core.Text.KeywordLine.IsGainKeyword( k.Key ) )
 		.Select( k => new KeywordOption( k.Key, k.Value ) )

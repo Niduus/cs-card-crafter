@@ -83,7 +83,8 @@ public static class OracleText
 			"OP_DoubleCombatVsMastery" => block.Value( op, "Mastery" ) == DoubleVsMasteryBlock.ThisCards
 				? "(x2 if their Mastery is one of this card's Masteries)"
 				: $"(x2 if their Mastery is {Mastery( block.Value( op, "Mastery" ) ).Trim()})",
-			"OP_CombatX" => $"(X = {block.Value( op, "Base" )} + {block.Value( op, "Per" )} per {Mastery( block.Value( op, "Mastery" ) )}card on every field and in every Abyss)",
+			// "(X = 400 + 50 per Embraced card in every Abyss)" (Grandmaster of the Abyssal Seal, game v0.8.160).
+			"OP_CombatX" => $"(X = {block.Value( op, "Base" )} + {block.Value( op, "Per" )} per {Mastery( block.Value( op, "Mastery" ) )}card {block.Value( op, "Where" )})",
 			// "(+200 per Mend you have)" (Sphinx of the Unspoken Riddle) counts your own.
 			"OP_CombatPerDefender" => $"+{block.Value( op, "Amount" )} per {block.Value( op, "Per" )} {(block.Value( op, "Whose" ) == "you" ? "you" : "they")} have",
 			_ => block.Text( op ),
@@ -102,7 +103,8 @@ public static class OracleText
 	/// <summary>"+1000 per non-Fusion "Yharon" card on your field and in your Abyss", "+50 per attached card", "+60 per card revealed during its Fusion Cast".</summary>
 	static string CombatPerCount( Block block, OperationBlock op )
 	{
-		var each = $"+{block.Value( op, "Amount" )} per ";
+		// "+600 per differently named non-Fusion "Yharon" card" (Yharim the Fallen, game v0.8.161): copies of one name count once.
+		var each = $"+{block.Value( op, "Amount" )} per {Flag( block, op, "Distinct", "differently named" )}";
 		// "+100 per Death card in your Abyss" (Charon the Unpaid Ferryman): cards of a Mastery.
 		var mastery = block.Value( op, "Mastery" ) is { Length: > 0 } m ? Mastery( m ).Trim() + " " : "";
 		var card = $"{Flag( block, op, "NonFusion", "non-Fusion" )}{Flag( block, op, "Duo", "Duo-Mastery" )}{mastery}{Named( block, op )}card";
@@ -121,6 +123,9 @@ public static class OracleText
 	/// <summary>"you have a non-Fusion "Kitharas" Damage type card on the field or in your hand".</summary>
 	static string HaveCard( Block block, OperationBlock op )
 	{
+		// 'anyone controls a "Creation Dragon" card' (Recreation of a Creation Dragon, game v0.8.160).
+		if ( block.Value( op, "Where" ) == ChaosSpells.Rules.Blocks.IfHaveCardBlock.AnyoneControls )
+			return block.Text( op );
 		var type = block.Value( op, "Type" ) is { Length: > 0 } t ? t + " type " : "";
 		var where = block.Value( op, "Where" ) == "Abyss" ? "in your Abyss" : "on the field or in your hand";
 		const string article = "a"; // printed cards say "a" whether or not this card itself counts
@@ -154,7 +159,9 @@ public static class OracleText
 		if ( name.Length > 0 && name.Split( '|' ).All( n => n.Trim().Contains( ' ' ) ) && kind.Length == 0 && mentions.Length == 0 && distinct.Length == 0 && block.Value( op, "Duo" ) != "true" )
 			return $"Select and Draw {block.Value( op, "Amount" )} {string.Join( " or ", name.Split( '|' ).Select( n => $"\"{n.Trim()}\"" ) )} from {pile}{except}";
 		// "1 card with a listed cost of 7 Light Mana" (Kitharas Umbella, game v0.8.140).
-		var cost = block.Number( op, "ExactLight" ) > 0 ? $" with a listed cost of {block.Number( op, "ExactLight" )} Light Mana" : "";
+		var cost = block.Number( op, "ExactLight" ) > 0 ? $" with a listed cost of {block.Number( op, "ExactLight" )} Light Mana"
+			// "1 Embraced card with a listed cost of 6 or less Light Mana" (Grandmaster of the Abyssal Seal, game v0.8.160).
+			: block.Number( op, "MaxLight" ) > 0 ? $" with a listed cost of {block.Number( op, "MaxLight" )} or less Light Mana" : "";
 		var main = $"Select and Draw {block.Value( op, "Amount" )} {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}card{cost}{distinct}{mentions} from {pile}{except}";
 		// Umbra (game v0.8.103): '; if you have none, Select and Draw 1 card from your Side Deck instead and take 700 True Damage'.
 		if ( block.Value( op, "Fallback" ) == "true" )

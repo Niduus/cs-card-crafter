@@ -536,6 +536,26 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Shaang and the lore cards v2 (Justin, 2026-11-30, game v0.8.160): Guard, Intercept, Seal 1 Reality, the Ruine
+	/// State, the partner Evade Cast, the reveal-or-on-field Mana gain and the Rounds Mastery lock. The writer makes each
+	/// effect's words, and the card's text (with its limit line) is the writer's.
+	/// </summary>
+	[Theory]
+	[InlineData( "Shaang the Defender of all Realities" )]
+	[InlineData( "Enter the Ruine State" )]
+	[InlineData( "The Love of Two Knights" )]
+	[InlineData( "Shurigana, the First Hatchling" )]
+	[InlineData( "Baby Yharon" )]
+	[InlineData( "Grandmaster of the Abyssal Seal" )]
+	public void LoreV2WritesItsText( string name )
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == name );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations && e.Section is not (EffectSection.Keyword or EffectSection.Flavor) ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ) );
+	}
+
+	/// <summary>
 	/// The Kitharas v3 review (game v0.8.159): Bound, Exclusive Fusion Cast with 2 or 3 Kitharas Fusions, the duos'
 	/// Elude Cast from the hand, Ahziael gaining its attachments' keywords. The writer makes the rebuilt effects' words
 	/// (Abyss and Persistent effects keep their typed wording, as in the redesign test above).

@@ -28,7 +28,7 @@ public static class KeywordLine
 	static bool IsCardKeyword( string name ) =>
 		CardKeywords.Glossary.TryGetValue( name, out var meaning )
 		&& !meaning.Contains( "Mend protects from Crowd Control", StringComparison.Ordinal )
-		&& name is not ("Crowd Control" or "Healing" or "Overhealing" or "Detonate")
+		&& name is not ("Crowd Control" or "Healing" or "Overhealing" or "Detonate" or "Intercept" or "Seal" or "Reality")
 		&& !IsGainKeyword( name );
 
 	/// <summary>
@@ -76,6 +76,8 @@ public static class KeywordLine
 		"Lifesteal" when card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealPercent}%",
 		"Lifesteal" when card.LifestealFlat > 0 => $"Lifesteal: {card.LifestealFlat}",
 		"Sturdy" or "Rooted" or "Sanctified" or "Tethered" => Usages( card, keyword ),
+		// "Guard 725" (Shaang, game v0.8.160): the card's "guardAmount" setting.
+		"Guard" => "Guard " + (card.KeywordParams?.GetValueOrDefault( "guardAmount" ) is { Length: > 0 } g ? g : "725"),
 		_ => keyword,
 	};
 
@@ -93,6 +95,12 @@ public static class KeywordLine
 		card.KeywordParams ??= new();
 		foreach ( var (keyword, text) in line )
 		{
+			// "Guard 900" typed in the line is the card's Guard amount (Shaang, game v0.8.160).
+			if ( keyword == "Guard" && Regex.Match( text, @"Guard\s+(\d+)", RegexOptions.IgnoreCase ) is { Success: true } guard )
+			{
+				card.KeywordParams["guardAmount"] = guard.Groups[1].Value;
+				continue;
+			}
 			if ( keyword is not ("Sturdy" or "Rooted" or "Sanctified" or "Tethered") )
 				continue;
 			var match = Regex.Match( text, @"(\d+)\s+Usages?", RegexOptions.IgnoreCase );
