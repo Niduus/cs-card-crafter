@@ -327,6 +327,17 @@ public static class EffectWriter
 		if ( effect.Then.Count == 1 && effect.Then[0].Op == "OP_EnhanceCast" )
 			return Finish( "You may " + OracleText.Of( effect.Then[0] ) );
 
+		// 'Exclusive Fusion Cast: Reveal this card in your hand and Void 1 "Sirius", 1 "Solstice" and 1 "Selene" card from
+		// your hand, field and/or Abyss, Fusion Cast this card.' (Galacticus Trio, the Astral Dragon, game v0.8.160): an
+		// Exclusive Fusion Cast with no materials names what it pays after the reveal.
+		if ( effect.Then.Count == 1 && effect.Then[0].Op == "OP_FusionCastSelf" && effect.Cost.Count > 0
+			&& BlockRegistry.Get( "OP_FusionCastSelf" ) is { } fuse && fuse.Value( effect.Then[0], "Exclusive" ) == "true"
+			&& fuse.Text( effect.Then[0] ) is var fusion && fusion.EndsWith( "Reveal this card in your hand, Fusion Cast this card", StringComparison.Ordinal ) )
+		{
+			var paid = string.Join( " and ", effect.Cost.Select( c => OracleText.Continue( OracleText.Of( c ).TrimEnd( ':' ) ) ).Where( t => t.Length > 0 ) );
+			return Finish( fusion.Replace( "in your hand, Fusion Cast", $"in your hand and {paid}, Fusion Cast" ) );
+		}
+
 		var when = effect.When.Where( w => w.Op != "OP_Activate" ).Select( w => OracleText.Of( w ).TrimEnd( ':' ) ).Where( t => t.Length > 0 ).ToList();
 		var activated = effect.When.Any( w => w.Op == "OP_Activate" );
 		var costs = effect.Cost.Select( c => OracleText.Of( c ).TrimEnd( ':' ) ).Where( t => t.Length > 0 ).ToList();
@@ -662,6 +673,13 @@ public static class EffectWriter
 				parts.Add( names.Count == 0 ? $"{each} once per {per}" : $"{each}, and its {Series( names )} {noun}, once per {per}" );
 				continue;
 			}
+			// A Cast or Quick Cast card whose limit every copy shares: 'You can only activate 1 "Recreation of a Creation
+			// Dragon" per Conflict.' (game v0.8.160).
+			if ( self && names.Count == 0 && parts.Count == 0 && card.Effects.Where( e => IsSelf( card, e ) ).All( e => e.UsageScope == EffectUsageScope.SameName ) )
+			{
+				parts.Add( $"1 \"{card.Name}\" per {per}" );
+				continue;
+			}
 			var what = self
 				? (names.Count == 0 ? "this card" : $"this card and its {Series( names )} {noun}")
 				: $"{owner} {Series( names )} {noun}";
@@ -714,6 +732,9 @@ public static class EffectWriter
 		// tributed" effect is named by what starts it.
 		if ( effect.Section == EffectSection.Persistent && effect.When.Count == 1 && effect.When[0].Op == "OP_WhenTributed" )
 			return "tributed";
+		// "this card's Exclusive Fusion Cast once per turn" (Galacticus Trio, the Astral Dragon, game v0.8.160; Siaenar).
+		if ( effect.Then.Any( o => o.Op == "OP_FusionCastSelf" && o.Params.GetValueOrDefault( "Exclusive" ) == "true" ) )
+			return "Exclusive Fusion Cast";
 		return effect.Section.ToString();
 	}
 }
