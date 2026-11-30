@@ -494,4 +494,18 @@ public class CardFileTests
 		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
 		Assert.Equal( "Series", CsCardCrafter.Core.Cards.GameFolder.CollectionFor( card ) );
 	}
+
+	/// <summary>
+	/// Amblawhale (Justin's Spirit, 2026-11-30, game v0.8.148): the Void from your hand as a cost, the draw that shares
+	/// a Mastery with the Voided card, and the lock to that Mastery for the rest of the turn.
+	/// </summary>
+	[Fact]
+	public void AmblawhaleWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Amblawhale" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+		Assert.Equal( "Spirit", CsCardCrafter.Core.Cards.GameFolder.CollectionFor( card ) );
+	}
 }
