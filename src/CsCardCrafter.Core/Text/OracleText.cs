@@ -103,7 +103,8 @@ public static class OracleText
 	/// <summary>"+1000 per non-Fusion "Yharon" card on your field and in your Abyss", "+50 per attached card", "+60 per card revealed during its Fusion Cast".</summary>
 	static string CombatPerCount( Block block, OperationBlock op )
 	{
-		var each = $"+{block.Value( op, "Amount" )} per ";
+		// "+600 per differently named non-Fusion "Yharon" card" (Yharim the Fallen, game v0.8.161): copies of one name count once.
+		var each = $"+{block.Value( op, "Amount" )} per {Flag( block, op, "Distinct", "differently named" )}";
 		// "+100 per Death card in your Abyss" (Charon the Unpaid Ferryman): cards of a Mastery.
 		var mastery = block.Value( op, "Mastery" ) is { Length: > 0 } m ? Mastery( m ).Trim() + " " : "";
 		var card = $"{Flag( block, op, "NonFusion", "non-Fusion" )}{Flag( block, op, "Duo", "Duo-Mastery" )}{mastery}{Named( block, op )}card";
