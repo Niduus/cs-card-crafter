@@ -98,6 +98,8 @@ public sealed class GameFolder
 		// "Fusion Cast 1 non-Exclusive Fusion Cast card" (Siaenar) shows a recipe per Fusion card it may cast.
 		var pool = sorted.Select( c => c.Card ).Where( c => c.IsPlayable ).ToList();
 		ChaosSpells.Rules.FusionRecipe.HostPool = () => pool;
+		// 'Select and Draw 1 "Kitharas Mordiael"' names a card; '1 "Thousand Eyed" card' names a series (game v0.8.179).
+		Text.OracleText.CardNames = sorted.Select( c => c.Card.Name ).ToHashSet( StringComparer.OrdinalIgnoreCase );
 		return sorted;
 	}
 
