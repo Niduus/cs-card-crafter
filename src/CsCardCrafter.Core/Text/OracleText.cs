@@ -28,7 +28,7 @@ public static class OracleText
 			"OP_Heal" => $"{Subject( block.Value( op, "Who" ) )} {Verb( block.Value( op, "Who" ), "heal" )} {block.Value( op, "Amount" )}",
 			// "When this card Thaws, you can detach any number of attachments from this card: deal X ..." (Glacier-Sealed Titan).
 			"OP_DetachAnyNumber" => "you can detach any number of attachments from this card:",
-			// "deal X Ice damage to all enemies (X = 500 per detached card)" (Glacier-Sealed Titan, game v0.8.168).
+			// "deal X Ice damage to all enemies (X = 500 per detached card)" (Glacier-Sealed Titan, game v0.8.169).
 			"OP_DealDamage" when block.Value( op, "Amount" ) == "that many" && block.Number( op, "Per" ) > 1 =>
 				$"Deal X {Mastery( block.Value( op, "Mastery" ) )}damage to {Object( block.Value( op, "Who" ) )} (X = {block.Value( op, "Per" )} per detached card)",
 			"OP_DealDamage" => $"Deal {block.Value( op, "Amount" )} {Mastery( block.Value( op, "Mastery" ) )}damage to {Object( block.Value( op, "Who" ) )}",
@@ -91,7 +91,7 @@ public static class OracleText
 			// "(X = 400 + 50 per Embraced card in every Abyss)" (Grandmaster of the Abyssal Seal, game v0.8.160).
 			"OP_CombatX" => $"(X = {block.Value( op, "Base" )} + {block.Value( op, "Per" )} per {Mastery( block.Value( op, "Mastery" ) )}card {block.Value( op, "Where" )})",
 			// "(+200 per Mend you have)" (Sphinx of the Unspoken Riddle) counts your own.
-			// "+150 per card Haunting them" (The Mourning Choir, game v0.8.168).
+			// "+150 per card Haunting them" (The Mourning Choir, game v0.8.169).
 			"OP_CombatPerDefender" when block.Value( op, "Per" ) == ChaosSpells.Rules.Blocks.CombatPerDefenderBlock.Haunting => block.Text( op ).Trim( '(', ')' ),
 			"OP_CombatPerDefender" => $"+{block.Value( op, "Amount" )} per {block.Value( op, "Per" )} {(block.Value( op, "Whose" ) == "you" ? "you" : "they")} have",
 			_ => block.Text( op ),
@@ -117,7 +117,7 @@ public static class OracleText
 		var card = $"{Flag( block, op, "NonFusion", "non-Fusion" )}{Flag( block, op, "Duo", "Duo-Mastery" )}{mastery}{Named( block, op )}card";
 		return block.Value( op, "Where" ) switch
 		{
-			// "+400 per card you Possess" (Marionette Sovereign, game v0.8.168).
+			// "+400 per card you Possess" (Marionette Sovereign, game v0.8.169).
 			CombatPerCountBlock.Possessed => each + "card you Possess",
 			CombatPerCountBlock.Attached => each + "attached " + card,
 			CombatPerCountBlock.Revealed => each + card + " revealed during its Fusion Cast",
@@ -171,7 +171,9 @@ public static class OracleText
 		var cost = block.Number( op, "ExactLight" ) > 0 ? $" with a listed cost of {block.Number( op, "ExactLight" )} Light Mana"
 			// "1 Embraced card with a listed cost of 6 or less Light Mana" (Grandmaster of the Abyssal Seal, game v0.8.160).
 			: block.Number( op, "MaxLight" ) > 0 ? $" with a listed cost of {block.Number( op, "MaxLight" )} or less Light Mana" : "";
-		var main = $"Select and Draw {block.Value( op, "Amount" )} {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}card{cost}{distinct}{mentions} from {pile}{except}";
+		// "1 card with Crescendo" (Overture of Souls, game v0.8.169).
+		var keyword = block.Value( op, "Keyword" ) is { Length: > 0 } kw ? $" with {kw}" : "";
+		var main = $"Select and Draw {block.Value( op, "Amount" )} {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}card{keyword}{cost}{distinct}{mentions} from {pile}{except}";
 		// Umbra (game v0.8.103): '; if you have none, Select and Draw 1 card from your Side Deck instead and take 700 True Damage'.
 		if ( block.Value( op, "Fallback" ) == "true" )
 		{
@@ -203,14 +205,14 @@ public static class OracleText
 		// 'using 1 "Knight" and 1 "Dragon" card from your hand or field as materials' (The All-Inspiring Nyxara, game v0.8.68),
 		// the form Ahziael prints ("using 1 Fire and 1 Crimson card from your hand as materials").
 		var names = block.Value( op, "Names" ).Split( ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries ).ToList();
-		// The Fusion blend set (game v0.8.168): "1 card with Incubate", "1 Frozen card you control", "1 Blade, Shield,
+		// The Fusion blend set (game v0.8.169): "1 card with Incubate", "1 Frozen card you control", "1 Blade, Shield,
 		// Mantle or Trap type card", "2 Shadow and/or Spectre cards", materials from your hand or Abyss.
 		if ( block.Value( op, "Kinds" ).Trim().Length > 0 || block.Value( op, "MaterialsFrom" ) == "Hand or Abyss"
 			|| block.Value( op, "Masteries" ).Contains( '/' ) || (block.Number( op, "Count" ) > 0 && block.Value( op, "Masteries" ).Trim().Length > 0) )
 			return BlendedMaterials( block, op, names );
 		if ( names.Count > 0 || block.Value( op, "MaterialsFrom" ) == "Hand or Field" )
 		{
-			// Names before Masteries: 'using 1 "Dragon" and 1 Ice card' (Frostbrood Wyrm, game v0.8.168).
+			// Names before Masteries: 'using 1 "Dragon" and 1 Ice card' (Frostbrood Wyrm, game v0.8.169).
 			var each = names.Select( Block.QuotedNames ).Concat( block.Value( op, "Masteries" ).Split( ',', '/' ).Select( m => Mastery( m.Trim() ).Trim() ).Where( m => m.Length > 0 ) )
 				.Select( n => "1 " + n ).ToList();
 			var where = block.Value( op, "MaterialsFrom" ) == "Hand or Field" ? "your hand or field" : "your hand";
@@ -248,7 +250,7 @@ public static class OracleText
 	/// <summary>
 	/// 'using 1 card with Incubate and 1 Life card from your hand as materials', 'using 2 cards with Haunt from your hand or
 	/// Abyss', 'using 2 Shadow and/or Spectre cards', 'using 1 Frozen card you control and 1 Ice card from your hand',
-	/// 'using 1 Shadow card and 1 other card' (the Fusion blend set, game v0.8.168). Kinds come first, then Masteries,
+	/// 'using 1 Shadow card and 1 other card' (the Fusion blend set, game v0.8.169). Kinds come first, then Masteries,
 	/// names and other cards; the same material twice reads "2 cards with Haunt".
 	/// </summary>
 	static string BlendedMaterials( Block block, OperationBlock op, List<string> names )
@@ -359,6 +361,9 @@ public static class OracleText
 		var mastery = Mastery( block.Value( op, "Mastery" ) );
 		var what = $"{count} {size}{mastery}{noun}";
 		var text = Gains( who ) ? $"{Subject( who )} {Verb( who, "gain" )} {what}" : $"Give {what} to {Object( who )}";
+		// "You gain one 1000 Shield, or two 1000 Shields if your HP is 50% or less of your max HP" (Spectral Bulwark, game v0.8.169).
+		if ( block.Value( op, "LowCount" ) is { Length: > 0 } low && block.Value( op, "LowHealth" ) is { Length: > 0 } lowHp )
+			text += $", or {low} {size}{mastery}{BoonNoun( kind, low != "1" )} if your HP is {lowHp}% or less of your max HP";
 		// "If you have 50% HP or less, you gain one 500 Crimson damage Blade" (the block checks its caster's HP).
 		return block.Value( op, "IfHealthAtMost" ) is { Length: > 0 } atMost ? $"If you have {atMost}% HP or less, {text}" : text;
 	}
@@ -534,6 +539,9 @@ public static class OracleText
 			return text;
 		if ( text.StartsWith( "Select and Draw", StringComparison.Ordinal ) )
 			return text;
+		// "..., then for the rest of this turn, ..." (Overture of Souls, game v0.8.169).
+		if ( text.StartsWith( "For the rest of ", StringComparison.Ordinal ) )
+			return "f" + text[1..];
 		var first = text.Split( ' ', 2 )[0];
 		return PlainVerbs.Contains( first ) ? char.ToLower( text[0], CultureInfo.InvariantCulture ) + text[1..] : text;
 	}
