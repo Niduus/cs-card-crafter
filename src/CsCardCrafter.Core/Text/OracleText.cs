@@ -162,7 +162,9 @@ public static class OracleText
 		var cost = block.Number( op, "ExactLight" ) > 0 ? $" with a listed cost of {block.Number( op, "ExactLight" )} Light Mana"
 			// "1 Embraced card with a listed cost of 6 or less Light Mana" (Grandmaster of the Abyssal Seal, game v0.8.160).
 			: block.Number( op, "MaxLight" ) > 0 ? $" with a listed cost of {block.Number( op, "MaxLight" )} or less Light Mana" : "";
-		var main = $"Select and Draw {block.Value( op, "Amount" )} {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}card{cost}{distinct}{mentions} from {pile}{except}";
+		// "1 card with Crescendo" (Overture of Souls, game v0.8.168).
+		var keyword = block.Value( op, "Keyword" ) is { Length: > 0 } kw ? $" with {kw}" : "";
+		var main = $"Select and Draw {block.Value( op, "Amount" )} {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}card{keyword}{cost}{distinct}{mentions} from {pile}{except}";
 		// Umbra (game v0.8.103): '; if you have none, Select and Draw 1 card from your Side Deck instead and take 700 True Damage'.
 		if ( block.Value( op, "Fallback" ) == "true" )
 		{
@@ -293,6 +295,9 @@ public static class OracleText
 		var mastery = Mastery( block.Value( op, "Mastery" ) );
 		var what = $"{count} {size}{mastery}{noun}";
 		var text = Gains( who ) ? $"{Subject( who )} {Verb( who, "gain" )} {what}" : $"Give {what} to {Object( who )}";
+		// "You gain one 1000 Shield, or two 1000 Shields if your HP is 50% or less of your max HP" (Spectral Bulwark, game v0.8.168).
+		if ( block.Value( op, "LowCount" ) is { Length: > 0 } low && block.Value( op, "LowHealth" ) is { Length: > 0 } lowHp )
+			text += $", or {low} {size}{mastery}{BoonNoun( kind, low != "1" )} if your HP is {lowHp}% or less of your max HP";
 		// "If you have 50% HP or less, you gain one 500 Crimson damage Blade" (the block checks its caster's HP).
 		return block.Value( op, "IfHealthAtMost" ) is { Length: > 0 } atMost ? $"If you have {atMost}% HP or less, {text}" : text;
 	}
@@ -468,6 +473,9 @@ public static class OracleText
 			return text;
 		if ( text.StartsWith( "Select and Draw", StringComparison.Ordinal ) )
 			return text;
+		// "..., then for the rest of this turn, ..." (Overture of Souls, game v0.8.168).
+		if ( text.StartsWith( "For the rest of ", StringComparison.Ordinal ) )
+			return "f" + text[1..];
 		var first = text.Split( ' ', 2 )[0];
 		return PlainVerbs.Contains( first ) ? char.ToLower( text[0], CultureInfo.InvariantCulture ) + text[1..] : text;
 	}
