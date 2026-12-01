@@ -448,4 +448,21 @@ public class RevampWordingTests
 		Assert.Contains( $"<color={EffectWriter.FusionBreakColor}>Break:", text );
 		Assert.Contains( $"<color={EffectWriter.OathColor}>Oath:", EffectWriter.Write( Card(), oath ) );
 	}
+
+	[Fact]
+	public void ThousandEyedWordsRead()
+	{
+		// With the cards loaded, "Thousand Eyed" is no card's whole name, so it reads as a series.
+		if ( OracleText.CardNames.Count == 0 )
+			OracleText.CardNames = new( StringComparer.OrdinalIgnoreCase ) { "Kitharas Mordiael" };
+		Assert.Equal( "you can Select and Draw 1 \"Thousand Eyed\" card from your Main Deck (Excluding this card)",
+			OracleText.Of( Op( "OP_SelectAndDraw", ("Amount", "1"), ("Name", "Thousand Eyed"), ("Pile", "Main Deck"), ("Excluding", "true"), ("Optional", "true") ) ) );
+		Assert.Equal( "Select and Draw 1 \"Thousand Eyed\" Cast or Quick Cast card from your Main Deck",
+			OracleText.Of( Op( "OP_SelectAndDraw", ("Amount", "1"), ("Name", "Thousand Eyed"), ("Kind", "Cast or Quick Cast"), ("Pile", "Main Deck") ) ) );
+		Assert.Equal( "discard 1 other Shadow card", OracleText.Of( Op( "OP_CostDiscardMatching", ("Amount", "1"), ("Mastery", "Shadow"), ("Other", "true") ) ) );
+		var iris = new CardEffect { Section = EffectSection.Abyss, When = { Op( "OP_WhenFusionCast", ("Name", "Thousand Eyed"), ("Card", "a named card"), ("Field", "true") ) },
+			Then = { Op( "OP_AttachSelfToFusion", ("To", "the triggering card"), ("Optional", "true") ) } };
+		Assert.Equal( "While this card is in your Abyss, when a \"Thousand Eyed\" Fusion card is Fusion Cast on your field, you can attach this card to it.",
+			EffectWriter.Write( Card(), iris ) );
+	}
 }

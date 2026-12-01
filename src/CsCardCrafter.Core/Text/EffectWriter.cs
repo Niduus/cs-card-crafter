@@ -414,6 +414,17 @@ public static class EffectWriter
 		if ( effect.Section is EffectSection.Field or EffectSection.Battlefield && when.Count > 0 && !activated && !response && !Passing( card )
 			&& effect.When.All( w => !SelfTriggers.Contains( w.Op ) && !IsSelfFusionCast( w ) || w.Op == "OP_WhenTributed" && TriggerSubject( w ) != CardRef.This ) )
 			lead = $"While this card is {OnWhat( effect )}, {LowerWhen( lead )}";
+		// An Aura's trigger set off by something else says where it listens (Sanctum of the Thousand Eyed, game v0.8.179):
+		// "While this card is your Aura, when a card is detached from ...".
+		else if ( effect.Section == EffectSection.Field && when.Count > 0 && !activated && !response && IsAura( card )
+			&& lead.StartsWith( "when", StringComparison.OrdinalIgnoreCase ) && effect.When.All( w => !SelfTriggers.Contains( w.Op ) && !IsSelfFusionCast( w ) ) )
+			lead = $"While this card is your Aura, {LowerWhen( lead )}";
+		// A Hand trigger set off by something else, paid by revealing this card, says where it works (Thousand Eyed
+		// Duskwing, game v0.8.179): "While this card is in your hand, when ..., you can reveal this card: ...".
+		var handTrigger = effect.Section == EffectSection.Hand && when.Count > 0 && !activated && !response && costs.Count > 0
+			&& effect.Cost.Any( c => c.Op == "OP_CostRevealSelf" ) && effect.When.All( w => !SelfTriggers.Contains( w.Op ) );
+		if ( handTrigger )
+			lead = $"While this card is in your hand, {LowerWhen( lead )}";
 		// A Battlefield effect you activate, or one that answers from the Battlefield, says where it works (Kitharas
 		// Mordiael and Andromeda, game v0.8.52): "While this card is on the Battlefield, you can tribute it: ...".
 		if ( effect.Section == EffectSection.Battlefield && (activated || response) )
@@ -446,8 +457,8 @@ public static class EffectWriter
 		// A Cast card's own "Tribute ...:" is its cost as printed; an effect you choose to activate says "you can tribute".
 		// "When this card arrives on the Battlefield, you can pay 1000 HP: Possess ..." (Stolen Silhouette, game v0.8.164).
 		var arrives = effect.When.Count == 1 && effect.When[0].Op == "OP_WhenArrives";
-		if ( cost.Length > 0 && (activated || response || arrives || effect.Section is EffectSection.Abyss or EffectSection.Void) && (!cost.StartsWith( "Tribute", StringComparison.Ordinal ) || activated) )
-			cost = (lead.Length == 0 ? "You can " : "you can ") + (cost.StartsWith( "Tribute", StringComparison.Ordinal ) ? "t" + cost[1..] : OracleText.Continue( cost ));
+		if ( cost.Length > 0 && (activated || response || arrives || handTrigger || effect.Section is EffectSection.Abyss or EffectSection.Void) && (!cost.StartsWith( "Tribute", StringComparison.Ordinal ) || activated) )
+			cost = (lead.Length == 0 || lead.EndsWith( "[qc]", StringComparison.Ordinal ) ? "You can " : "you can ") + (cost.StartsWith( "Tribute", StringComparison.Ordinal ) ? "t" + cost[1..] : OracleText.Continue( cost ));
 
 		var head = Join( lead, cost );
 		if ( head.Length == 0 && activated && effect.Section == EffectSection.Hand && effect.Then.Count > 0 )
@@ -474,6 +485,14 @@ public static class EffectWriter
 		// An optional effect with nothing to pay says "you can" before what it does ("While this card is your Aura, you can ...").
 		if ( fromAura && costs.Count == 0 && conditions.Count == 0 && head.Length > 0 && body.Length > 0 )
 			return Finish( $"{head}, you can {OracleText.Continue( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
+		// A Battlefield effect you activate with nothing to pay is a permission (Malundus All-Seeing Thousand Eyed Dragon,
+		// game v0.8.179): "While this card is on the Battlefield, you can attach up to X ...".
+		if ( activated && effect.Section == EffectSection.Battlefield && costs.Count == 0 && conditions.Count == 0 && head.Length > 0 && body.Length > 0
+			&& !body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase ) )
+			return Finish( $"{head}, you can {OracleText.Continue( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
+		// A trigger with nothing to pay whose step is optional reads on with a comma (Thousand Eyed Iris, Sanctum of the
+		// Thousand Eyed, game v0.8.179): "..., when a "Thousand Eyed" Fusion card is Fusion Cast on your field, you can ...".
+		comma |= !activated && !response && costs.Count == 0 && when.Count > 0 && body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase );
 		// A response from the Abyss with nothing to pay is optional too (Yharon the Hatchling, Justin 2026-11-28): "While this
 		// card is in your Abyss, when an enemy takes True Damage, you can return this card to your hand."
 		if ( response && effect.Section is EffectSection.Abyss or EffectSection.Void && costs.Count == 0 && conditions.Count == 0 && head.Length > 0 && body.Length > 0 )
@@ -488,7 +507,7 @@ public static class EffectWriter
 		// Umbella, game v0.8.140): "While you have exactly 4 Light Mana, ..., you can Evade Cast this card from your hand."
 		if ( activated && effect.Section == EffectSection.Hand && costs.Count == 0 && conditions.Count > 0 && lasting.Length == 0
 			&& Regex.IsMatch( body, "^(Evade|Elude) Cast this card$" ) )
-			return Finish( $"{head}, you can {body} from your hand" );
+			return Finish( $"{head}, you can {body}{(head.Contains( "in your hand", StringComparison.Ordinal ) ? "" : " from your hand")}" );
 		// A Cast card's printed tribute followed by a check on the tributed card reads as two sentences (Kitharas Tribute,
 		// game v0.8.159): "Tribute 1 Select card in your hand. If it has a listed cost of 7 Light Mana ..., Evade Cast ...".
 		if ( !activated && head == cost && cost.StartsWith( "Tribute", StringComparison.Ordinal ) && body.StartsWith( "If ", StringComparison.Ordinal ) )
@@ -607,7 +626,8 @@ public static class EffectWriter
 	{
 		text = text.TrimEnd( ':' );
 		var first = text.Split( ' ', 2 )[0];
-		return first is "if" or "If" or "While" or "while" or "During" or "during" or "only" or "Only" ? text : "if " + OracleText.Continue( text );
+		// "[qc]" (during either player's turn, except during Combat) reads on its own (Spawn of the Thousand Eyed, game v0.8.179).
+		return first is "if" or "If" or "While" or "while" or "During" or "during" or "only" or "Only" or "[qc]" ? text : "if " + OracleText.Continue( text );
 	}
 
 	/// <summary>THEN blocks as one sentence: the first as written (or after ", Then"), the rest after Also and Finally.</summary>
