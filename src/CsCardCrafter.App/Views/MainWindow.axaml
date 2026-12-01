@@ -86,7 +86,10 @@
 						</ItemsControl>
 					</StackPanel>
 				</ScrollViewer>
-				<v:CardFaceView Card="{Binding Card}" Revision="{Binding Revision}" VerticalAlignment="Top" />
+				<StackPanel VerticalAlignment="Top" Spacing="4">
+					<TextBlock Text="Tower version" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="#B48CF0" IsVisible="{Binding EditingTower}" />
+					<v:CardFaceView Card="{Binding ShownCard}" Revision="{Binding Revision}" />
+				</StackPanel>
 			</DockPanel>
 		</Border>
 
@@ -249,6 +252,9 @@
 			<!-- ============ Effects ============ -->
 			<TabItem Header="Effects">
 				<DockPanel>
+					<CheckBox DockPanel.Dock="Top" Margin="8,8,8,0" IsChecked="{Binding EditingTower}"
+					          Content="Edit the Tower version's effects (the face shows the Tower version)"
+					          ToolTip.Tip="The Tower tab has the rest of the Tower version: banned, copy limit, Combat, text" />
 					<StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="8">
 						<TextBlock Classes="label" Text="Add an effect:" />
 						<Button Classes="small" Content="Combat" Command="{Binding AddEffectCommand}" CommandParameter="Combat" />
@@ -364,6 +370,39 @@
 						</ItemsControl>
 					</ScrollViewer>
 				</DockPanel>
+			</TabItem>
+
+			<!-- ============ Tower ============ -->
+			<TabItem Header="Tower">
+				<ScrollViewer>
+					<StackPanel Margin="8" Spacing="10" MaxWidth="760" HorizontalAlignment="Left">
+						<TextBlock Classes="hint" TextWrapping="Wrap"
+						           Text="Every card has a Tower version: the same card (name, art, Mastery, idea) with what the Tower changes. Anything left empty is the PvP card's. The game forges each card to the Tower scale (damage x1.5/100, HP /100, Blades, Mantles, Shields and Traps as %, HP costs scaled); anything you change here makes the side hand-made, so the forge leaves it alone." />
+						<TextBlock Text="{Binding TowerSummary}" TextWrapping="Wrap" Foreground="#C9B3F5" />
+						<CheckBox IsChecked="{Binding EditingTower}" Content="Edit and preview the Tower version (the Effects tab edits its blocks, the face shows it)" />
+						<CheckBox IsChecked="{Binding TowerBanned}" Content="Banned in the Tower (no Tower decks, picks or shops)" />
+						<Grid ColumnDefinitions="200,160,*" RowDefinitions="Auto,8,Auto,8,Auto">
+							<TextBlock Classes="label" Text="Copy limit (0 = the PvP limit)" VerticalAlignment="Center" />
+							<NumericUpDown Grid.Column="1" Value="{Binding TowerMaxCopies}" Minimum="0" Maximum="3" FormatString="0" />
+							<TextBlock Grid.Row="2" Classes="label" Text="Combat (empty = PvP's)" VerticalAlignment="Center" />
+							<TextBox Grid.Row="2" Grid.Column="1" Text="{Binding TowerCombat}" Watermark="PvP's" />
+							<TextBlock Grid.Row="4" Classes="label" Text="Designer's note" VerticalAlignment="Center" />
+							<TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding TowerNotes}" Watermark="toned down: was a turn-1 kill" />
+						</Grid>
+						<StackPanel Orientation="Horizontal" Spacing="6">
+							<Button Classes="small" Content="Forge from the PvP card" Command="{Binding ReforgeTowerCommand}"
+							        ToolTip.Tip="Writes the Tower version again from the PvP card with the Tower scale, keeping the card's own words with the new numbers" />
+							<Button Classes="small" Content="Write the Tower text from its effects" Command="{Binding WriteTowerTextCommand}"
+							        ToolTip.Tip="Each Tower effect's text from its blocks, then the Tower card text" />
+							<Button Classes="small" Content="Same as PvP" Command="{Binding SameAsPvpCommand}"
+							        ToolTip.Tip="Drops the Tower side: the card plays in the Tower exactly as in PvP" />
+						</StackPanel>
+						<CheckBox IsChecked="{Binding TowerAutoText}" Content="Write the Tower text from the Tower effects on every change" />
+						<CheckBox IsChecked="{Binding TowerHandMade}" Content="Hand-made (the game's forge leaves this Tower version as it is)" />
+						<TextBlock Classes="label" Text="Tower card text (empty = the PvP text)" />
+						<TextBox Text="{Binding TowerDescription}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="140" FontFamily="Consolas,Menlo,monospace" />
+					</StackPanel>
+				</ScrollViewer>
 			</TabItem>
 
 			<!-- ============ Text ============ -->
