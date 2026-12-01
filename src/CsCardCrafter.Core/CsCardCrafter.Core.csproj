@@ -22,6 +22,8 @@
 		<Compile Include="$(GameRoot)Code/Board/*.cs" LinkBase="Game/Code/Board" />
 		<Compile Include="$(GameRoot)Code/Rules/**/*.cs" LinkBase="Game/Code/Rules" />
 		<Compile Include="$(GameRoot)Code/Decks/DeckList.cs" LinkBase="Game/Code/Decks" />
+		<!-- The Tower (game v0.8.171+): Mastery weakness, runs and enemies; the save store needs s&box, so it stays out. -->
+		<Compile Include="$(GameRoot)Code/Tower/*.cs" Exclude="$(GameRoot)Code/Tower/TowerStore.cs" LinkBase="Game/Code/Tower" />
 		<!-- CardChanges.cs (game v0.8.14x) stamps snapshots with the newest patch note. -->
 		<Compile Include="$(GameRoot)Code/UI/PatchNotes.cs" LinkBase="Game/Code/UI" />
 	</ItemGroup>

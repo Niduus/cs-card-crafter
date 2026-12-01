@@ -53,6 +53,16 @@ press Enter (Enter alone opens the best match), and it opens for editing; **Save
 the card you're leaving has unsaved changes, the crafter asks first. The Browse tab lists the same cards with their
 faces. Opening a card never changes it: only your edits do. Game cards keep their hand-written text, so when you change a value such as Combat, the old number in the text is changed with it where it's unmistakable ("Combat: 600", or a number that appears once); otherwise a note under the face says to change the text on the Text tab.
 
+## Tower versions
+
+Every card has a Tower version for the game's Tower mode (game v0.8.173): the same card with what the Tower changes.
+The **Tower** tab shows what it changes and lets you edit it: banned in the Tower, copy limit, Combat, a designer's
+note and the Tower card text. **Forge from the PvP card** writes it again with the Tower scale (damage x1.5/100, HP
+/100, Blades, Mantles, Shields and Traps as %, HP costs scaled), keeping the card's own words with the new numbers.
+Tick **Edit the Tower version's effects** to edit its blocks on the Effects tab (the face shows the Tower version), and
+**Write the Tower text from the Tower effects** to have its text written as you go. Anything you change makes the side
+hand-made, so the game's forge leaves it as it is. **Same as PvP** drops the Tower side.
+
 ## How it works
 
 | Tab | What it does |

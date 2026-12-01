@@ -203,6 +203,7 @@ public sealed partial class MainViewModel : ObservableObject
 	void Load( CardDefinition card, string file, string gamePath, bool autoText )
 	{
 		_loading = true;
+		_editingTower = false;
 		Card = card;
 		FilePath = file;
 		GamePath = gamePath;
@@ -223,6 +224,7 @@ public sealed partial class MainViewModel : ObservableObject
 		Dirty = false;
 		TextNote = "";
 		SyncPicked();
+		ResetTowerEditing();
 	}
 
 	[RelayCommand]
@@ -386,6 +388,13 @@ public sealed partial class MainViewModel : ObservableObject
 			Card.Description = CardWriter.Description( Card );
 			OnPropertyChanged( nameof( Description ) );
 		}
+		// Editing the Tower version: its blocks changed, so it is hand-made now, and its text follows (automatic).
+		if ( _editingTower && Card.Tower is { } towerSide )
+		{
+			towerSide.Edited = true;
+			if ( _towerAutoText )
+				towerSide.Description = CardWriter.Description( ShownTower() );
+		}
 		foreach ( var e in Effects )
 			e.Refresh();
 		Checks.Clear();
@@ -399,6 +408,10 @@ public sealed partial class MainViewModel : ObservableObject
 		Revision++;
 		OnPropertyChanged( nameof( Title ) );
 		OnPropertyChanged( nameof( SuggestedDescription ) );
+		OnPropertyChanged( nameof( ShownCard ) );
+		OnPropertyChanged( nameof( TowerSummary ) );
+		OnPropertyChanged( nameof( TowerDescription ) );
+		OnPropertyChanged( nameof( TowerHandMade ) );
 	}
 
 	public void EffectsChanged() => CardChanged();
@@ -436,12 +449,12 @@ public sealed partial class MainViewModel : ObservableObject
 		// A quote goes at the very top of the card (Justin 2026-11-30), so it is added as the first effect.
 		if ( effect.Section == EffectSection.Flavor )
 		{
-			Card.Effects.Insert( 0, effect );
+			EffectList.Insert( 0, effect );
 			Effects.Insert( 0, new EffectViewModel( this, effect ) );
 		}
 		else
 		{
-			Card.Effects.Add( effect );
+			EffectList.Add( effect );
 			Effects.Add( new EffectViewModel( this, effect ) );
 		}
 		Renumber();
@@ -450,7 +463,7 @@ public sealed partial class MainViewModel : ObservableObject
 
 	public void RemoveEffect( EffectViewModel effect )
 	{
-		Card.Effects.Remove( effect.Effect );
+		EffectList.Remove( effect.Effect );
 		Effects.Remove( effect );
 		Renumber();
 		CardChanged();
@@ -463,8 +476,8 @@ public sealed partial class MainViewModel : ObservableObject
 		if ( i < 0 || j < 0 || j >= Effects.Count )
 			return;
 		Effects.Move( i, j );
-		Card.Effects.RemoveAt( i );
-		Card.Effects.Insert( j, effect.Effect );
+		EffectList.RemoveAt( i );
+		EffectList.Insert( j, effect.Effect );
 		Renumber();
 		CardChanged();
 	}
