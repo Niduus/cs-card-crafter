@@ -66,7 +66,8 @@ public class CardFileTests
 		var combat = si.Effects.First( e => e.Section == EffectSection.Combat ).Always[0];
 		Assert.Equal( "+75 per card in every Abyss", CsCardCrafter.Core.Text.OracleText.Of( combat ) );
 		var recipe = ChaosSpells.Rules.FusionRecipe.For( si, field.Then[0] );
-		Assert.Contains( recipe.Ways, w => w[0].Text.StartsWith( "Noxius-Impure" ) );
+		// Noxius-Impure left the game in v0.8.166; Yharim the Inspired Defender is another non-Exclusive Fusion card.
+		Assert.Contains( recipe.Ways, w => w[0].Text.StartsWith( "Yharim the Inspired Defender" ) );
 		Assert.DoesNotContain( recipe.Ways, w => w[0].Text.StartsWith( "Siaenar" ) );
 	}
 

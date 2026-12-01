@@ -26,6 +26,11 @@ public static class OracleText
 			"OP_Mill" => $"{Subject( block.Value( op, "Who" ) )} mill {block.Value( op, "Amount" )}",
 			"OP_GainMana" => $"{Subject( block.Value( op, "Who" ) )} {Verb( block.Value( op, "Who" ), "gain" )} {block.Value( op, "Amount" )} {block.Value( op, "Mana" )} Mana",
 			"OP_Heal" => $"{Subject( block.Value( op, "Who" ) )} {Verb( block.Value( op, "Who" ), "heal" )} {block.Value( op, "Amount" )}",
+			// "When this card Thaws, you can detach any number of attachments from this card: deal X ..." (Glacier-Sealed Titan).
+			"OP_DetachAnyNumber" => "you can detach any number of attachments from this card:",
+			// "deal X Ice damage to all enemies (X = 500 per detached card)" (Glacier-Sealed Titan, game v0.8.168).
+			"OP_DealDamage" when block.Value( op, "Amount" ) == "that many" && block.Number( op, "Per" ) > 1 =>
+				$"Deal X {Mastery( block.Value( op, "Mastery" ) )}damage to {Object( block.Value( op, "Who" ) )} (X = {block.Value( op, "Per" )} per detached card)",
 			"OP_DealDamage" => $"Deal {block.Value( op, "Amount" )} {Mastery( block.Value( op, "Mastery" ) )}damage to {Object( block.Value( op, "Who" ) )}",
 			"OP_ApplyCrowdControl" => CrowdControl( block, op ),
 			"OP_GainMend" => Mend( block.Value( op, "Who" ), block.Value( op, "Count" ) ),
@@ -86,6 +91,8 @@ public static class OracleText
 			// "(X = 400 + 50 per Embraced card in every Abyss)" (Grandmaster of the Abyssal Seal, game v0.8.160).
 			"OP_CombatX" => $"(X = {block.Value( op, "Base" )} + {block.Value( op, "Per" )} per {Mastery( block.Value( op, "Mastery" ) )}card {block.Value( op, "Where" )})",
 			// "(+200 per Mend you have)" (Sphinx of the Unspoken Riddle) counts your own.
+			// "+150 per card Haunting them" (The Mourning Choir, game v0.8.168).
+			"OP_CombatPerDefender" when block.Value( op, "Per" ) == ChaosSpells.Rules.Blocks.CombatPerDefenderBlock.Haunting => block.Text( op ).Trim( '(', ')' ),
 			"OP_CombatPerDefender" => $"+{block.Value( op, "Amount" )} per {block.Value( op, "Per" )} {(block.Value( op, "Whose" ) == "you" ? "you" : "they")} have",
 			_ => block.Text( op ),
 		};
@@ -110,6 +117,8 @@ public static class OracleText
 		var card = $"{Flag( block, op, "NonFusion", "non-Fusion" )}{Flag( block, op, "Duo", "Duo-Mastery" )}{mastery}{Named( block, op )}card";
 		return block.Value( op, "Where" ) switch
 		{
+			// "+400 per card you Possess" (Marionette Sovereign, game v0.8.168).
+			CombatPerCountBlock.Possessed => each + "card you Possess",
 			CombatPerCountBlock.Attached => each + "attached " + card,
 			CombatPerCountBlock.Revealed => each + card + " revealed during its Fusion Cast",
 			CombatPerCountBlock.YourAbyss => each + card + " in your Abyss",
@@ -194,10 +203,16 @@ public static class OracleText
 		// 'using 1 "Knight" and 1 "Dragon" card from your hand or field as materials' (The All-Inspiring Nyxara, game v0.8.68),
 		// the form Ahziael prints ("using 1 Fire and 1 Crimson card from your hand as materials").
 		var names = block.Value( op, "Names" ).Split( ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries ).ToList();
+		// The Fusion blend set (game v0.8.168): "1 card with Incubate", "1 Frozen card you control", "1 Blade, Shield,
+		// Mantle or Trap type card", "2 Shadow and/or Spectre cards", materials from your hand or Abyss.
+		if ( block.Value( op, "Kinds" ).Trim().Length > 0 || block.Value( op, "MaterialsFrom" ) == "Hand or Abyss"
+			|| block.Value( op, "Masteries" ).Contains( '/' ) || (block.Number( op, "Count" ) > 0 && block.Value( op, "Masteries" ).Trim().Length > 0) )
+			return BlendedMaterials( block, op, names );
 		if ( names.Count > 0 || block.Value( op, "MaterialsFrom" ) == "Hand or Field" )
 		{
-			var each = block.Value( op, "Masteries" ).Split( ',', '/' ).Select( m => Mastery( m.Trim() ).Trim() ).Where( m => m.Length > 0 )
-				.Concat( names.Select( Block.QuotedNames ) ).Select( n => "1 " + n ).ToList();
+			// Names before Masteries: 'using 1 "Dragon" and 1 Ice card' (Frostbrood Wyrm, game v0.8.168).
+			var each = names.Select( Block.QuotedNames ).Concat( block.Value( op, "Masteries" ).Split( ',', '/' ).Select( m => Mastery( m.Trim() ).Trim() ).Where( m => m.Length > 0 ) )
+				.Select( n => "1 " + n ).ToList();
 			var where = block.Value( op, "MaterialsFrom" ) == "Hand or Field" ? "your hand or field" : "your hand";
 			var list = each.Count == 1 ? each[0] : string.Join( ", ", each.Take( each.Count - 1 ) ) + " and " + each[^1];
 			// One material reads "as material": 'using 1 "Nyxara" or "Yharon" card from your hand as material' (Yharim
@@ -228,6 +243,57 @@ public static class OracleText
 		var material = reveals.Count == 0 ? "" : block.Value( op, "Keep" ) == "true" ? " (not used as Materials)" : " (using them as Materials)";
 		var immunity = block.Value( op, "ImmunityIf" ) is { Length: > 0 } spawn ? $". If one of them is a \"{spawn}\" card, you gain Immunity 1" : "";
 		return $"Fusion Cast this card from {from}{how}{material}{immunity}";
+	}
+
+	/// <summary>
+	/// 'using 1 card with Incubate and 1 Life card from your hand as materials', 'using 2 cards with Haunt from your hand or
+	/// Abyss', 'using 2 Shadow and/or Spectre cards', 'using 1 Frozen card you control and 1 Ice card from your hand',
+	/// 'using 1 Shadow card and 1 other card' (the Fusion blend set, game v0.8.168). Kinds come first, then Masteries,
+	/// names and other cards; the same material twice reads "2 cards with Haunt".
+	/// </summary>
+	static string BlendedMaterials( Block block, OperationBlock op, List<string> names )
+	{
+		static IEnumerable<string> Split( string text ) => text.Split( ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries );
+		var kinds = Split( block.Value( op, "Kinds" ) ).ToList();
+		var frozen = kinds.Count( k => k.Equals( "Frozen", StringComparison.OrdinalIgnoreCase ) );
+		// Each material as (count, singular, plural).
+		var items = new List<(int N, string One, string Many)>();
+		void Add( string one, string many )
+		{
+			var at = items.FindIndex( x => x.One == one );
+			if ( at >= 0 ) items[at] = (items[at].N + 1, one, many);
+			else items.Add( (1, one, many) );
+		}
+		foreach ( var kind in kinds.Where( k => !k.Equals( "Frozen", StringComparison.OrdinalIgnoreCase ) ) )
+		{
+			if ( kind.Equals( "Boon", StringComparison.OrdinalIgnoreCase ) )
+				Add( "Blade, Shield, Mantle or Trap type card", "Blade, Shield, Mantle or Trap type cards" );
+			else
+				Add( $"card with {kind}", $"cards with {kind}" );
+		}
+		foreach ( var mastery in Split( block.Value( op, "Masteries" ) ) )
+		{
+			var either = mastery.Split( '/', StringSplitOptions.RemoveEmptyEntries ).Select( m => Mastery( m.Trim() ).Trim() ).Where( m => m.Length > 0 ).ToList();
+			var one = either.Count <= 1 ? string.Concat( either ) : string.Join( ", ", either.Take( either.Count - 1 ) ) + " or " + either[^1];
+			var many = either.Count <= 1 ? string.Concat( either ) : string.Join( ", ", either.Take( either.Count - 1 ) ) + " and/or " + either[^1];
+			Add( $"{one} card", $"{many} cards" );
+		}
+		foreach ( var name in names )
+			Add( $"{Block.QuotedNames( name )} card", $"{Block.QuotedNames( name )} cards" );
+		if ( block.Number( op, "Count" ) is var others and > 0 )
+			items.Add( ((int)others, "other card", "other cards") );
+		var words = items.Select( x => x.N == 1 ? $"1 {x.One}" : $"{x.N} {x.Many}" ).ToList();
+		var where = block.Value( op, "MaterialsFrom" ) switch
+		{
+			"Hand or Field" => "your hand or field",
+			"Hand or Abyss" => "your hand or Abyss",
+			_ => "your hand",
+		};
+		var list = words.Count == 0 ? "" : (words.Count == 1 ? words[0] : string.Join( ", ", words.Take( words.Count - 1 ) ) + " and " + words[^1]) + $" from {where}";
+		if ( frozen > 0 )
+			list = (frozen == 1 ? "1 Frozen card you control" : $"{frozen} Frozen cards you control") + (list.Length > 0 ? " and " + list : "");
+		var total = items.Sum( x => x.N ) + frozen;
+		return $"Fusion Cast this card from your hand, using {list} as material{(total == 1 ? "" : "s")}";
 	}
 
 	/// <summary>"Give one ? damage Blade to target ally (? = 35 per Light Mana paid)", "(? = 2 per 1% HP paid)".</summary>

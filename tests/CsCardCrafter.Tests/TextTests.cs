@@ -402,4 +402,50 @@ public class RevampWordingTests
 		Assert.Equal( "3", card.KeywordParams["thawRounds"] );
 		Assert.Equal( "2", card.KeywordParams["hauntAmount"] );
 	}
+
+	// ---- The Fusion blend set (game v0.8.168) ----------------------------------------------------------------------
+
+	static CardEffect FusionHand( params (string Key, string Value)[] blanks ) =>
+		new() { Section = EffectSection.Hand, When = { Op( "OP_Activate" ) }, Then = { Op( "OP_FusionCastSelf", blanks ) } };
+
+	[Fact]
+	public void FusionMaterialsOfAKindReadAsTheCardsPrintThem()
+	{
+		Assert.Equal( "You can Fusion Cast this card from your hand, using 1 card with Incubate and 1 Life card from your hand as materials.",
+			EffectWriter.Write( Card(), FusionHand( ("Masteries", "Life"), ("Kinds", "Incubate"), ("MaterialsFrom", "Hand") ) ) );
+		Assert.Equal( "You can Fusion Cast this card from your hand, using 2 cards with Haunt from your hand or Abyss as materials.",
+			EffectWriter.Write( Card(), FusionHand( ("Kinds", "Haunt,Haunt"), ("MaterialsFrom", "Hand or Abyss") ) ) );
+		Assert.Equal( "You can Fusion Cast this card from your hand, using 2 Shadow and/or Spectre cards from your hand or field as materials.",
+			EffectWriter.Write( Card(), FusionHand( ("Masteries", "Shadow/Spectre,Shadow/Spectre"), ("MaterialsFrom", "Hand or Field") ) ) );
+		Assert.Equal( "You can Fusion Cast this card from your hand, using 1 Frozen card you control and 1 Ice card from your hand as materials.",
+			EffectWriter.Write( Card(), FusionHand( ("Masteries", "Ice"), ("Kinds", "Frozen"), ("MaterialsFrom", "Hand") ) ) );
+		Assert.Equal( "You can Fusion Cast this card from your hand, using 1 card with Oath and 1 Blade, Shield, Mantle or Trap type card from your hand as materials.",
+			EffectWriter.Write( Card(), FusionHand( ("Kinds", "Oath,Boon"), ("MaterialsFrom", "Hand") ) ) );
+		Assert.Equal( "You can Fusion Cast this card from your hand, using 1 Shadow card and 1 other card from your hand as materials.",
+			EffectWriter.Write( Card(), FusionHand( ("Masteries", "Shadow"), ("Count", "1"), ("MaterialsFrom", "Hand") ) ) );
+		Assert.Equal( "You can Fusion Cast this card from your hand, using 1 \"Dragon\" and 1 Ice card from your hand or field as materials.",
+			EffectWriter.Write( Card(), FusionHand( ("Names", "Dragon"), ("Masteries", "Ice"), ("MaterialsFrom", "Hand or Field") ) ) );
+	}
+
+	[Fact]
+	public void FusionBlendCombatAndDetachRead()
+	{
+		Assert.Equal( "+400 per card you Possess", OracleText.Of( Op( "OP_CombatPerCount", ("Amount", "400"), ("Where", "cards you Possess") ) ) );
+		Assert.Equal( "+150 per card Haunting them", OracleText.Of( Op( "OP_CombatPerDefender", ("Amount", "150"), ("Per", "card Haunting them") ) ) );
+		var titan = new CardEffect { Section = EffectSection.Battlefield, When = { Op( "OP_WhenThaws" ) },
+			Then = { Op( "OP_DetachAnyNumber" ), Op( "OP_DealDamage", ("Amount", "that many"), ("Mastery", "Ice"), ("Who", "all enemies"), ("Per", "500") ) } };
+		Assert.Contains( "you can detach any number of attachments from this card: Deal X Ice damage to all enemies (X = 500 per detached card).", EffectWriter.Write( Card(), titan ) );
+	}
+
+	[Fact]
+	public void OathOnTheFusionBoxUsesLighterColours()
+	{
+		var card = Card(); card.Background = "ui/card/backgrounds/fusionbackground.png";
+		var oath = new CardEffect { Section = EffectSection.Battlefield, When = { Op( "OP_WhenArrives" ) },
+			Then = { Op( "OP_Oath", ("Task", "pay HP"), ("Count", "1500"), ("Reward", "Draw 1."), ("Break", "destroy this card.") ) } };
+		var text = EffectWriter.Write( card, oath );
+		Assert.Contains( $"<color={EffectWriter.FusionOathColor}>Oath:", text );
+		Assert.Contains( $"<color={EffectWriter.FusionBreakColor}>Break:", text );
+		Assert.Contains( $"<color={EffectWriter.OathColor}>Oath:", EffectWriter.Write( Card(), oath ) );
+	}
 }

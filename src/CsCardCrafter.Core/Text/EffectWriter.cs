@@ -337,7 +337,7 @@ public static class EffectWriter
 			return Finish( "You may " + OracleText.Of( effect.Then[0] ) );
 		// The Oath line (game v0.8.164): "Oath: ...", "Reward: ..." and "Break: ..." each on their own line, in their own colour.
 		if ( effect.Then.FirstOrDefault( o => o.Op == "OP_Oath" ) is { } oath )
-			return OathLine( oath );
+			return OathLine( oath, card );
 		// "While this card Haunts an enemy, whenever they Cast a card, they take ..." (game v0.8.164): the Haunt leads.
 		if ( effect.If.Any( o => o.Op == "OP_IfHaunting" ) )
 			return Haunting( card, effect );
@@ -503,18 +503,26 @@ public static class EffectWriter
 	/// <summary>The colours of the Oath line (Justin, 2026-11-30: navy, petrol and plum, so the three read apart).</summary>
 	public const string OathColor = "#1c2f6e", RewardColor = "#0f5a78", BreakColor = "#7a1f5c";
 
+	/// <summary>The same three, lighter, for the dark Fusion box (Justin approved 2026-12-01).</summary>
+	public const string FusionOathColor = "#9fb4ff", FusionRewardColor = "#7fd6ea", FusionBreakColor = "#f2a6d8";
+
+	/// <summary>Whether the card is drawn on the dark Fusion box.</summary>
+	public static bool OnFusionBox( CardDefinition card ) =>
+		card is not null && ((card.Background ?? "").Contains( "fusionbackground", StringComparison.OrdinalIgnoreCase ) || !string.IsNullOrEmpty( card.FusionIcon ));
+
 	/// <summary>"Oath: ...\nReward: ...\nBreak: ...", each word bold in its colour; the Reward and Break are the Oath block's texts.</summary>
-	public static string OathLine( OperationBlock oath )
+	public static string OathLine( OperationBlock oath, CardDefinition card = null )
 	{
+		var dark = OnFusionBox( card );
 		var block = BlockRegistry.Get<ChaosSpells.Rules.Blocks.OathBlock>();
 		static string Part( string word, string color, string text ) => $"<b><color={color}>{word}:</color></b> {text.Trim()}";
 		var reward = block.Value( oath, "Reward" ).Trim();
 		var broken = block.Value( oath, "Break" ).Trim();
 		return string.Join( "\n", new[]
 		{
-			Part( "Oath", OathColor, block.TaskText( oath ) ),
-			Part( "Reward", RewardColor, reward.Length > 0 ? Finish( reward ) : "nothing." ),
-			Part( "Break", BreakColor, broken.Length > 0 ? Finish( broken ) : "nothing." ),
+			Part( "Oath", dark ? FusionOathColor : OathColor, block.TaskText( oath ) ),
+			Part( "Reward", dark ? FusionRewardColor : RewardColor, reward.Length > 0 ? Finish( reward ) : "nothing." ),
+			Part( "Break", dark ? FusionBreakColor : BreakColor, broken.Length > 0 ? Finish( broken ) : "nothing." ),
 		} );
 	}
 
