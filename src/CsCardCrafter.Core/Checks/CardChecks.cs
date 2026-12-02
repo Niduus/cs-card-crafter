@@ -101,6 +101,10 @@ public static class CardChecks
 		if ( System.Text.RegularExpressions.Regex.IsMatch( (card.Description ?? "") + " " + string.Join( " ", card.Effects.Select( e => e.Text ) ),
 			@"\((not|no) (once|1|one) per (turn|round|conflict)\)", System.Text.RegularExpressions.RegexOptions.IgnoreCase ) )
 			Warn( "Leave out \"(Not once per turn)\": cards only say when once per turn, round or Conflict applies." );
+		// Justin 2026-12-02: "Opponent" is legacy wording; cards say Enemy / Enemies (the game prints it so anyway).
+		if ( System.Text.RegularExpressions.Regex.IsMatch( (card.Description ?? "") + " " + string.Join( " ", card.Effects.Select( e => e.Text ) ),
+			@"\bopponents?\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase ) )
+			Warn( "\"Opponent\" is legacy wording: write Enemy or Enemies (the game already prints it that way)." );
 		// Justin 2026-11-23: "When this card arrives" is a Battlefield effect (Battlefield is a child of Field).
 		foreach ( var (effect, i) in card.Effects.Select( (e, i) => (e, i) ) )
 			if ( effect.When.Any( op => op.Op == "OP_WhenArrives" ) && effect.Section != EffectSection.Battlefield )
