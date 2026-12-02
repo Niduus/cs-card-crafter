@@ -122,6 +122,18 @@ public class TextTests
 		Assert.Contains( CsCardCrafter.Core.Checks.CardChecks.Run( card ), r => r.Message.Contains( "Not once per" ) );
 	}
 
+	/// <summary>Justin 2026-12-02: "Opponent" is legacy; the checks flag it and the game prints it as Enemy.</summary>
+	[Fact]
+	public void OpponentIsLegacy()
+	{
+		var card = Card();
+		card.Effects.Add( new CardEffect { Section = EffectSection.Field, Usage = EffectUsage.None, Text = "Target enemy discards 1 card." } );
+		Assert.DoesNotContain( CsCardCrafter.Core.Checks.CardChecks.Run( card ), r => r.Message.Contains( "Opponent" ) );
+		card.Effects[0].Text = "Target opponent discards 1 card.";
+		Assert.Contains( CsCardCrafter.Core.Checks.CardChecks.Run( card ), r => r.Message.Contains( "Opponent" ) );
+		Assert.Equal( "Target Enemy discards 1 card.", ChaosSpells.Cards.CardText.Plain( "{BEG}Target opponent discards 1 card.{END}" ) );
+	}
+
 	/// <summary>
 	/// Every playable card's effects write clean text from their blocks: no block ids, no on/off words, no doubled
 	/// leads, no "any location" restrictions and no listed decks in a restriction (Justin, 2026-11-19).
