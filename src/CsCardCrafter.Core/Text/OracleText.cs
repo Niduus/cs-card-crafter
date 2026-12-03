@@ -147,7 +147,8 @@ public static class OracleText
 	static string HaveCard( Block block, OperationBlock op )
 	{
 		// 'anyone controls a "Creation Dragon" card' (Recreation of a Creation Dragon, game v0.8.160).
-		if ( block.Value( op, "Where" ) == ChaosSpells.Rules.Blocks.IfHaveCardBlock.AnyoneControls )
+		// 'While no one controls a "Creation Dragon" card' (Recreation of a Creation Dragon, game v0.8.231).
+		if ( block.Value( op, "Where" ) is ChaosSpells.Rules.Blocks.IfHaveCardBlock.AnyoneControls or ChaosSpells.Rules.Blocks.IfHaveCardBlock.NoOneControls )
 			return block.Text( op );
 		// 'if you control another "Icesheet" card' (Icesheet Whitewolf, game v0.8.208): the writer adds the "if".
 		if ( block.Value( op, "Where" ) == ChaosSpells.Rules.Blocks.IfHaveCardBlock.YouControl )
@@ -167,6 +168,8 @@ public static class OracleText
 		var kind = block.Value( op, "Kind" ) switch
 		{
 			"Fusion" => "Fusion ", "Fusion or Cast" => "Fusion or Cast type ", "non-Fusion" => "non-Fusion ",
+			// 'Select and Draw 1 Damage type "Creation Dragon" card' (Recreation of a Creation Dragon, game v0.8.231).
+			"Damage type" => "Damage type ",
 			// 'Select and Draw 1 "Thousand Eyed" Cast or Quick Cast card' (Thousand Eyed Watcher, game v0.8.179).
 			_ => "",
 		};
