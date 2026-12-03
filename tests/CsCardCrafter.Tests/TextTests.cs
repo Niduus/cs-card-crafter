@@ -56,7 +56,7 @@ public class TextTests
 			If = { Op( "OP_IfMastery", ("Mastery", "Death") ) },
 			Then = { Op( "OP_Draw", ("Amount", "2"), ("Who", "you") ) },
 		};
-		Assert.Equal( "When this card is sent to the Abyss, if your Mastery is Death: you draw 2.", EffectWriter.Write( Card(), effect ) );
+		Assert.Equal( "When this card is sent to the Abyss, if your Mastery is Death: You draw 2 cards.", EffectWriter.Write( Card(), effect ) );
 	}
 
 	[Fact]
@@ -191,7 +191,7 @@ public class InnateConditionTests
 		card.Effects.Add( new CardEffect { Section = EffectSection.ImportantTag, If = { BlockRegistry.Get( "OP_IfMastery" ).Make( ("Mastery", "Life") ) } } );
 		Assert.True( EffectWriter.IsInnate( card.Effects[1] ) );
 		Assert.Equal( "Activate only if your Mastery is Life.", EffectWriter.Write( card, card.Effects[1] ) );
-		Assert.StartsWith( "{BEG}Activate only if your Mastery is Life.{END}{BEG}You draw 1.{END}", CardWriter.Description( card, keepTyped: false ) );
+		Assert.StartsWith( "{BEG}Activate only if your Mastery is Life.{END}{BEG}You draw 1 card.{END}", CardWriter.Description( card, keepTyped: false ) );
 	}
 }
 
@@ -364,7 +364,7 @@ public class RevampWordingTests
 		var card = Card( "Sun", "" ); card.Types = new() { "Cast" };
 		Assert.Equal( "<b><color=#1c2f6e>Oath:</color></b> 2 or more Light cards you control conduct Combat this turn.\n"
 			+ "<b><color=#0f5a78>Reward:</color></b> Allies gain three 300 Shields and you gain 2 Light Mana.\n"
-			+ "<b><color=#7a1f5c>Break:</color></b> you take 600 True Damage.", EffectWriter.Write( card, effect ) );
+			+ "<b><color=#7a1f5c>Break:</color></b> You take 600 True Damage.", EffectWriter.Write( card, effect ) );
 	}
 
 	[Fact]
@@ -471,10 +471,33 @@ public class RevampWordingTests
 			OracleText.Of( Op( "OP_SelectAndDraw", ("Amount", "1"), ("Name", "Thousand Eyed"), ("Pile", "Main Deck"), ("Excluding", "true"), ("Optional", "true") ) ) );
 		Assert.Equal( "Select and Draw 1 \"Thousand Eyed\" Cast or Quick Cast card from your Main Deck",
 			OracleText.Of( Op( "OP_SelectAndDraw", ("Amount", "1"), ("Name", "Thousand Eyed"), ("Kind", "Cast or Quick Cast"), ("Pile", "Main Deck") ) ) );
-		Assert.Equal( "discard 1 other Shadow card", OracleText.Of( Op( "OP_CostDiscardMatching", ("Amount", "1"), ("Mastery", "Shadow"), ("Other", "true") ) ) );
+		Assert.Equal( "discard 1 other Select Shadow card", OracleText.Of( Op( "OP_CostDiscardMatching", ("Amount", "1"), ("Mastery", "Shadow"), ("Other", "true") ) ) );
 		var iris = new CardEffect { Section = EffectSection.Abyss, When = { Op( "OP_WhenFusionCast", ("Name", "Thousand Eyed"), ("Card", "a named card"), ("Field", "true") ) },
 			Then = { Op( "OP_AttachSelfToFusion", ("To", "the triggering card"), ("Optional", "true") ) } };
 		Assert.Equal( "While this card is in your Abyss, when a \"Thousand Eyed\" Fusion card is Fusion Cast on your field, you can attach this card to it.",
 			EffectWriter.Write( Card(), iris ) );
 	}
+}
+
+public class HouseWordingCheckTests
+{
+	static ChaosSpells.Cards.CardDefinition Typed( string text ) => new()
+	{
+		Name = "Typed", Types = { "Cast" }, Artwork = "x", Description = "{BEG}" + text + "{END}",
+		Effects = { new ChaosSpells.Cards.CardEffect { Section = ChaosSpells.Cards.EffectSection.Field, Text = text } },
+	};
+
+	[Theory]
+	[InlineData( "Give one 200 Fire Damage Overtime to target enemy for 3 rounds.", "Overtime" )]
+	[InlineData( "Allies heal 400 HP.", "Heals" )]
+	[InlineData( "You may discard this card: you draw 1 card.", "you can" )]
+	[InlineData( "Give 1 ? Trap to target enemy (? = 150 per Light Mana paid).", "count right before" )]
+	[InlineData( "You can Void this card from your Abyss: you draw 1 card.", "Abyss effects" )]
+	public void WarnsOnSlips( string text, string advice ) =>
+		Assert.Contains( CsCardCrafter.Core.Checks.CardChecks.Run( Typed( text ) ), r => r.Message.Contains( advice ) );
+
+	[Fact]
+	public void HouseTextPasses() =>
+		Assert.DoesNotContain( CsCardCrafter.Core.Checks.CardChecks.Run( Typed( "Give one 200 Fire Damage Overtime (3 rounds) to target enemy, then allies heal 400." ) ),
+			r => r.Message.Contains( "Overtime's length" ) || r.Message.Contains( "Heals print" ) );
 }

@@ -71,7 +71,7 @@ public static class OracleText
 			"OP_VoidMasteryCardFromAbyss" => $"Void 1 {Mastery( block.Value( op, "Mastery" ) )}card in your Abyss",
 			"OP_RegisterVariableCostBoon" => VariableBoon( block, op ),
 			"OP_CostDiscardMatching" => DiscardMatching( block, op ),
-			"OP_GrantAnchored" => Grant( block, op, "Anchored" + (block.Number( op, "Rounds" ) > 0 ? " " + block.Value( op, "Rounds" ) : "") ),
+			"OP_GrantAnchored" => Grant( block, op, "Anchored" + (block.Number( op, "Rounds" ) > 0 ? $" {block.Value( op, "Rounds" )} Round{(block.Number( op, "Rounds" ) == 1 ? "" : "s")}" : "") ),
 			// "Kitharas cards you control gain Frontline 2" (Kitharas Lamia, game v0.8.139): Frontline prints its Shields.
 			"OP_GrantKeyword" => Grant( block, op, KeywordName( block.Value( op, "Keyword" ) )
 				+ (block.Value( op, "Keyword" ) == "Frontline" ? " " + Math.Max( 1, block.Number( op, "Count" ) ) : "") ),
@@ -343,7 +343,9 @@ public static class OracleText
 			var mana => $"{mana} Mana",
 		};
 		var percent = block.Value( op, "Percent" ) is { Length: > 0 } ? "%" : "";
-		return $"Give 1 ?{percent} {Mastery( block.Value( op, "Mastery" ) )}{BoonNoun( block.Value( op, "Kind" ), false )} to {Object( block.Value( op, "Who" ) )} (? = {block.Value( op, "Scale" )} per {per} paid)";
+		// Mantles take away, so they print negative: "Give one -? healing Mantle" (Healing Mantle).
+		var sign = block.Value( op, "Kind" ).Contains( "Mantle", StringComparison.OrdinalIgnoreCase ) ? "-" : "";
+		return $"Give 1 {sign}?{percent} {Mastery( block.Value( op, "Mastery" ) )}{BoonNoun( block.Value( op, "Kind" ), false )} to {Object( block.Value( op, "Who" ) )} (? = {block.Value( op, "Scale" )} per {per} paid)";
 	}
 
 	/// <summary>'discard 1 Select non-"Kitharas" Crimson or Life card'.</summary>
@@ -352,7 +354,7 @@ public static class OracleText
 		var except = block.Value( op, "Except" ) is { Length: > 0 } e ? $"non-\"{e}\" " : "";
 		// "discard 1 other Shadow card" (Thousand Eyed Watcher, game v0.8.179).
 		if ( block.Value( op, "Other" ) == "true" )
-			return $"discard {block.Value( op, "Amount" )} other {except}{Masteries( block.Value( op, "Mastery" ) )}card";
+			return $"discard {block.Value( op, "Amount" )} other Select {except}{Masteries( block.Value( op, "Mastery" ) )}card";
 		return $"discard {block.Value( op, "Amount" )} Select {except}{Masteries( block.Value( op, "Mastery" ) )}card";
 	}
 
@@ -491,7 +493,7 @@ public static class OracleText
 		var who = block.Value( op, "Who" );
 		var deck = block.Value( op, "Deck" );
 		var from = string.IsNullOrEmpty( deck ) || deck == "Deck" ? "" : $" from your {deck}";
-		return $"{Subject( who )} {Verb( who, "draw" )} {block.Value( op, "Amount" )}{from}";
+		return $"{Subject( who )} {Verb( who, "draw" )} {block.Value( op, "Amount" )} card{from}";
 	}
 
 	static string CrowdControl( Block block, OperationBlock op )
@@ -548,7 +550,7 @@ public static class OracleText
 		text = Regex.Replace( text, @" on you(?=[.,;:)]|$)", " on yourself" );
 		text = text.Replace( "gains Any Mana", "gains Mana" );
 		// A count straight before a value is a word: "Gain three 300 Blades", "give one 400 Trap" (Justin, 2026-11-19).
-		text = Regex.Replace( text, @"(?<![\d.%] |\d)\b([1-9]|1[0-2]) (?=[-?]?\d|\?|X\b)", m => Words[int.Parse( m.Groups[1].Value )] + " " );
+		text = Regex.Replace( text, @"(?<![\d.%] |\d)\b([1-9]|1[0-2]) (?=[-?]?\d|-?\?|-?X\b)", m => Words[int.Parse( m.Groups[1].Value )] + " " );
 		text = Regex.Replace( text, @"\s{2,}", " " ).Trim();
 		// Plural across a card's describing words: 'Select and Draw 2 "Kitharas" cards'.
 		text = Regex.Replace( text, @"(?<![\d] )\b(\d*[02-9]|\d{2,}|two|three|four|five|six|seven|eight|nine|ten) ((?:(?!(?:per|of|in|from|with|on|to|and|or)\b)[\w""-]+ ){1,3})card\b(?!s)", "$1 $2cards" );

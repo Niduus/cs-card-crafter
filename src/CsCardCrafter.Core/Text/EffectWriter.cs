@@ -19,7 +19,16 @@ public static class EffectWriter
 {
 	static readonly string[] Connectors = { "then", "also", "finally" };
 
-	public static string Write( CardDefinition card, CardEffect effect )
+	public static string Write( CardDefinition card, CardEffect effect ) => CapitalAfterColons( WriteRaw( card, effect ) );
+
+	/// <summary>
+	/// The word after a colon always starts with a capital (Justin 2026-12-03): "When this card Thaws: Give ...",
+	/// "...: You gain 2 Mends", "Reward:</color></b> You gain ...". Numbers ("Combat: 700") are left as they are.
+	/// </summary>
+	public static string CapitalAfterColons( string text ) =>
+		Regex.Replace( text ?? "", @"(:(?:</color></b>)?[ \t]+)([a-z])", m => m.Groups[1].Value + char.ToUpperInvariant( m.Groups[2].Value[0] ) );
+
+	static string WriteRaw( CardDefinition card, CardEffect effect )
 	{
 		if ( effect is null )
 			return "";
@@ -341,7 +350,7 @@ public static class EffectWriter
 		if ( effect.Then.Count == 1 && effect.Then[0].Op == "OP_EnhanceCast" && effect.Cost.FirstOrDefault( c => c.Op == "OP_TributeBoons" ) is { } boons )
 			return Finish( "You can Enhance Cast this card by " + BlockRegistry.Get( boons.Op ).Text( boons ) );
 		if ( effect.Then.Count == 1 && effect.Then[0].Op == "OP_EnhanceCast" )
-			return Finish( "You may " + OracleText.Of( effect.Then[0] ) );
+			return Finish( "You can " + OracleText.Of( effect.Then[0] ) );
 		// The Oath line (game v0.8.164): "Oath: ...", "Reward: ..." and "Break: ..." each on their own line, in their own colour.
 		if ( effect.Then.FirstOrDefault( o => o.Op == "OP_Oath" ) is { } oath )
 			return OathLine( oath, card );
@@ -407,7 +416,11 @@ public static class EffectWriter
 		var response = effect.When.Any( w => w.Op == "OP_QuickCastResponse" );
 		foreach ( var op in ifs.Where( op => op.Op == "OP_IfTriggerIs" ).ToList() )
 		{
-			if ( response && OracleText.Of( op ) is { Length: > 0 } filter )
+			// The card names the Mastery the way players read it: "When an enemy activates a Fire card" (the Creation
+			// Dragons), "an Ice or Fire card, or a "Selfish World" card"; a card's added Masteries count too.
+			if ( response && TriggerKinds( op ) is { Length: > 0 } kinds && lead.EndsWith( " a card", StringComparison.Ordinal ) )
+				lead = lead[..^" a card".Length] + " " + kinds;
+			else if ( response && OracleText.Of( op ) is { Length: > 0 } filter )
 				lead += " " + filter;
 			ifs.Remove( op );
 		}
@@ -616,22 +629,25 @@ public static class EffectWriter
 	static bool Passing( CardDefinition card ) =>
 		card?.Types.Any( t => t is "Cast" or "Domain" or "PositiveAura" or "NegativeAura" or "Aura" or "QuickCast" ) == true;
 
+	/// <summary>"a Fire card", "an Ice or Fire card", 'an Ice card, or a "Selfish World" card' from an OP_IfTriggerIs filter.</summary>
+	static string TriggerKinds( OperationBlock op )
+	{
+		var block = BlockRegistry.Get( op.Op );
+		var masteries = block.Value( op, "Mastery" ).Split( '/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries );
+		var name = block.Value( op, "OrName" ).Trim();
+		if ( masteries.Length == 0 )
+			return name.Length > 0 ? $"a \"{name}\" card" : "";
+		var list = masteries.Length == 1 ? masteries[0] : string.Join( ", ", masteries[..^1] ) + " or " + masteries[^1];
+		var article = "AEIOU".Contains( char.ToUpperInvariant( list[0] ) ) ? "an" : "a";
+		return $"{article} {list} card" + (name.Length > 0 ? $", or a \"{name}\" card" : "");
+	}
+
 	/// <summary>"When ..." and "Whenever ..." read on in lower case after "While this card is in your Abyss, ".</summary>
 	static string LowerWhen( string lead ) =>
 		Regex.IsMatch( lead, "^(When|Whenever|If|During|At) " ) ? char.ToLowerInvariant( lead[0] ) + lead[1..] : lead;
 
-	/// <summary>What follows a colon starts with a capital ("...: Deal 400 Death damage"), except "you" and "allies" ("...: you draw 2").</summary>
-	public static string AfterColon( string text ) =>
-		text.StartsWith( "you ", StringComparison.Ordinal ) || text.StartsWith( "You ", StringComparison.Ordinal ) && !text.StartsWith( "You may", StringComparison.Ordinal )
-			? "you " + text[4..]
-			: text.StartsWith( "allies ", StringComparison.Ordinal ) ? text
-			// "During an enemy's turn: for the rest of this turn, ..." (Fast Hands, Overdose) reads on in lower case.
-			: text.StartsWith( "For the rest of ", StringComparison.Ordinal ) ? "f" + text[1..]
-			// "... : until the start of your next turn, ..." (Overdose, game v0.8.124).
-			: text.StartsWith( "Until the start of ", StringComparison.Ordinal ) ? "u" + text[1..]
-			// "If your Mastery is Fire: the next Combat you activate this turn also gives ..." (Djinn of all Crazed, game v0.8.138).
-			: text.StartsWith( "The next Combat ", StringComparison.Ordinal ) ? "t" + text[1..]
-			: OracleText.Capitalize( text );
+	/// <summary>What follows a colon starts with a capital, always (Justin 2026-12-03): "...: Deal 400 Death damage", "...: You draw 2 cards".</summary>
+	public static string AfterColon( string text ) => OracleText.Capitalize( text );
 
 	/// <summary>The card a WHEN block is about, as a card blank names it ("this card"), or empty when it names another.</summary>
 	static string TriggerSubject( OperationBlock when )
