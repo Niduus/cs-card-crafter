@@ -100,7 +100,7 @@ public class CardFileTests
 		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Carnage" );
 		foreach ( var effect in card.Effects )
 			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
-		Assert.Equal( "You can only activate \"Carnage\"'s Aura and Abyss effects once per Conflict.", CsCardCrafter.Core.Text.EffectWriter.UsageLine( card ) );
+		Assert.Equal( "You can only activate \"Carnage\"'s Aura and Abyss effects once per turn.", CsCardCrafter.Core.Text.EffectWriter.UsageLine( card ) );
 		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card ) );
 	}
 
@@ -312,6 +312,22 @@ public class CardFileTests
 		// The toll is general: 10% + 5% per attachment.
 		var toll = new OperationBlock { Op = "OP_CostTargetFusionPayPerAttached", Params = { ["Base"] = "10", ["Each"] = "5" } };
 		Assert.Equal( "pay X% of your HP (X = 10 + 5 per card attached to that Fusion card)", CsCardCrafter.Core.Text.OracleText.Of( toll ) );
+	}
+
+	/// <summary>Not Today, Satan! (Justin 2026-12-03): Unbound, Reflect at target enemy, players take turns.</summary>
+	[Fact]
+	public void NotTodaySatanWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Not Today, Satan!" );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+		Assert.StartsWith( "{BEG}Unbound.{END}", card.Description );
+		Assert.Contains( "Reflect that Combat at target enemy", card.Description );
+		Assert.Contains( "You can only activate 1 \"Not Today, Satan!\" per response, and never in answer to your own.", card.Description );
+		// The blocks are general: any name, and a Reflect that goes back at its sender.
+		var limit = new OperationBlock { Op = "OP_AnswerPerResponse", Params = { ["Name"] = "Mirror" } };
+		Assert.Equal( "You can only activate 1 \"Mirror\" per response, and never in answer to your own", CsCardCrafter.Core.Text.OracleText.Of( limit ) );
+		Assert.Equal( "Reflect that Combat. Each later Reflect in that Combat adds 20% to all Reflected damage", CsCardCrafter.Core.Text.OracleText.Of( new OperationBlock { Op = "OP_ReflectCombatDamage", Params = { ["Bonus"] = "20" } } ) );
+		Assert.True( ChaosSpells.Cards.CardKeywords.Glossary.ContainsKey( "Unbound" ) );
 	}
 
 	/// <summary>Infernity in Emptiness (Justin 2026-12-03): reveal-until loop, Anti-Search, Bedrock, Void ward.</summary>
