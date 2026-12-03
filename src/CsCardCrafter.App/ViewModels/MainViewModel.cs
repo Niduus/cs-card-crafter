@@ -519,7 +519,7 @@ public sealed partial class MainViewModel : ObservableObject
 		nameof( MaxCopies ), nameof( Combat ), nameof( CombatTarget ), nameof( BladeValue ), nameof( MantleValue ), nameof( ShieldValue ),
 		nameof( TrapValue ), nameof( LifestealFlat ), nameof( LifestealPercent ), nameof( SpiritLimit ), nameof( SpiritUses ),
 		nameof( PermanentAnchored ), nameof( AnchoredRounds ), nameof( Keywords ), nameof( Series ), nameof( OnlyOne ), nameof( Mythic ), nameof( NoReshuffle ),
-		nameof( FusionMark ), nameof( FooterLeft ), nameof( FooterRight ), nameof( Artwork ), nameof( Description ), nameof( IsDev ), nameof( IsTutorial ), nameof( Title ),
+		nameof( FusionMark ), nameof( FooterLeft ), nameof( FooterRight ), nameof( Artwork ), nameof( Description ), nameof( IsDev ), nameof( IsTutorial ), nameof( Staple ), nameof( BestUse ), nameof( Title ),
 	};
 
 	bool Set<T>( T current, T value, Action<T> write, bool look = false, [CallerMemberName] string name = null )
@@ -694,6 +694,9 @@ public sealed partial class MainViewModel : ObservableObject
 	public string Artwork => Card?.Artwork ?? "";
 	public bool IsDev { get => Card?.IsDev ?? false; set => Set( IsDev, value, v => Card.IsDev = v ); }
 	public bool IsTutorial { get => Card?.IsTutorial ?? false; set => Set( IsTutorial, value, v => Card.IsTutorial = v ); }
+	public bool Staple { get => Card?.Staple ?? false; set => Set( Staple, value, v => Card.Staple = v ); }
+	/// <summary>The "Best used for" line the Deck Editor's suggestions show (game v0.8.221); empty lets the game write it.</summary>
+	public string BestUse { get => Card?.BestUse ?? ""; set => Set( BestUse, value ?? "", v => Card.BestUse = string.IsNullOrWhiteSpace( v ) ? null : v.Trim() ); }
 
 	/// <summary>The printed text with its {BEG}…{END} paragraph marks. Typing here turns auto text off.</summary>
 	public string Description
