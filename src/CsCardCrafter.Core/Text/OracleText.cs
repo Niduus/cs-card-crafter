@@ -37,6 +37,8 @@ public static class OracleText
 			// "deal X Ice damage to all enemies (X = 500 per detached card)" (Glacier-Sealed Titan, game v0.8.169).
 			"OP_DealDamage" when block.Value( op, "Amount" ) == "that many" && block.Number( op, "Per" ) > 1 =>
 				$"Deal X {Mastery( block.Value( op, "Mastery" ) )}damage to {Object( block.Value( op, "Who" ) )} (X = {block.Value( op, "Per" )} per detached card)",
+			// "they take 200 True Damage" (Screeching Cries, game v0.8.210), "take 700 True Damage": the game's own words.
+			"OP_DealDamage" when block.Value( op, "True" ) == "true" => block.Text( op ),
 			"OP_DealDamage" => $"Deal {block.Value( op, "Amount" )} {Mastery( block.Value( op, "Mastery" ) )}damage to {Object( block.Value( op, "Who" ) )}",
 			"OP_ApplyCrowdControl" => CrowdControl( block, op ),
 			"OP_GainMend" => Mend( block.Value( op, "Who" ), block.Value( op, "Count" ) ),
@@ -562,7 +564,7 @@ public static class OracleText
 	static readonly HashSet<string> PlainVerbs = new( StringComparer.Ordinal )
 	{
 		"Give", "You", "Deal", "Draw", "Discard", "Destroy", "Pay", "Gain", "Heal", "Send", "Send", "Return", "Attach",
-		"Select", "Steal", "Convert", "Detonate", "Reveal", "Target", "Halve", "Call", "Choose", "Negate", "Reflect",
+		"Select", "Steal", "Convert", "Detonate", "Reveal", "Target", "Halve", "Call", "Choose", "Negate", "Reflect", "They", "Take",
 	};
 
 	/// <summary>Lower-cases a plain verb that continues a sentence ("Then you gain", "Also give").</summary>

@@ -387,6 +387,15 @@ public static class EffectWriter
 			ifs.Remove( castTurn );
 			when.Clear();
 		}
+		// "During the End Stage of each player's turn, if that player did not Fusion Cast a card this turn, they take 200
+		// True Damage" (Screeching Cries from the Other Dimension, game v0.8.210): the condition reads on from the trigger.
+		var readsOn = false;
+		if ( effect.When.Count == 1 && effect.When[0].Op == "OP_WhenTurnEnds" && ifs.FirstOrDefault( op => op.Op == ChaosSpells.Rules.Blocks.IfPlayerFusionCastBlock.OpId ) is { } fused )
+		{
+			lead += ", " + OracleText.Of( fused );
+			ifs.Remove( fused );
+			readsOn = true;
+		}
 		// "When an enemy activates a card that Portrays or Assumes Fire": the Quick Cast's filter reads on from its trigger.
 		var response = effect.When.Any( w => w.Op == "OP_QuickCastResponse" );
 		foreach ( var op in ifs.Where( op => op.Op == "OP_IfTriggerIs" ).ToList() )
@@ -482,6 +491,7 @@ public static class EffectWriter
 				&& body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase )
 			// "When this card is Fusion Cast, Seal 1 Reality." (Shaang, game v0.8.160).
 			|| !activated && !response && costs.Count == 0 && conditions.Count == 0 && effect.When.Count == 1 && IsSelfFusionCast( effect.When[0] );
+		comma |= readsOn;
 		// An optional effect with nothing to pay says "you can" before what it does ("While this card is your Aura, you can ...").
 		if ( fromAura && costs.Count == 0 && conditions.Count == 0 && head.Length > 0 && body.Length > 0 )
 			return Finish( $"{head}, you can {OracleText.Continue( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
@@ -679,6 +689,21 @@ public static class EffectWriter
 			if ( parts[i].StartsWith( "and if you do", StringComparison.Ordinal ) )
 			{
 				text += ", " + parts[i];
+				continue;
+			}
+			// "Select and Draw 1 Fusion card from your Side Deck; you can not Cast it this turn, and cards you control with
+			// its name have their effects negated for the rest of this turn" (Screeching Cries, game v0.8.210): the
+			// limits on the drawn card follow a semicolon and join each other with "and".
+			if ( parts[i].StartsWith( "you can not Cast it", StringComparison.Ordinal ) )
+			{
+				text += "; " + parts[i];
+				joined++;
+				continue;
+			}
+			if ( i > 0 && parts[i - 1].StartsWith( "you can not Cast it", StringComparison.Ordinal ) && parts[i].StartsWith( "cards you control with its name", StringComparison.Ordinal ) )
+			{
+				text += ", and " + parts[i];
+				joined++;
 				continue;
 			}
 			// A gate that reads on ("Then, if 1 or more of them are Duo-Mastery,") takes the next part without a connector.
