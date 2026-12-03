@@ -568,6 +568,8 @@ public static class OracleText
 	{
 		"Give", "You", "Deal", "Draw", "Discard", "Destroy", "Pay", "Gain", "Heal", "Send", "Send", "Return", "Attach",
 		"Select", "Steal", "Convert", "Detonate", "Reveal", "Target", "Halve", "Call", "Choose", "Negate", "Reflect", "They", "Take",
+		// "..., then the next Damage type card you Cast this turn costs 2 less Light Mana" (Thrifty Ritual, game v0.8.219).
+		"The",
 	};
 
 	/// <summary>Lower-cases a plain verb that continues a sentence ("Then you gain", "Also give").</summary>

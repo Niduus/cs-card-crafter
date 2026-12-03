@@ -184,6 +184,9 @@ public static class EffectWriter
 		return notes.Count > 0 ? Finish( text.TrimEnd( '.' ) + " " + string.Join( " ", notes ) ) : text;
 	}
 
+	/// <summary>A gate written in lower case ("if it dealt damage:"): it reads on inside the sentence instead of opening one.</summary>
+	static bool InlineGate( string text ) => text.StartsWith( "if ", StringComparison.Ordinal ) && text.EndsWith( ':' );
+
 	/// <summary>"a", "a and b", "a, b and c".</summary>
 	static string Series( IReadOnlyList<string> parts ) =>
 		parts.Count == 1 ? parts[0] : string.Join( ", ", parts.Take( parts.Count - 1 ) ) + " and " + parts[^1];
@@ -218,7 +221,9 @@ public static class EffectWriter
 			}
 			if ( plain.Length == 0 )
 				continue;
-			var own = plain.EndsWith( ':' ) || plain.StartsWith( "If ", StringComparison.Ordinal ) || plain.StartsWith( "Then, ", StringComparison.Ordinal );
+			// A lower-case gate ("if it dealt damage:", "if Crescendo counted 5 or more cards:") reads on in the same sentence:
+			// "Combat: 400 damage to target enemy, then if it dealt damage, you gain 1 Darkness Mana" (Ashen Lantern, game v0.8.219).
+			var own = plain.EndsWith( ':' ) && !InlineGate( plain ) || plain.StartsWith( "If ", StringComparison.Ordinal ) || plain.StartsWith( "Then, ", StringComparison.Ordinal );
 			parts.Add( (plain, own) );
 		}
 		var text = "";
@@ -227,6 +232,8 @@ public static class EffectWriter
 			var (part, own) = parts[i];
 			if ( own )
 				text += ". " + OracleText.Capitalize( part );
+			else if ( InlineGate( part ) )
+				text += (i == 0 ? "" : ", then ") + part.TrimEnd( ':' ) + ",";
 			else if ( i > 0 && parts[i - 1].Text.EndsWith( ':' ) )
 				text += " " + AfterColon( part );
 			else
@@ -429,7 +436,8 @@ public static class EffectWriter
 		// An Aura's trigger set off by something else says where it listens (Sanctum of the Thousand Eyed, game v0.8.179):
 		// "While this card is your Aura, when a card is detached from ...".
 		else if ( effect.Section == EffectSection.Field && when.Count > 0 && !activated && !response && IsAura( card )
-			&& lead.StartsWith( "when", StringComparison.OrdinalIgnoreCase ) && effect.When.All( w => !SelfTriggers.Contains( w.Op ) && !IsSelfFusionCast( w ) ) )
+			&& (lead.StartsWith( "when", StringComparison.OrdinalIgnoreCase ) || lead.StartsWith( "at the start of", StringComparison.OrdinalIgnoreCase ))
+			&& effect.When.All( w => !SelfTriggers.Contains( w.Op ) && !IsSelfFusionCast( w ) ) )
 			lead = $"While this card is your Aura, {LowerWhen( lead )}";
 		// A Hand trigger set off by something else, paid by revealing this card, says where it works (Thousand Eyed
 		// Duskwing, game v0.8.179): "While this card is in your hand, when ..., you can reveal this card: ...".
@@ -610,7 +618,7 @@ public static class EffectWriter
 
 	/// <summary>"When ..." and "Whenever ..." read on in lower case after "While this card is in your Abyss, ".</summary>
 	static string LowerWhen( string lead ) =>
-		Regex.IsMatch( lead, "^(When|Whenever|If|During) " ) ? char.ToLowerInvariant( lead[0] ) + lead[1..] : lead;
+		Regex.IsMatch( lead, "^(When|Whenever|If|During|At) " ) ? char.ToLowerInvariant( lead[0] ) + lead[1..] : lead;
 
 	/// <summary>What follows a colon starts with a capital ("...: Deal 400 Death damage"), except "you" and "allies" ("...: you draw 2").</summary>
 	public static string AfterColon( string text ) =>
