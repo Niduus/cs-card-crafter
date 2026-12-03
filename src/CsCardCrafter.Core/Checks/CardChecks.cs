@@ -17,6 +17,20 @@ public static class CardChecks
 	/// <summary>Most copies of any one card a deck may hold (Justin 2026-11-28); the game's DeckRules.MaxCopiesCap.</summary>
 	public const int MaxCopiesCap = 3;
 
+	/// <summary>Typed-text slips against the house wording, each with what to write instead (wording pass, 2026-12-03).</summary>
+	static readonly (string Pattern, string Advice)[] HouseWording =
+	{
+		( @"Overtime[^.;]{0,40}? for \d+ rounds", "Write an Overtime's length in brackets: \"one 200 Fire Damage Overtime (3 rounds)\", or \"(4 rounds, +40 each round)\"." ),
+		( @"\b[Hh]eals?\b[^.;]{0,30}?\b(\d+|X)\s*HP\b", "Heals print only their value: \"Allies heal 400\", not \"heal 400 HP\" (HP is for paying or losing)." ),
+		( @"\b[Yy]ou may\b", "Write \"you can\" for an optional step, not \"you may\"." ),
+		( @"\b[Oo]nce per (turn|round|Conflict|conflict),", "Once-per limits go in the end note (\"You can only activate this card's Hand effect once per turn.\"), not in front of the effect." ),
+		( @"(^|\{BEG\}|[:;.]\s)1 target\b", "When the pick opens the clause, write \"Target 1 ...\" (\"Target 1 Frozen card you control; it Thaws\")." ),
+		( @"\bGive 1 (-?\?|\d)", "A count right before a value is a word: \"Give one ? Trap\", \"give one 400 Shield\"." ),
+		( @"You can Void this card from your Abyss", "Abyss effects lead with where they work: \"While this card is in your Abyss, you can Void this card: ...\"." ),
+		( @":(?:</color></b>)?[ \t]+[a-z]", "Start the word after a colon with a capital: \"When this card Thaws: Give ...\", \"...: You gain 2 Mends\"." ),
+		( @"\b(Sturdy|Rooted|Tethered|Sanctified) \d+\b(?! Usage)", "Keyword counts say Usages: \"Sturdy 1 Usage\", \"Sanctified 2 Usages\"." ),
+	};
+
 	public static List<CheckResult> Run( CardDefinition card, GameFolder game = null )
 	{
 		var results = new List<CheckResult>();
@@ -105,6 +119,11 @@ public static class CardChecks
 		if ( System.Text.RegularExpressions.Regex.IsMatch( (card.Description ?? "") + " " + string.Join( " ", card.Effects.Select( e => e.Text ) ),
 			@"\bopponents?\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase ) )
 			Warn( "\"Opponent\" is legacy wording: write Enemy or Enemies (the game already prints it that way)." );
+		// House wording (wording pass, 2026-12-03): the forms every card uses, so a typed text reads like the rest.
+		var all = (card.Description ?? "") + " " + string.Join( " ", card.Effects.Select( e => e.Text ) );
+		foreach ( var (pattern, advice) in HouseWording )
+			if ( System.Text.RegularExpressions.Regex.IsMatch( all, pattern ) )
+				Warn( advice );
 		// Justin 2026-11-23: "When this card arrives" is a Battlefield effect (Battlefield is a child of Field).
 		foreach ( var (effect, i) in card.Effects.Select( (e, i) => (e, i) ) )
 			if ( effect.When.Any( op => op.Op == "OP_WhenArrives" ) && effect.Section != EffectSection.Battlefield )
