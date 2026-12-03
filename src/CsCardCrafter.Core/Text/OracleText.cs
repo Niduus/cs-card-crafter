@@ -28,6 +28,9 @@ public static class OracleText
 		{
 			"OP_GiveBoon" => Boon( block, op ),
 			"OP_GiveOverTime" => OverTime( block, op ),
+			// "Reveal the top card of your Main Deck: if it is not a Damage type card, Void it, then repeat this until ..."
+			// (Infernity in Emptiness, game v0.8.215). On its own it has no payload; EffectWriter joins the blocks after it.
+			"OP_RevealTopUntil" => block.Text( op ) + ", " + RevealTopUntilBlock.Tail( op ),
 			"OP_Draw" => Draw( block, op ),
 			"OP_Mill" => $"{Subject( block.Value( op, "Who" ) )} mill {block.Value( op, "Amount" )}",
 			"OP_GainMana" => $"{Subject( block.Value( op, "Who" ) )} {Verb( block.Value( op, "Who" ), "gain" )} {block.Value( op, "Amount" )} {block.Value( op, "Mana" )} Mana",

@@ -291,6 +291,19 @@ public class CardFileTests
 		Assert.Equal( "pay X% of your HP (X = 10 + 5 per card attached to that Fusion card)", CsCardCrafter.Core.Text.OracleText.Of( toll ) );
 	}
 
+	/// <summary>Infernity in Emptiness (Justin 2026-12-03): reveal-until loop, Anti-Search, Bedrock, Void ward.</summary>
+	[Fact]
+	public void InfernityInEmptinessWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Infernity in Emptiness" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+		// The loop is general: any type, misses to the Abyss, the found card to the hand.
+		var loop = new OperationBlock { Op = "OP_RevealTopUntil", Params = { ["Deck"] = "Side Deck", ["Type"] = "Cast", ["Miss"] = "Abyss", ["Found"] = "Hand", ["Max"] = "0" } };
+		Assert.Equal( "Reveal the top card of your Side Deck: if it is not a Cast type card, send it to the Abyss, then repeat this until a Cast type card is revealed, and add that card to your hand", CsCardCrafter.Core.Text.OracleText.Of( loop ) );
+	}
+
 	[Fact]
 	public void WorldsEndWritesItsText()
 	{

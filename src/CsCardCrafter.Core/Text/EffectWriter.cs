@@ -644,7 +644,24 @@ public static class EffectWriter
 	}
 
 	/// <summary>THEN blocks as one sentence: the first as written (or after ", Then"), the rest after Also and Finally.</summary>
-	static string Chain( IEnumerable<OperationBlock> blocks, bool first = false ) => Chain( blocks.Select( OracleText.Of ), first );
+	static string Chain( IEnumerable<OperationBlock> blocks, bool first = false )
+	{
+		var list = blocks.ToList();
+		// "Reveal the top card of your Main Deck: if it is not a Damage type card, Void it and give one 220 Fire Damage
+		// Overtime (3 rounds) to target enemy, then repeat this until a Damage type card is revealed, and send that card to
+		// the Abyss" (Infernity in Emptiness, game v0.8.215): the blocks after the loop are what each miss does.
+		var loop = list.FindIndex( o => o.Op == "OP_RevealTopUntil" );
+		if ( loop >= 0 && BlockRegistry.Get( list[loop].Op ) is { } reveal )
+		{
+			var each = list.Skip( loop + 1 ).Select( OracleText.Of ).Where( t => t.Length > 0 ).Select( OracleText.Continue ).ToList();
+			var sentence = reveal.Text( list[loop] ) + (each.Count > 0 ? " and " + string.Join( " and ", each ) : "") + ", " + ChaosSpells.Rules.Blocks.RevealTopUntilBlock.Tail( list[loop] );
+			var head = Chain( list.Take( loop ).Select( OracleText.Of ), first );
+			if ( head.Length == 0 )
+				return first ? OracleText.Capitalize( sentence ) : ", then " + OracleText.Continue( sentence );
+			return head + ", then " + OracleText.Continue( sentence );
+		}
+		return Chain( list.Select( OracleText.Of ), first );
+	}
 
 	static string Chain( IEnumerable<string> texts, bool first )
 	{
