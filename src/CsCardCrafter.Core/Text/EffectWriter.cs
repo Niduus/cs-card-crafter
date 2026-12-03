@@ -332,7 +332,7 @@ public static class EffectWriter
 	{
 		// "You can Enhance Cast this card by tributing 3 of your Shields." (Darkness Enhanced, game v0.8.164): boons pay for it.
 		if ( effect.Then.Count == 1 && effect.Then[0].Op == "OP_EnhanceCast" && effect.Cost.FirstOrDefault( c => c.Op == "OP_TributeBoons" ) is { } boons )
-			return Finish( "You can Enhance Cast this card by " + OracleText.Of( boons ) );
+			return Finish( "You can Enhance Cast this card by " + BlockRegistry.Get( boons.Op ).Text( boons ) );
 		if ( effect.Then.Count == 1 && effect.Then[0].Op == "OP_EnhanceCast" )
 			return Finish( "You may " + OracleText.Of( effect.Then[0] ) );
 		// The Oath line (game v0.8.164): "Oath: ...", "Reward: ..." and "Break: ..." each on their own line, in their own colour.

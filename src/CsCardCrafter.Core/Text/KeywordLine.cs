@@ -73,6 +73,8 @@ public static class KeywordLine
 		"Exclusive" => "Exclusive: " + CsCardCrafter.Core.Cards.CardParts.MasteryLabel( string.IsNullOrEmpty( card.Mastery ) ? "Fire" : card.Mastery ),
 		// "Bound: Crimson, Kitharas" (game v0.8.159): the names and Masteries the card's OP_Bound block allows.
 		"Bound" => "Bound: " + BoundTo( card ),
+		// "Sub Cast Shields 2" (Icesheet, game v0.8.208): the boon, then the number, from the card's OP_SubCast block.
+		"Sub Cast" => SubCast( card ),
 		"Anchored" when !card.PermanentAnchored && card.AnchoredRounds > 0 => $"Anchored {card.AnchoredRounds} Rounds",
 		"Lifesteal" when card.LifestealFlat > 0 && card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealFlat} + {card.LifestealPercent}%",
 		"Lifesteal" when card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealPercent}%",
@@ -133,6 +135,17 @@ public static class KeywordLine
 			else
 				card.KeywordParams.Remove( key );
 		}
+	}
+
+	/// <summary>"Sub Cast Shield 1" / "Sub Cast Shields 2" as the card's OP_SubCast block holds it, else its "subCastKind"/"subCastCount" settings.</summary>
+	static string SubCast( CardDefinition card )
+	{
+		var op = (card.Effects ?? new()).SelectMany( e => e.Always ).FirstOrDefault( o => o.Op == ChaosSpells.Rules.Blocks.SubCastBlock.OpId );
+		if ( op is not null )
+			return ChaosSpells.Rules.BlockRegistry.Get( op.Op ).Text( op );
+		var kind = card.KeywordParams?.GetValueOrDefault( "subCastKind" ) is { Length: > 0 } k ? k : "Shield";
+		var count = card.KeywordParams?.GetValueOrDefault( "subCastCount" ) is { Length: > 0 } c ? c : "1";
+		return ChaosSpells.Rules.Blocks.SubCastBlock.Words( kind, int.TryParse( count, out var n ) ? Math.Max( 1, n ) : 1 );
 	}
 
 	/// <summary>The Bound list as the card's OP_Bound block holds it ("Crimson, Kitharas"), else its "boundTo" setting.</summary>

@@ -12,9 +12,15 @@ foreach ( var gc in game.LoadCards().Where( c => args.Contains( c.Card.Name ) ) 
 	var card = gc.Card;
 	if ( keep )
 	{
-		foreach ( var e in card.Effects.Where( e => string.IsNullOrWhiteSpace( e.Text ) && e.HasOperations ) )
+		foreach ( var e in card.Effects.Where( e => string.IsNullOrWhiteSpace( e.Text ) && (e.HasOperations || e.Section == ChaosSpells.Cards.EffectSection.Combat) ) )
 			e.Text = EffectWriter.Write( card, e );
 		card.Description = CardWriter.Description( card, keepTyped: true );
+		// The Tower side, forged from the PvP card as the crafter does (unless it was edited by hand).
+		if ( card.Tower is not { Edited: true } )
+		{
+			card.Tower = null;
+			card.Tower = ChaosSpells.Cards.TowerForge.Fork( card );
+		}
 		File.WriteAllText( gc.Path, CardFile.Write( card ) );
 		Console.WriteLine( "===== " + card.Name + "\n" + card.Description );
 		continue;
