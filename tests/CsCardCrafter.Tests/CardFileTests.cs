@@ -260,6 +260,23 @@ public class CardFileTests
 	/// World's End (Justin's Domain, 2026-11-28, game v0.8.116): one "While this card is on the field" statement for the
 	/// field card limit, the Void-down and the granted tribute, after its Final Will keyword line.
 	/// </summary>
+	/// <summary>
+	/// Screeching Cries from the Other Dimension (Justin 2026-12-03, game v0.8.210): its blocks write its approved words,
+	/// and Siaenar's Fusion Cast block still writes its own with the blanks left alone.
+	/// </summary>
+	[Fact]
+	public void ScreechingCriesWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Screeching Cries from the Other Dimension" );
+		string W( int i ) => CsCardCrafter.Core.Text.EffectWriter.Write( card, card.Effects[i] );
+		Assert.Equal( card.Effects[0].Text, W( 0 ) );
+		Assert.EndsWith( "pay 4 Light Mana: Select and Draw 1 Fusion card from your Side Deck; you can not Cast it this turn, and cards you control with its name have their effects negated for the rest of this turn.", W( 1 ) );
+		Assert.Contains( "pay 8 Light Mana: Reveal 1 Fusion card in your Side Deck and Fusion Cast it, Voiding its Fusion Materials from your hand, Deck, Abyss and/or any field instead of attaching them", W( 2 ) );
+		Assert.Contains( "it gains Anchored 3 Rounds", W( 2 ) );
+		var siaenar = new OperationBlock { Op = "OP_FusionCastOther" };
+		Assert.Equal( "Fusion Cast 1 non-Exclusive Fusion Cast card from your hand or Side Deck, using cards in your hand as materials", CsCardCrafter.Core.Text.OracleText.Of( siaenar ) );
+	}
+
 	[Fact]
 	public void WorldsEndWritesItsText()
 	{
