@@ -414,6 +414,9 @@ public static class EffectWriter
 			ifs.Remove( inHand );
 			fromHand = true;
 		}
+		// "While this card is in your hand, you can reveal it and 1 Fusion card in your hand: ..." (Kitharas Fusion Motion).
+		if ( activated && effect.Section == EffectSection.Hand && effect.Cost.Any( c => c.Op == "OP_CostRevealWithFusion" ) )
+			fromHand = true;
 		var conditions = ifs.Select( OracleText.Of ).Where( t => t.Length > 0 ).Select( Condition ).ToList();
 		if ( fromHand )
 			lead = lead.Length == 0 ? "While this card is in your hand" : $"While this card is in your hand, {LowerWhen( lead )}";
@@ -871,8 +874,13 @@ public static class EffectWriter
 	}
 
 	/// <summary>A Cast or Quick Cast card's own effect (its Field or Hand effect): activating it is activating the card.</summary>
+	// A Cast card's Hand effect you activate on its own (Kitharas Fusion Motion: "you can reveal it and 1 Fusion card in
+	// your hand") is not the card being cast, so it is named: "and its Hand effect once per turn". A Quick Cast card's
+	// Hand effect is the card itself.
 	static bool IsSelf( CardDefinition card, CardEffect effect ) =>
-		card?.Types.Any( t => t is "Cast" or "QuickCast" ) == true && effect.Section is EffectSection.Field or EffectSection.Hand;
+		card?.Types.Any( t => t is "Cast" or "QuickCast" ) == true
+		&& (effect.Section == EffectSection.Field || effect.Section == EffectSection.Hand
+			&& !(!card.Types.Contains( "QuickCast" ) && effect.When.Any( w => w.Op == "OP_Activate" )));
 
 	/// <summary>"Hand", "Field", "Abyss"..., with an Aura's or Domain's Field effect called after its zone ("Aura").</summary>
 	static string SectionName( CardDefinition card, CardEffect effect )

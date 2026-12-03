@@ -278,6 +278,20 @@ public class CardFileTests
 	}
 
 	[Fact]
+	public void KitharasFusionMotionWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Kitharas Fusion Motion" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ) );
+		Assert.StartsWith( "While this card is in your hand, you can reveal it and 1 Fusion card in your hand:", card.Effects[0].Text );
+		Assert.Contains( "and its Hand effect once per turn", card.Description );
+		// The toll is general: 10% + 5% per attachment.
+		var toll = new OperationBlock { Op = "OP_CostTargetFusionPayPerAttached", Params = { ["Base"] = "10", ["Each"] = "5" } };
+		Assert.Equal( "pay X% of your HP (X = 10 + 5 per card attached to that Fusion card)", CsCardCrafter.Core.Text.OracleText.Of( toll ) );
+	}
+
+	[Fact]
 	public void WorldsEndWritesItsText()
 	{
 		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "@ World's End" );
