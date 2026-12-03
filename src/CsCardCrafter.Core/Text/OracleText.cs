@@ -56,6 +56,9 @@ public static class OracleText
 			"OP_YouCanEnhance" => $"Enhance this card for {block.Value( op, "Amount" )} Darkness Mana",
 			"OP_CombatPerCount" => CombatPerCount( block, op ),
 			"OP_IfHaveCard" => HaveCard( block, op ),
+			// "Tribute 1 of your Shields: Evade Cast ..." (Icesheet Glacier Gate, game v0.8.208): boons paid as a cost. An
+			// Enhance Cast says "by tributing 3 of your Shields" (EffectWriter reads the game's own words for it).
+			"OP_TributeBoons" => "Tribute" + block.Text( op )["tributing".Length..],
 			"OP_SelectAndDraw" => SelectAndDraw( block, op ),
 			"OP_FusionCastSelf" => FusionCastSelf( block, op ),
 			"OP_AttachTargetCard" => block.Value( op, "Host" ) is { Length: > 0 } host && host != "this card"
@@ -141,6 +144,9 @@ public static class OracleText
 		// 'anyone controls a "Creation Dragon" card' (Recreation of a Creation Dragon, game v0.8.160).
 		if ( block.Value( op, "Where" ) == ChaosSpells.Rules.Blocks.IfHaveCardBlock.AnyoneControls )
 			return block.Text( op );
+		// 'if you control another "Icesheet" card' (Icesheet Whitewolf, game v0.8.208): the writer adds the "if".
+		if ( block.Value( op, "Where" ) == ChaosSpells.Rules.Blocks.IfHaveCardBlock.YouControl )
+			return block.Text( op ).StartsWith( "if ", StringComparison.Ordinal ) ? block.Text( op )[3..] : block.Text( op );
 		var type = block.Value( op, "Type" ) is { Length: > 0 } t ? t + " type " : "";
 		var where = block.Value( op, "Where" ) == "Abyss" ? "in your Abyss" : "on the field or in your hand";
 		const string article = "a"; // printed cards say "a" whether or not this card itself counts
