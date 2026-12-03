@@ -174,6 +174,9 @@ public static class OracleText
 		// follow the name.
 		var after = block.Value( op, "Kind" ) is "Cast or Quick Cast" or "Quick Cast" ? block.Value( op, "Kind" ) + " " : "";
 		var mentions = block.Value( op, "Mentions" ) is { Length: > 0 } m ? $" that mentions \"{m}\"" : "";
+		// "1 Myth card that does not apply Crowd Control" (Sphinx of the Unspoken Riddle, balance pass, game v0.8.230).
+		if ( block.Value( op, "NoCrowdControl" ) == "true" )
+			mentions += " that does not apply Crowd Control";
 		var distinct = block.Value( op, "Distinct" ) == "true" ? " of different Card Types" : "";
 		var pile = block.Value( op, "Pile" ) switch
 		{
