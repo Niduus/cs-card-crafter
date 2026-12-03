@@ -694,9 +694,12 @@ public sealed partial class MainViewModel : ObservableObject
 	public string Artwork => Card?.Artwork ?? "";
 	public bool IsDev { get => Card?.IsDev ?? false; set => Set( IsDev, value, v => Card.IsDev = v ); }
 	public bool IsTutorial { get => Card?.IsTutorial ?? false; set => Set( IsTutorial, value, v => Card.IsTutorial = v ); }
+
+	/// <summary>A staple (game v0.8.221): strong on its own in almost any deck, listed under Staples on the Deck Editor's Suggested tab.</summary>
 	public bool Staple { get => Card?.Staple ?? false; set => Set( Staple, value, v => Card.Staple = v ); }
-	/// <summary>The "Best used for" line the Deck Editor's suggestions show (game v0.8.221); empty lets the game write it.</summary>
-	public string BestUse { get => Card?.BestUse ?? ""; set => Set( BestUse, value ?? "", v => Card.BestUse = string.IsNullOrWhiteSpace( v ) ? null : v.Trim() ); }
+
+	/// <summary>"Best used for": one line shown under the card on the Suggested tab (Staples, combo lists).</summary>
+	public string BestUse { get => Card?.BestUse ?? ""; set => Set( BestUse, value ?? "", v => Card.BestUse = string.IsNullOrWhiteSpace( v ) ? null : v ); }
 
 	/// <summary>The printed text with its {BEG}…{END} paragraph marks. Typing here turns auto text off.</summary>
 	public string Description

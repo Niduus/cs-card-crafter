@@ -99,7 +99,7 @@
 				<ScrollViewer>
 					<StackPanel Margin="8" MaxWidth="900" HorizontalAlignment="Left">
 						<TextBlock Classes="h" Text="Identity" />
-						<Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Classes="form">
+						<Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto,Auto" Classes="form">
 							<TextBlock Classes="label" Text="Name" />
 							<TextBox Grid.Column="1" Text="{Binding Name}" Watermark="Card name" />
 							<TextBlock Grid.Column="3" Classes="label" Text="ID" />
@@ -128,11 +128,14 @@
 								<CheckBox IsChecked="{Binding IsDev}" Content="Never reaches play" />
 								<CheckBox IsChecked="{Binding IsTutorial}" Content="Tutorial card" ToolTip.Tip="Made for the game's tutorial lessons only: never in the Deck Editor, decks or normal duels. Keep these in the Tutorial collection." />
 							</StackPanel>
+						</Grid>
 
-							<TextBlock Grid.Row="4" Classes="label" Text="Best used for" />
-							<TextBox Grid.Row="4" Grid.Column="1" Text="{Binding BestUse}" Watermark="e.g. finds your Knight starters" ToolTip.Tip="The Deck Editor's Suggested tab shows this line for the card, in place of the one it writes itself. Leave empty to let the game write it." />
-							<TextBlock Grid.Row="4" Grid.Column="3" Classes="label" Text="Staple" />
-							<CheckBox Grid.Row="4" Grid.Column="4" IsChecked="{Binding Staple}" Content="Strong in almost any deck" ToolTip.Tip="Listed in the Deck Editor's Staples row of suggestions." />
+						<TextBlock Classes="h" Text="Deck building" />
+						<Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto" Classes="form">
+							<TextBlock Classes="label" Text="Staple" />
+							<CheckBox Grid.Column="1" IsChecked="{Binding Staple}" Content="Strong in almost any deck" ToolTip.Tip="Staples are listed for every deck under Staples on the Deck Editor's Suggested tab (like Rise from the Ashes or Final Crossout - Advada)." />
+							<TextBlock Grid.Column="3" Classes="label" Text="Best used for" />
+							<TextBox Grid.Column="4" Text="{Binding BestUse}" Watermark="e.g. Negates the enemy card that would turn the duel" ToolTip.Tip="One short line shown under the card on the Suggested tab (Staples and combo lists). Leave empty and the game writes one from the card's blocks." />
 						</Grid>
 
 						<TextBlock Classes="h" Text="Deck and costs" />
