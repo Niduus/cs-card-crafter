@@ -130,6 +130,14 @@
 							</StackPanel>
 						</Grid>
 
+						<TextBlock Classes="h" Text="Deck building" />
+						<Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto" Classes="form">
+							<TextBlock Classes="label" Text="Staple" />
+							<CheckBox Grid.Column="1" IsChecked="{Binding Staple}" Content="Strong in almost any deck" ToolTip.Tip="Staples are listed for every deck under Staples on the Deck Editor's Suggested tab (like Rise from the Ashes or Final Crossout - Advada)." />
+							<TextBlock Grid.Column="3" Classes="label" Text="Best used for" />
+							<TextBox Grid.Column="4" Text="{Binding BestUse}" Watermark="e.g. Negates the enemy card that would turn the duel" ToolTip.Tip="One short line shown under the card on the Suggested tab (Staples and combo lists). Leave empty and the game writes one from the card's blocks." />
+						</Grid>
+
 						<TextBlock Classes="h" Text="Deck and costs" />
 						<Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto" Classes="form">
 							<TextBlock Classes="label" Text="Deck" />
