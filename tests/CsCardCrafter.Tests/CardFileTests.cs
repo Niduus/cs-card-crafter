@@ -58,11 +58,11 @@ public class CardFileTests
 		var si = cards.First( c => c.Name == "Siaenar, Protector of Spawns" );
 		var hand = si.Effects.First( e => e.Section == EffectSection.Hand );
 		var field = si.Effects.First( e => e.Section == EffectSection.Field );
-		Assert.Contains( "Exclusive Fusion Cast: Reveal this card and 2 other \"Spawn\" cards in your hand, Fusion Cast this card", CsCardCrafter.Core.Text.EffectWriter.Write( si, hand ) );
+		Assert.Contains( "Exclusive Fusion Cast: Reveal this card and 2 other \"Spawn\" cards in your hand, Evade Cast this card (treated as a Fusion Cast)", CsCardCrafter.Core.Text.EffectWriter.Write( si, hand ) );
 		Assert.Contains( "other Fusion cards you Cast or Activate have their effects negated", CsCardCrafter.Core.Text.EffectWriter.Write( si, hand ) );
 		var written = CsCardCrafter.Core.Text.EffectWriter.Write( si, field );
 		Assert.Contains( "Void this card and its Attachments", written );
-		Assert.Contains( "Fusion Cast 1 non-Exclusive Fusion Cast card from your hand or Side Deck, using cards in your hand as materials", written );
+		Assert.Contains( "Evade Cast 1 non-Exclusive Fusion Cast card from your hand or Side Deck (treated as a Fusion Cast), using cards in your hand as materials", written );
 		var combat = si.Effects.First( e => e.Section == EffectSection.Combat ).Always[0];
 		Assert.Equal( "+75 per card in every Abyss", CsCardCrafter.Core.Text.OracleText.Of( combat ) );
 		var recipe = ChaosSpells.Rules.FusionRecipe.For( si, field.Then[0] );
@@ -261,6 +261,29 @@ public class CardFileTests
 	/// field card limit, the Void-down and the granted tribute, after its Final Will keyword line.
 	/// </summary>
 	/// <summary>
+	/// "Evade Cast ... (treated as a Fusion Cast)" (Justin 2026-12-03, game v0.8.241): every card that Fusion Casts has the
+	/// Evade switch on, its typed text matches, and the switch is a blank the crafter shows on every Fusion Cast block.
+	/// </summary>
+	[Fact]
+	public void FusionCastersEvadeCastTreatedAsFusionCast()
+	{
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		foreach ( var name in new[] { "Kitharas Hexation", "Icesheet Fusion", "Gaze of the Thousand Eyed", "Kitharas Fusion Motion",
+			"Screeching Cries from the Other Dimension", "Siaenar, Protector of Spawns", "Crimes Against Kitharas", "Umbra, the Ruler of Rulers" } )
+		{
+			var card = cards.First( c => c.Name == name );
+			var ops = card.Effects.SelectMany( e => e.Then ).Where( o => o.Op.StartsWith( "OP_FusionCast" ) && o.Op != "OP_FusionCastOnlyBy" ).ToList();
+			Assert.NotEmpty( ops );
+			Assert.All( ops, o => Assert.True( ChaosSpells.Rules.Blocks.EvadeFusion.On( o ), $"{name}: {o.Op} has Evade on" ) );
+			Assert.Contains( "(treated as a Fusion Cast)", card.Description );
+		}
+		foreach ( var id in new[] { "OP_FusionCastSelf", "OP_FusionCastRecipe", "OP_FusionCastNamed", "OP_FusionCastNamedUsing", "OP_FusionCastUsingSelf", "OP_FusionCastOther", "OP_FusionCastUsingCast", "OP_FusionCastOpponentPicks" } )
+			Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( id ).Params, p => p.Key == ChaosSpells.Rules.Blocks.EvadeFusion.Param );
+		var hex = new OperationBlock { Op = "OP_FusionCastNamed", Params = { ["Materials"] = "Duo-Mastery", ["Evade"] = "true" } };
+		Assert.StartsWith( "Evade Cast 1 \"Kitharas\" Fusion card from your hand or Side Deck (treated as a Fusion Cast). Materials:", CsCardCrafter.Core.Text.OracleText.Of( hex ) );
+	}
+
+	/// <summary>
 	/// Screeching Cries from the Other Dimension (Justin 2026-12-03, game v0.8.210): its blocks write its approved words,
 	/// and Siaenar's Fusion Cast block still writes its own with the blanks left alone.
 	/// </summary>
@@ -271,7 +294,7 @@ public class CardFileTests
 		string W( int i ) => CsCardCrafter.Core.Text.EffectWriter.Write( card, card.Effects[i] );
 		Assert.Equal( card.Effects[0].Text, W( 0 ) );
 		Assert.EndsWith( "pay 4 Light Mana: Select and Draw 1 Fusion card from your Side Deck; you can not Cast it this turn, and cards you control with its name have their effects negated for the rest of this turn.", W( 1 ) );
-		Assert.Contains( "pay 8 Light Mana: Reveal 1 Fusion card in your Side Deck and Fusion Cast it, Voiding its Fusion Materials from your hand, Deck, Abyss and/or any field instead of attaching them", W( 2 ) );
+		Assert.Contains( "pay 8 Light Mana: Reveal 1 Fusion card in your Side Deck and Evade Cast it (treated as a Fusion Cast), Voiding its Fusion Materials from your hand, Deck, Abyss and/or any field instead of attaching them", W( 2 ) );
 		Assert.Contains( "it gains Anchored 3 Rounds", W( 2 ) );
 		var siaenar = new OperationBlock { Op = "OP_FusionCastOther" };
 		Assert.Equal( "Fusion Cast 1 non-Exclusive Fusion Cast card from your hand or Side Deck, using cards in your hand as materials", CsCardCrafter.Core.Text.OracleText.Of( siaenar ) );
