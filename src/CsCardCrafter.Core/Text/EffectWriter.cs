@@ -729,6 +729,15 @@ public static class EffectWriter
 				text = OracleText.Capitalize( parts[0] );
 				continue;
 			}
+			// "..., then they gain Anchored 6 Rounds, and each time one of them is destroyed or tributed while it has that
+			// Anchored, Heal 1400" (The Love of Two Knights, game v0.8.251): the heal finishes the Anchored part.
+			if ( i > 0 && (parts[i].StartsWith( "and each time one of them is destroyed", StringComparison.Ordinal )
+				|| parts[i].StartsWith( "and if it is destroyed or tributed", StringComparison.Ordinal )) )
+			{
+				text += ", " + parts[i];
+				joined++;
+				continue;
+			}
 			// "and if you do, target enemy sends ..." (Carnage) brings its own connector.
 			if ( parts[i].StartsWith( "and if you do", StringComparison.Ordinal ) )
 			{

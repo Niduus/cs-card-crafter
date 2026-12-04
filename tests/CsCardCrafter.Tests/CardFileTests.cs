@@ -70,6 +70,24 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// The Love of Two Knights (Justin's rework, 2026-12-04, game v0.8.251): 1 card of each name, "they gain", "if you
+	/// control" both names, and the Anchored heal joined to the Anchored part with a comma.
+	/// </summary>
+	[Fact]
+	public void LoveOfTwoKnightsReworkWritesItsText()
+	{
+		var love = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "The Love of Two Knights" );
+		var field = love.Effects.First( e => e.Section == EffectSection.Field );
+		var abyss = love.Effects.First( e => e.Section == EffectSection.Abyss );
+		Assert.Equal( "Evade Cast 1 Select non-Fusion Damage type \"Yharim\" card and 1 non-Fusion Damage type \"Nyxara\" card from your hand or Main Deck, then they gain Anchored 6 Rounds, and each time one of them is destroyed or tributed while it has that Anchored, Heal 1400.", CsCardCrafter.Core.Text.EffectWriter.Write( love, field ) );
+		Assert.StartsWith( "While this card is in your Abyss, if you control \"Nyxara the Maledictus\" and \"Yharim the Fallen\", you can Void this card:", CsCardCrafter.Core.Text.EffectWriter.Write( love, abyss ) );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_HealIfLostWhileAnchored" ) );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_EvadeCastFrom" ).Params, p => p.Key == "OneEach" );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_CardGainsKeyword" ).Params, p => p.Key == "AllCast" );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_IfHaveCard" ).Params, p => p.Key == "All" );
+	}
+
+	/// <summary>
 	/// Kitharas Was Silenced (Justin's design, 2026-11-20): an Aura's activated effect says it works from the Aura, and the
 	/// Evade Cast and "gains a keyword" blocks write the card's own words, word for word.
 	/// </summary>
