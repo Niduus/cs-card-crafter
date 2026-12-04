@@ -72,7 +72,8 @@ public static class KeywordLine
 	{
 		"Exclusive" => "Exclusive: " + CsCardCrafter.Core.Cards.CardParts.MasteryLabel( string.IsNullOrEmpty( card.Mastery ) ? "Fire" : card.Mastery ),
 		// "Bound: Crimson, Kitharas" (game v0.8.159): the names and Masteries the card's OP_Bound block allows.
-		"Bound" => "Bound: " + BoundTo( card ),
+		// "Bound for the Conflict: Ice, Fire, Storm" (Selfish World, game v0.8.249): binds after the effect resolves.
+		"Bound" => (BoundForConflict( card ) ? "Bound for the Conflict: " : "Bound: ") + BoundTo( card ),
 		// "Sub Cast Shields 2" (Icesheet, game v0.8.208): the boon, then the number, from the card's OP_SubCast block.
 		"Sub Cast" => SubCast( card ),
 		"Anchored" when !card.PermanentAnchored && card.AnchoredRounds > 0 => $"Anchored {card.AnchoredRounds} Rounds",
@@ -155,6 +156,15 @@ public static class KeywordLine
 		if ( op is not null && op.Params.TryGetValue( "To", out var to ) && !string.IsNullOrWhiteSpace( to ) )
 			return to.Trim();
 		return card.KeywordParams is not null && card.KeywordParams.TryGetValue( "boundTo", out var kp ) && !string.IsNullOrWhiteSpace( kp ) ? kp.Trim() : "Kitharas";
+	}
+
+	/// <summary>Whether the card's OP_Bound block (else its "boundFor" setting) binds for the rest of the Conflict.</summary>
+	static bool BoundForConflict( CardDefinition card )
+	{
+		var op = (card.Effects ?? new()).SelectMany( e => e.Always ).FirstOrDefault( o => o.Op == "OP_Bound" );
+		if ( op is not null )
+			return ChaosSpells.Rules.BlockRegistry.Get<ChaosSpells.Rules.Blocks.BoundBlock>().ForConflict( op );
+		return card.KeywordParams is not null && card.KeywordParams.TryGetValue( "boundFor", out var f ) && f.Trim().Equals( "Conflict", StringComparison.OrdinalIgnoreCase );
 	}
 
 	/// <summary>"Sanctified 2 Usages" (Djinn of all Crazed): the card's own count ("sanctifiedUsages"), 1 when it has none.</summary>
