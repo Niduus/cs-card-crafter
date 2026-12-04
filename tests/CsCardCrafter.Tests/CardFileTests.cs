@@ -314,6 +314,31 @@ public class CardFileTests
 		Assert.Equal( "pay X% of your HP (X = 10 + 5 per card attached to that Fusion card)", CsCardCrafter.Core.Text.OracleText.Of( toll ) );
 	}
 
+	/// <summary>Quick Casts are Unbound unless Bound; Selfish World is Bound for the Conflict (game v0.8.249, Justin 2026-12-04).</summary>
+	[Fact]
+	public void QuickCastsUnboundSelfishWorldBoundForConflict()
+	{
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		foreach ( var qc in cards.Where( c => c.IsQuickCast && ChaosSpells.Rules.Blocks.BoundBlock.Of( c ) is null ) )
+		{
+			Assert.StartsWith( "{BEG}Unbound", qc.Description );
+			Assert.StartsWith( "{BEG}Unbound.{END}", CsCardCrafter.Core.Text.CardWriter.Description( qc, keepTyped: false ) );
+		}
+		var sw = cards.First( c => c.Name == "Selfish World: Elements" );
+		Assert.True( ChaosSpells.Rules.Blocks.BoundBlock.ConflictLong( sw ) );
+		Assert.Equal( "Bound for the Conflict: Ice, Fire, Storm", CsCardCrafter.Core.Text.KeywordLine.Phrase( sw, "Bound" ) );
+		Assert.Equal( "Bound: Kitharas", CsCardCrafter.Core.Text.KeywordLine.Phrase( cards.First( c => c.Name == "Crimes Against Kitharas" ), "Bound" ) );
+		var parts = CsCardCrafter.Core.Text.KeywordLine.Parts( "Bound for the Conflict: Ice, Fire, Storm." );
+		Assert.NotNull( parts );
+		Assert.Single( parts );
+		Assert.StartsWith( "{BEG}Bound for the Conflict: Ice, Fire, Storm.{END}", CsCardCrafter.Core.Text.CardWriter.Description( sw, keepTyped: false ) );
+		foreach ( var name in new[] { "Fast Hands" } )
+		{
+			var card = cards.First( c => c.Name == name );
+			Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ).Replace( "}\n{", "}{" ) );
+		}
+	}
+
 	/// <summary>Not Today, Satan! (Justin 2026-12-03): Unbound, Reflect at target enemy, players take turns.</summary>
 	[Fact]
 	public void NotTodaySatanWritesItsText()
