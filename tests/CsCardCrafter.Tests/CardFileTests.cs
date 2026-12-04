@@ -88,6 +88,23 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Phantasmal Beast - Ariseheart (Justin's rework, 2026-12-04, game v0.8.252): every effect the crafter writes reads
+	/// exactly as the card prints it, and the new blocks and settings are there for any card.
+	/// </summary>
+	[Fact]
+	public void AriseheartReworkWritesItsText()
+	{
+		var beast = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Phantasmal Beast - Ariseheart" );
+		Assert.False( beast.IsDev );
+		foreach ( var effect in beast.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( beast, effect ) );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_SendAllOtherCards" ) );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_NegateAttachments" ) );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_AbsorbSentCards" ).Params, p => p.Key == "Decks" );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_FusionCastSelf" ).Params, p => p.Key == "OrRarity" );
+	}
+
+	/// <summary>
 	/// Kitharas Was Silenced (Justin's design, 2026-11-20): an Aura's activated effect says it works from the Aura, and the
 	/// Evade Cast and "gains a keyword" blocks write the card's own words, word for word.
 	/// </summary>
