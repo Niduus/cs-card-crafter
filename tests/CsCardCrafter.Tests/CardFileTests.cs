@@ -48,27 +48,25 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Siaenar (Justin's redesign, 2026-11-20): the new blocks write the card's own words, and its field effect's recipe
-	/// lists the Fusion cards it may cast but never an Exclusive Fusion Cast one.
+	/// Siaenar (Justin's rework, 2026-12-04, game v0.8.250): every effect's blocks write its own typed words, and the new
+	/// blocks are offered to any card.
 	/// </summary>
 	[Fact]
 	public void SiaenarsNewBlocksWriteItsText()
 	{
 		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
 		var si = cards.First( c => c.Name == "Siaenar, Protector of Spawns" );
-		var hand = si.Effects.First( e => e.Section == EffectSection.Hand );
-		var field = si.Effects.First( e => e.Section == EffectSection.Field );
-		Assert.Contains( "Exclusive Fusion Cast: Reveal this card and 2 other \"Spawn\" cards in your hand, Evade Cast this card (treated as a Fusion Cast)", CsCardCrafter.Core.Text.EffectWriter.Write( si, hand ) );
-		Assert.Contains( "other Fusion cards you Cast or Activate have their effects negated", CsCardCrafter.Core.Text.EffectWriter.Write( si, hand ) );
-		var written = CsCardCrafter.Core.Text.EffectWriter.Write( si, field );
-		Assert.Contains( "Void this card and its Attachments", written );
-		Assert.Contains( "Evade Cast 1 non-Exclusive Fusion Cast card from your hand or Side Deck (treated as a Fusion Cast), using cards in your hand as materials", written );
+		foreach ( var effect in si.Effects.Where( e => e.HasOperations && e.Section != EffectSection.Combat ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( si, effect ) );
+		Assert.Equal( "You can Fusion Cast this card from your hand, using 2 other cards from your hand as materials.", si.Effects[0].Text );
+		Assert.Contains( "or 2 if the detached card is a \"Spawn\" card", si.Effects[1].Text );
+		Assert.Equal( "While this card is on the Battlefield, during the End Stage of your turn: Detach 1 from this card.", si.Effects[2].Text );
 		var combat = si.Effects.First( e => e.Section == EffectSection.Combat ).Always[0];
 		Assert.Equal( "+75 per card in every Abyss", CsCardCrafter.Core.Text.OracleText.Of( combat ) );
-		var recipe = ChaosSpells.Rules.FusionRecipe.For( si, field.Then[0] );
-		// Noxius-Impure left the game in v0.8.166; Yharim the Inspired Defender is another non-Exclusive Fusion card.
-		Assert.Contains( recipe.Ways, w => w[0].Text.StartsWith( "Yharim the Inspired Defender" ) );
-		Assert.DoesNotContain( recipe.Ways, w => w[0].Text.StartsWith( "Siaenar" ) );
+		Assert.False( ChaosSpells.Rules.Blocks.FusionCastSelfBlock.IsExclusive( si ) );
+		foreach ( var id in new[] { "OP_RevealListingFusion", "OP_DetachFromThis" } )
+			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_SelectAndDrawListedMaterial" ).Params, p => p.Key == "MoreIfDetached" );
 	}
 
 	/// <summary>
@@ -269,7 +267,7 @@ public class CardFileTests
 	{
 		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
 		foreach ( var name in new[] { "Kitharas Hexation", "Icesheet Fusion", "Gaze of the Thousand Eyed", "Kitharas Fusion Motion",
-			"Screeching Cries from the Other Dimension", "Siaenar, Protector of Spawns", "Crimes Against Kitharas", "Umbra, the Ruler of Rulers" } )
+			"Screeching Cries from the Other Dimension", "Crimes Against Kitharas", "Umbra, the Ruler of Rulers" } )
 		{
 			var card = cards.First( c => c.Name == name );
 			var ops = card.Effects.SelectMany( e => e.Then ).Where( o => o.Op.StartsWith( "OP_FusionCast" ) && o.Op != "OP_FusionCastOnlyBy" ).ToList();

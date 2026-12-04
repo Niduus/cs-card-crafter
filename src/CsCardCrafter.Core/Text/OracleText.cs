@@ -249,7 +249,11 @@ public static class OracleText
 		// The Fusion blend set (game v0.8.169): "1 card with Incubate", "1 Frozen card you control", "1 Blade, Shield,
 		// Mantle or Trap type card", "2 Shadow and/or Spectre cards", materials from your hand or Abyss.
 		if ( block.Value( op, "Kinds" ).Trim().Length > 0 || block.Value( op, "MaterialsFrom" ) == "Hand or Abyss"
-			|| block.Value( op, "Masteries" ).Contains( '/' ) || (block.Number( op, "Count" ) > 0 && block.Value( op, "Masteries" ).Trim().Length > 0) )
+			|| block.Value( op, "Masteries" ).Contains( '/' ) || (block.Number( op, "Count" ) > 0 && block.Value( op, "Masteries" ).Trim().Length > 0)
+			// "using 2 other cards from your hand as materials" (Siaenar, Protector of Spawns, game v0.8.250): any cards,
+			// written in the house form once the block names where its materials come from.
+			|| (block.Number( op, "Count" ) > 0 && op.Params.ContainsKey( "MaterialsFrom" ) && block.Value( op, "Named" ).Trim().Length == 0
+				&& block.Number( op, "MinLight" ) == 0 && block.Value( op, "AllHand" ) != "true") )
 			return BlendedMaterials( block, op, names );
 		if ( names.Count > 0 || block.Value( op, "MaterialsFrom" ) == "Hand or Field" )
 		{
@@ -559,7 +563,7 @@ public static class OracleText
 		text = Regex.Replace( text, @"(?<![\d.%] |\d)\b([1-9]|1[0-2]) (?=[-?]?\d|-?\?|-?X\b)", m => Words[int.Parse( m.Groups[1].Value )] + " " );
 		text = Regex.Replace( text, @"\s{2,}", " " ).Trim();
 		// Plural across a card's describing words: 'Select and Draw 2 "Kitharas" cards'.
-		text = Regex.Replace( text, @"(?<![\d] )\b(\d*[02-9]|\d{2,}|two|three|four|five|six|seven|eight|nine|ten) ((?:(?!(?:per|of|in|from|with|on|to|and|or)\b)[\w""-]+ ){1,3})card\b(?!s)", "$1 $2cards" );
+		text = Regex.Replace( text, @"(?<![\d] )\b(\d*[02-9]|\d{2,}|two|three|four|five|six|seven|eight|nine|ten) ((?:(?!(?:per|of|in|from|with|on|to|and|or|if)\b)[\w""-]+ ){1,3})card\b(?!s)", "$1 $2cards" );
 		return text;
 	}
 
