@@ -241,6 +241,10 @@ public static class OracleText
 		// cards, from your hand, field and/or Abyss as materials' (Malundus All-Seeing Thousand Eyed Dragon, game v0.8.179).
 		if ( block.Value( op, "Including" ).Length > 0 || block.Value( op, "AnyTurn" ) == "true" )
 			return block.Text( op );
+		// "Fusion Cast this card from your hand by revealing it, using 1 other card from your hand or 1 Mythic card on any
+		// field as material" (Phantasmal Beast - Ariseheart, game v0.8.252): the second way prints in the game's words.
+		if ( block.Value( op, "OrRarity" ).Trim().Length > 0 )
+			return block.Text( op );
 		// A card never Fusion Casts itself from the Side Deck (Justin, 2026-11-20).
 		const string from = "your hand";
 		// 'using 1 "Knight" and 1 "Dragon" card from your hand or field as materials' (The All-Inspiring Nyxara, game v0.8.68),
