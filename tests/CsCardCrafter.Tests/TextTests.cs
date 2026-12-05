@@ -477,6 +477,25 @@ public class RevampWordingTests
 		Assert.Equal( "While this card is in your Abyss, when a \"Thousand Eyed\" Fusion card is Fusion Cast on your field, you can attach this card to it.",
 			EffectWriter.Write( Card(), iris ) );
 	}
+
+	[Fact]
+	public void BlankChooseOneTakesTheOptionEffects()
+	{
+		// Goomie series (game v0.8.254): a "Choose one" left blank prints the card's Option effects, written for it.
+		var card = Card( "Fire", "200" );
+		var hand = new CardEffect { Section = EffectSection.Hand, When = { Op( "OP_Activate" ) }, If = { Op( "OP_IfCardIsIn", ("Card", "this card"), ("Places", "hand") ) },
+			Cost = { Op( "OP_DiscardSelf" ) }, Then = { Op( "OP_Choice" ) } };
+		var mana = new CardEffect { Section = EffectSection.Option, Then = { Op( "OP_GainMana", ("Amount", "6"), ("Who", "you"), ("Mana", "Light") ),
+			Op( "OP_LockToMasteryThisTurn", ("Mastery", "Fire"), ("Places", "hand, Abyss, Void"), ("Rounds", "2") ) } };
+		var draw = new CardEffect { Section = EffectSection.Option, Then = { Op( "OP_SelectAndDraw", ("Amount", "1"), ("Name", "Goomie"), ("Pile", "Main Deck"), ("Excluding", "true") ) } };
+		card.Effects.AddRange( new[] { hand, mana, draw } );
+		var text = EffectWriter.Write( card, hand );
+		Assert.Equal( "While this card is in your hand, you can discard this card: Choose one —\n"
+			+ "1) You gain 6 Light Mana, then for the next 2 Rounds you can only Cast or activate Fire cards, including from the Hand, Abyss and/or Void.\n"
+			+ "2) Select and Draw 1 \"Goomie\" card from your Main Deck (Excluding this card).", text );
+		Assert.Equal( mana.Text, hand.Then[0].Params["Option1"] );
+		Assert.Equal( draw.Text, hand.Then[0].Params["Option2"] );
+	}
 }
 
 public class HouseWordingCheckTests
