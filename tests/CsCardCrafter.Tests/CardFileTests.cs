@@ -743,4 +743,20 @@ public class CardFileTests
 		Assert.Contains( "{BEG}Bound: ", line );
 		Assert.Equal( card.Description.Split( "{END}" )[0], line.Split( "{END}" )[0] );
 	}
+
+	/// <summary>
+	/// Lumeos the Offering (game v0.8.253): the trigger filter reads "a Damage type card's effect", and the lock that
+	/// follows the negate stays in the same sentence.
+	/// </summary>
+	[Fact]
+	public void LumeosTheOfferingWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Lumeos the Offering" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		var field = card.Effects.First( e => e.Section == EffectSection.Field );
+		Assert.StartsWith( "While this card is on the field, when an enemy activates a Damage type card's effect, you can Void this card: Negate that activation, then for the rest of this turn,", field.Text );
+		Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
+		Assert.Contains( "{BEG}You can only activate \"Lumeos the Offering\"'s Field effect once per turn.{END}", card.Description );
+	}
 }
