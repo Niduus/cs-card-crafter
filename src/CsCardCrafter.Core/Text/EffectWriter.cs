@@ -446,6 +446,9 @@ public static class EffectWriter
 			// Dragons), "an Ice or Fire card, or a "Selfish World" card"; a card's added Masteries count too.
 			if ( response && TriggerKinds( op ) is { Length: > 0 } kinds && lead.EndsWith( " a card", StringComparison.Ordinal ) )
 				lead = lead[..^" a card".Length] + " " + kinds;
+			// "when an enemy activates a Damage type card's effect" (Lumeos the Offering, game v0.8.253).
+			else if ( response && TriggerKinds( op ) is { Length: > 0 } effectKinds && lead.EndsWith( " a card effect", StringComparison.Ordinal ) )
+				lead = lead[..^" a card effect".Length] + " " + effectKinds + "'s effect";
 			else if ( response && OracleText.Of( op ) is { Length: > 0 } filter )
 				lead += " " + filter;
 			ifs.Remove( op );
@@ -661,11 +664,15 @@ public static class EffectWriter
 		var block = BlockRegistry.Get( op.Op );
 		var masteries = block.Value( op, "Mastery" ).Split( '/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries );
 		var name = block.Value( op, "OrName" ).Trim();
-		if ( masteries.Length == 0 )
+		// "a Damage type card" (Lumeos the Offering, game v0.8.253): the card type reads after the Masteries.
+		var type = block.Params.Any( p => p.Key == "Type" ) ? block.Value( op, "Type" ).Trim() : "";
+		var typed = type.Length > 0 ? type + " type" : "";
+		if ( masteries.Length == 0 && typed.Length == 0 )
 			return name.Length > 0 ? $"a \"{name}\" card" : "";
-		var list = masteries.Length == 1 ? masteries[0] : string.Join( ", ", masteries[..^1] ) + " or " + masteries[^1];
-		var article = "AEIOU".Contains( char.ToUpperInvariant( list[0] ) ) ? "an" : "a";
-		return $"{article} {list} card" + (name.Length > 0 ? $", or a \"{name}\" card" : "");
+		var list = masteries.Length == 0 ? "" : masteries.Length == 1 ? masteries[0] : string.Join( ", ", masteries[..^1] ) + " or " + masteries[^1];
+		var kind = string.Join( " ", new[] { list, typed }.Where( w => w.Length > 0 ) );
+		var article = "AEIOU".Contains( char.ToUpperInvariant( kind[0] ) ) ? "an" : "a";
+		return $"{article} {kind} card" + (name.Length > 0 ? $", or a \"{name}\" card" : "");
 	}
 
 	/// <summary>"When ..." and "Whenever ..." read on in lower case after "While this card is in your Abyss, ".</summary>
@@ -718,7 +725,11 @@ public static class EffectWriter
 		var parts = JoinDraws( texts.Where( t => t.Length > 0 ).ToList() );
 		// "For the rest of this turn, you can only Cast or activate Crimson cards" after what the effect does opens its
 		// own sentence (Kitharas Mordiael and Umbella, game v0.8.140): "... from your Main Deck. For the rest of this turn, ...".
-		var rest = parts.Count < 2 ? -1 : parts.FindIndex( 1, p => p.StartsWith( "for the rest of this turn, you can only", StringComparison.OrdinalIgnoreCase ) );
+		// Not the lock that reads on from a negate ("Negate that activation, then for the rest of this turn, you can only
+		// Cast or activate cards of that card's Mastery", Lumeos the Offering, game v0.8.253): it is the same effect, so
+		// it stays in the one sentence (a period ends an effect, Justin 2026-11-22).
+		var rest = parts.Count < 2 ? -1 : parts.FindIndex( 1, p => p.StartsWith( "for the rest of this turn, you can only", StringComparison.OrdinalIgnoreCase )
+			&& !p.Contains( "cards of that card's Mastery", StringComparison.Ordinal ) );
 		if ( rest > 0 )
 			return Finish( Chain( parts.Take( rest ), first ) ) + " " + OracleText.Capitalize( Chain( parts.Skip( rest ), true ).TrimStart( ',', ' ' ) );
 		// A gate such as "If your mastery is Fire:" ends the sentence; what follows is a new one under that gate.
