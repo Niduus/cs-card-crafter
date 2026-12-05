@@ -32,7 +32,8 @@ public static class OracleText
 			// (Infernity in Emptiness, game v0.8.215). On its own it has no payload; EffectWriter joins the blocks after it.
 			"OP_RevealTopUntil" => block.Text( op ) + ", " + RevealTopUntilBlock.Tail( op ),
 			"OP_Draw" => Draw( block, op ),
-			"OP_Mill" => $"{Subject( block.Value( op, "Who" ) )} mill {block.Value( op, "Amount" )}",
+			// "Target caster mills 3" (Noxius, the Protector of the Unknown, game v0.8.259).
+			"OP_Mill" => $"{Subject( block.Value( op, "Who" ) )} {Verb( block.Value( op, "Who" ), "mill" )} {block.Value( op, "Amount" )}",
 			"OP_GainMana" => $"{Subject( block.Value( op, "Who" ) )} {Verb( block.Value( op, "Who" ), "gain" )} {block.Value( op, "Amount" )} {block.Value( op, "Mana" )} Mana",
 			"OP_Heal" => $"{Subject( block.Value( op, "Who" ) )} {Verb( block.Value( op, "Who" ), "heal" )} {block.Value( op, "Amount" )}",
 			// "When this card Thaws, you can detach any number of attachments from this card: deal X ..." (Glacier-Sealed Titan).
@@ -533,7 +534,31 @@ public static class OracleText
 	static string Object( string who ) => who is Who.You or "" or null ? "yourself" : who;
 
 	/// <summary>"you gain", "target enemy gains": third person for one other player.</summary>
-	static string Verb( string who, string verb ) => who is Who.TargetEnemy or Who.TargetAlly or Who.TriggerController or Who.Everyone ? verb + "s" : verb;
+	static string Verb( string who, string verb ) => who is Who.TargetEnemy or Who.TargetAlly or Who.TargetCaster or Who.TriggerController or Who.Everyone ? verb + "s" : verb;
+
+	/// <summary>
+	/// A mill that counts one card type, then damage "that many" times (game v0.8.259): "target enemy mills 1, and if it
+	/// is a Damage type card, they take 300 Shadow damage" (one card), or "..., then they take 300 Shadow damage for each
+	/// Damage type card milled this way". Empty when the two blocks are not that pair.
+	/// </summary>
+	public static string MillThenDamage( OperationBlock mill, OperationBlock damage )
+	{
+		var m = BlockRegistry.Get( mill?.Op );
+		var d = BlockRegistry.Get( damage?.Op );
+		if ( mill?.Op != "OP_Mill" || damage?.Op != "OP_DealDamage" || m is null || d is null
+			|| m.Value( mill, "Count" ).Trim() is not { Length: > 0 } type || d.Value( damage, "Amount" ) != "that many" || d.Value( damage, "True" ) == "true" )
+			return "";
+		var who = m.Value( mill, "Who" );
+		var hit = d.Value( damage, "Who" );
+		var taker = hit == who ? (who is Who.You or "" or null ? "you take" : "they take") : $"{Subject( hit )} {Verb( hit, "take" )}";
+		var each = $"{d.Value( damage, "Per" )} {Mastery( d.Value( damage, "Mastery" ) )}damage";
+		var amount = m.Value( mill, "Amount" );
+		var head = $"{Subject( who )} {Verb( who, "mill" )} {amount}";
+		var article = "AEIOU".Contains( char.ToUpperInvariant( type[0] ) ) ? "an" : "a";
+		return amount == "1"
+			? $"{head}, and if it is {article} {type} type card, {taker} {each}"
+			: $"{head}, then {taker} {each} for each {type} type card milled this way";
+	}
 
 	static string Count( string count, string noun ) => count == "1" ? $"1 {noun}" : $"{count} {noun}s";
 

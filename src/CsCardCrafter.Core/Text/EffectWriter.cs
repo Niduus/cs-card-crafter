@@ -622,6 +622,10 @@ public static class EffectWriter
 		var rules = effect.Always.Select( OracleText.Of ).Where( t => t.Length > 0 ).Select( t => t.StartsWith( lead, StringComparison.Ordinal ) ? t[lead.Length..] : t ).ToList();
 		var when = effect.When.Select( w => OracleText.Of( w ).TrimEnd( ':' ) ).Where( t => t.Length > 0 ).ToList();
 		var body = Chain( effect.Then, first: true ).TrimStart( ',', ' ' );
+		// "target enemy" in a Haunt effect is the haunted enemy, so it reads "they" and "them" (Noxius, game v0.8.259:
+		// "they mill 1, and if it is a Damage type card, they take 300 Shadow damage").
+		body = Regex.Replace( body, @"(^|, |then |and )[Tt]arget enemy (\w+?)s\b", m => m.Groups[1].Value + "they " + m.Groups[2].Value );
+		body = Regex.Replace( body, @"\bto target enemy\b", "to them" );
 		// "..., they take 100 Spectre damage": the haunted enemy reads on in lower case.
 		if ( body.StartsWith( "They ", StringComparison.Ordinal ) )
 			body = "t" + body[1..];
@@ -721,7 +725,16 @@ public static class EffectWriter
 				return first ? OracleText.Capitalize( sentence ) : ", then " + OracleText.Continue( sentence );
 			return head + ", then " + OracleText.Continue( sentence );
 		}
-		return Chain( list.Select( OracleText.Of ), first );
+		// "they mill 1, and if it is a Damage type card, they take 300 Shadow damage" (Noxius, game v0.8.259): a typed
+		// mill and the damage counted from it read as one part.
+		var texts = new List<string>();
+		for ( var i = 0; i < list.Count; i++ )
+		{
+			var pair = i + 1 < list.Count ? OracleText.MillThenDamage( list[i], list[i + 1] ) : "";
+			if ( pair.Length > 0 ) { texts.Add( pair ); i++; continue; }
+			texts.Add( OracleText.Of( list[i] ) );
+		}
+		return Chain( texts, first );
 	}
 
 	static string Chain( IEnumerable<string> texts, bool first )

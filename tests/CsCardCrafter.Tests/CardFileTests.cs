@@ -762,6 +762,26 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Noxius, the Protector of the Unknown (Justin 2026-12-05, game v0.8.259): "Target caster mills 3", and the Haunt
+	/// effect's typed mill + "that many" damage read "they mill 1, and if it is a Damage type card, they take 300 ...".
+	/// </summary>
+	[Fact]
+	public void NoxiusWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Noxius, the Protector of the Unknown" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations && e.Section is not (EffectSection.Keyword or EffectSection.Flavor) ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ) );
+		Assert.Contains( "{BEG}When this card arrives on the Battlefield: Target caster mills 3.{END}", card.Description );
+		Assert.Contains( ChaosSpells.Rules.Who.TargetCaster, ChaosSpells.Rules.Who.All );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_Mill" ).Params, p => p.Key == "Count" );
+		// More than one card milled: "for each ... milled this way".
+		var mill = new OperationBlock { Op = "OP_Mill", Params = { ["Amount"] = "3", ["Who"] = "target caster", ["Count"] = "Damage" } };
+		var hit = new OperationBlock { Op = "OP_DealDamage", Params = { ["Amount"] = "that many", ["Per"] = "250", ["Mastery"] = "Shadow", ["Who"] = "target caster" } };
+		Assert.Equal( "target caster mills 3, then they take 250 Shadow damage for each Damage type card milled this way", CsCardCrafter.Core.Text.OracleText.MillThenDamage( mill, hit ) );
+	}
+
+	/// <summary>
 	/// Lumeos the Offering (game v0.8.253): the trigger filter reads "a Damage type card's effect", and the lock that
 	/// follows the negate stays in the same sentence.
 	/// </summary>
