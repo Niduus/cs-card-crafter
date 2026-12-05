@@ -479,6 +479,27 @@ public class RevampWordingTests
 	}
 
 	[Fact]
+	public void EmbracedChaosBlocksWriteTheirText()
+	{
+		// Embraced = medium damage, high chaos (game v0.8.256): physics dice, Random attach, hand reshuffles, no host line.
+		var card = Card( "Embraced", "20" );
+		var pale = new CardEffect { Section = EffectSection.Combat, Then = { Op( "OP_RollDie", ("Kind", "Damage"), ("Per", "35"), ("Mastery", "Embraced"), ("Who", "target enemy") ),
+			Op( "OP_AttachSourceToAlly", ("Who", "target ally") ) }, Always = { Op( "OP_NoHostCombat" ) } };
+		card.Effects.Add( pale );
+		var heart = new CardEffect { Section = EffectSection.Field, If = { Op( "OP_IfMastery", ("Mastery", "Embraced") ) },
+			Then = { Op( "OP_RollDie", ("Kind", "Shield"), ("Per", "150"), ("Mastery", "Embraced"), ("Who", "you") ) } };
+		var heartText = EffectWriter.Write( card, heart );
+		Assert.Contains( "roll a die: You gain one Embraced Shield of 150 per pip (150 to 900)", heartText, StringComparison.OrdinalIgnoreCase );
+		var crown = new CardEffect { Section = EffectSection.Combat, Then = { Op( "OP_ShuffleHandsRedraw" ), Op( "OP_AttachSourceToRandom" ) } };
+		var crownText = EffectWriter.Write( card, crown );
+		Assert.Contains( "every player shuffles their hand into their Deck and draws that many cards", crownText );
+		Assert.Contains( "attach this card to 1 Random card on any player's field, enemies' included", crownText );
+		var paleText = EffectWriter.Write( card, pale );
+		Assert.Contains( "roll a die: Deal 35 Embraced damage per pip to target enemy (35 to 210)", paleText, StringComparison.OrdinalIgnoreCase );
+		Assert.DoesNotContain( "host", paleText, StringComparison.OrdinalIgnoreCase );
+	}
+
+	[Fact]
 	public void BlankChooseOneTakesTheOptionEffects()
 	{
 		// Goomie series (game v0.8.254): a "Choose one" left blank prints the card's Option effects, written for it.
