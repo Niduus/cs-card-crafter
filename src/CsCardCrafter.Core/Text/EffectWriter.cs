@@ -556,6 +556,10 @@ public static class EffectWriter
 		// A trigger with nothing to pay whose step is optional reads on with a comma (Thousand Eyed Iris, Sanctum of the
 		// Thousand Eyed, game v0.8.179): "..., when a "Thousand Eyed" Fusion card is Fusion Cast on your field, you can ...".
 		comma |= !activated && !response && costs.Count == 0 && when.Count > 0 && body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase );
+		// Justin 2026-11-30: "When this card is sent to the Abyss: You can ..." keeps its colon; the "You can" after it is
+		// what makes the trigger optional (Endymion, Defender of the Skies, game v0.8.258).
+		if ( effect.When.Count == 1 && effect.When[0].Op == "OP_WhenSentTo" && body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase ) )
+			comma = false;
 		// A response from the Abyss with nothing to pay is optional too (Yharon the Hatchling, Justin 2026-11-28): "While this
 		// card is in your Abyss, when an enemy takes True Damage, you can return this card to your hand."
 		if ( response && effect.Section is EffectSection.Abyss or EffectSection.Void && costs.Count == 0 && conditions.Count == 0 && head.Length > 0 && body.Length > 0 )
