@@ -19,7 +19,33 @@ public static class EffectWriter
 {
 	static readonly string[] Connectors = { "then", "also", "finally" };
 
-	public static string Write( CardDefinition card, CardEffect effect ) => CapitalAfterColons( WriteRaw( card, effect ) );
+	public static string Write( CardDefinition card, CardEffect effect )
+	{
+		FillBlankChoices( card, effect );
+		return CapitalAfterColons( WriteRaw( card, effect ) );
+	}
+
+	/// <summary>
+	/// A "Choose one" with every option left blank takes the card's Option effects that no other choice prints, in
+	/// order, written by the writer when their text is empty too (Goomie series, game v0.8.254). Before this it printed
+	/// "Choose one —." and the options never linked to their Option effects.
+	/// </summary>
+	static void FillBlankChoices( CardDefinition card, CardEffect effect )
+	{
+		if ( card is null || effect is null || effect.Section == EffectSection.Option )
+			return;
+		foreach ( var choice in effect.Then.Where( o => o.Op == "OP_Choice" && ChaosSpells.Rules.Blocks.ChoiceBlock.Options( o ).Count == 0 ) )
+		{
+			var taken = card.Effects.SelectMany( e => e.Then ).Where( o => o.Op is "OP_Choice" or "OP_CallCoinFlip" && o != choice )
+				.SelectMany( o => o.Params.Values ).Select( t => (t ?? "").Trim() ).ToHashSet();
+			var free = card.Effects.Where( e => e.Section == EffectSection.Option ).ToList();
+			foreach ( var option in free.Where( e => string.IsNullOrWhiteSpace( e.Text ) && e.HasOperations ) )
+				option.Text = Write( card, option );
+			var texts = free.Select( e => (e.Text ?? "").Trim() ).Where( t => t.Length > 0 && !taken.Contains( t ) ).Take( 4 ).ToList();
+			for ( var i = 0; i < texts.Count; i++ )
+				choice.Params[$"Option{i + 1}"] = texts[i];
+		}
+	}
 
 	/// <summary>
 	/// The word after a colon always starts with a capital (Justin 2026-12-03): "When this card Thaws: Give ...",
