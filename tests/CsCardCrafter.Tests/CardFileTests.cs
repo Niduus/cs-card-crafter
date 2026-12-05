@@ -745,6 +745,23 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Endymion, Defender of the Skies (Justin 2026-12-05, game v0.8.258): every effect is written from its blocks,
+	/// the optional "sent to the Abyss" trigger keeps its colon ("...: You can ..."), and the new blocks are there.
+	/// </summary>
+	[Fact]
+	public void EndymionWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Endymion, Defender of the Skies" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations && e.Section is not (EffectSection.Keyword or EffectSection.Flavor) ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ) );
+		Assert.StartsWith( "{BEG}Guard 700, Savior.{END}", card.Description );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_Savior" ) );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_NamedGainCombatPerCount" ) );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_NextCastCostsLess" ).Params, p => p.Key == "Name" );
+	}
+
+	/// <summary>
 	/// Lumeos the Offering (game v0.8.253): the trigger filter reads "a Damage type card's effect", and the lock that
 	/// follows the negate stays in the same sentence.
 	/// </summary>
