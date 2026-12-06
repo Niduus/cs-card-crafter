@@ -823,4 +823,21 @@ public class CardFileTests
 			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( op ) );
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_EvadeCastFrom" ).Params, p => p.Key == "Different" );
 	}
+	/// <summary>
+	/// Forbidden Ritual (Justin 2026-12-06, game v0.8.262): the legal Evade Cast reaches any Abyss, excludes its own name,
+	/// goes to the Battlefield and pays X; the keyword it grants applies only to a Damage type card.
+	/// </summary>
+	[Fact]
+	public void ForbiddenRitualWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Forbidden Ritual" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "}\n{", "}{" ) );
+		Assert.Contains( "{BEG}Target 1 legal card in any Abyss (Excluding this card), Evade Cast it to your Battlefield (X is that card's Light Mana cost), then if it is a Damage type card, it gains Anchored 2 Rounds.{END}", card.Description );
+		Assert.Contains( "{BEG}You can only activate \"Forbidden Ritual\" once per turn.{END}", card.Description );
+		foreach ( var key in new[] { "Whose", "ExcludeName", "Battlefield", "PayX" } )
+			Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_EvadeCastLegal" ).Params, p => p.Key == key );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_CardGainsKeyword" ).Params, p => p.Key == "IfType" );
+	}
 }
