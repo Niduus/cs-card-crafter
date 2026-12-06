@@ -796,4 +796,31 @@ public class CardFileTests
 		Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
 		Assert.Contains( "{BEG}You can only activate \"Lumeos the Offering\"'s Field effect once per turn.{END}", card.Description );
 	}
+
+	/// <summary>
+	/// Wyntr the Twin of Bravery / Cyndr the Twin of Courage (Justin 2026-12-06, game v0.8.261): every line is written by
+	/// the crafter word for word as approved ("also a "Knight" and "Ruler" card", "While this card is Frozen, ...",
+	/// "you can tribute 1 of your Shields" on an answer, "one 300 Shield per ...", the "; ... it hits all enemies
+	/// instead. Then ..." Combat), and the new blocks are registered.
+	/// </summary>
+	[Fact]
+	public void TwinsWriteTheirText()
+	{
+		foreach ( var name in new[] { "Wyntr the Twin of Bravery", "Cyndr the Twin of Courage" } )
+		{
+			var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == name );
+			foreach ( var effect in card.Effects.Where( e => e.HasOperations || e.Section == EffectSection.Combat ) )
+				Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+			Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "}\n{", "}{" ) );
+			Assert.Contains( "{BEG}This card is also a \"Knight\" and \"Ruler\" card.{END}", card.Description );
+		}
+		var wyntr = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Wyntr the Twin of Bravery" );
+		Assert.Contains( "{BEG}When this card arrives on the Battlefield: You gain one 300 Shield per differently named \"Yharim\" card on your field and in your Abyss.{END}", wyntr.Description );
+		Assert.Contains( "{BEG}While this card is Frozen, \"Yharon\" cards you control can not be destroyed by enemy card effects.{END}", wyntr.Description );
+		Assert.Contains( "when an enemy targets a \"Yharon\" card you control, you can tribute 1 of your Shields: That effect does not affect that card.", wyntr.Description );
+		Assert.Contains( "{BEG}Combat: 800 Ice damage to target enemy; if you control a \"Nyxara\" card, it hits all enemies instead. Then Freeze 1 target card you control until the start of your next Round.{END}", wyntr.Description );
+		foreach ( var op in new[] { "OP_FusionSubstitute", "OP_GiveBoonPerNamed", "OP_NamedNotDestroyed", "OP_HitsAllIfControl", "OP_TriggerSkipsThatCard", "OP_NamedCombatOverTime", "OP_CostTakeDamage", "OP_TargetNamedGainsCombat", "OP_CostReturnNamedToHand" } )
+			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( op ) );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_EvadeCastFrom" ).Params, p => p.Key == "Different" );
+	}
 }

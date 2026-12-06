@@ -569,7 +569,7 @@ public static class OracleText
 	public static string Tidy( string text )
 	{
 		// A count is a number not right after another number: in "1 500 Shield" the 500 is the Shield's size, not a count.
-		text = Regex.Replace( text ?? "", @"(?<!\d )\b(\d*[02-9]|\d{2,}|that many) (card|round|Mend|Trap|Shield|Blade|Mantle|Material)\b(?!s)", "$1 $2s" );
+		text = Regex.Replace( text ?? "", @"(?<!\d |\bone )\b(\d*[02-9]|\d{2,}|that many) (card|round|Mend|Trap|Shield|Blade|Mantle|Material)\b(?!s)", "$1 $2s" );
 		text = Regex.Replace( text, @"(?<!\d )\b1 (card|round|Mend|Trap|Shield|Blade|Mantle|Material)s\b", "1 $1" );
 		// A blank card name prints nothing, not empty quotes ("select and draw 1 Ice card").
 		text = text.Replace( " \"\"", "" );
