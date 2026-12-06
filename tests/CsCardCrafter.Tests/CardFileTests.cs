@@ -840,4 +840,20 @@ public class CardFileTests
 			Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_EvadeCastLegal" ).Params, p => p.Key == key );
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_CardGainsKeyword" ).Params, p => p.Key == "IfType" );
 	}
+	/// <summary>
+	/// Old One's Shroud (Justin 2026-12-06, game v0.8.264): "When you heal X or more from one Lifesteal" answers from the
+	/// Abyss and the return-to-hand block can say "Add".
+	/// </summary>
+	[Fact]
+	public void OldOnesShroudWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Old One's Shroud" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "}\n{", "}{" ) );
+		Assert.Contains( "{BEG}While this card is in your Abyss, when you heal 1350 or more from one Lifesteal, you can add this card to your hand.{END}", card.Description );
+		Assert.Contains( "{BEG}You can only activate \"Old One's Shroud\"'s Abyss effect once per Conflict.{END}", card.Description );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_QuickCastResponse" ).Params, p => p.Key == "AtLeast" );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_ReturnSourceToHand" ).Params, p => p.Key == "Word" );
+	}
 }
