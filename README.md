@@ -99,3 +99,8 @@ game gets a new block, update the submodule and it shows up in the **+ Add** men
 | `tools/Screenshots` | Renders the app without a screen into PNGs (`docs/screenshots`). |
 
 The Thousand Eyed series (game v0.8.179) adds blocks for attaching cards from any field, detaching, rules on attached cards and Fusion Cast locks; the writer prints them as the cards do ("(Excluding this card)", "[qc], You can detach this card:", "While this card is your Aura, when ...").
+
+## Copyright
+
+Copyright (c) 2026 Niduus. All rights reserved. CS Card Crafter is made for Chaos Spells (created by Niduus and
+Winterpaw22). The code is not licensed for copying, redistribution or reuse without written permission.
