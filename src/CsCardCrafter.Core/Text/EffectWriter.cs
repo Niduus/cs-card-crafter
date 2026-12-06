@@ -68,11 +68,25 @@ public static class EffectWriter
 			// 'This card is also a "Knight" card, and is Embraced and Light.', and this blockless line writes nothing.
 			EffectSection.Considered when !effect.HasOperations && DuoLine( card ) is { Length: > 0 } duo =>
 				card.Effects.Any( e => e.Section == EffectSection.Considered && e.HasOperations ) ? "" : duo,
-			EffectSection.Considered when DuoLine( card ) is { Length: > 0 } duo => JoinConsidered( Activated( card, effect ), duo ),
+			EffectSection.Considered when DuoLine( card ) is { Length: > 0 } duo => JoinConsidered( AlsoNamed( effect ) ?? Activated( card, effect ), duo ),
+			// 'This card is also a "Knight" and "Ruler" card.' (Wyntr / Cyndr, game v0.8.261): two names in one sentence.
+			EffectSection.Considered when AlsoNamed( effect ) is { } named => named,
 			_ when IsInnate( effect ) => Innate( effect ),
 			_ when IsLasting( effect ) => Lasting( card, effect ),
 			_ => Limited( effect, Activated( card, effect ) ),
 		};
+	}
+
+	/// <summary>
+	/// 'This card is also a "Knight" and "Ruler" card.' for a Considered line of two or more Considered-name blocks and
+	/// nothing else (Justin 2026-12-06, Wyntr the Twin of Bravery), else null.
+	/// </summary>
+	static string AlsoNamed( CardEffect effect )
+	{
+		if ( effect.Always.Count < 2 || effect.Always.Any( o => o.Op != "OP_ConsideredNamed" ) || effect.When.Count + effect.If.Count + effect.Cost.Count + effect.Then.Count > 0 )
+			return null;
+		var names = effect.Always.Select( o => BlockRegistry.Get( o.Op )?.Value( o, "Name" ) ).Where( n => n is { Length: > 0 } ).Select( n => $"\"{n}\"" ).ToList();
+		return names.Count < 2 ? null : $"This card is also a {Series( names )} card.";
 	}
 
 	/// <summary>
@@ -131,11 +145,19 @@ public static class EffectWriter
 		var combatNotes = new List<string>();
 		var also = "";
 		var gapX = false;
+		var instead = false;
 		foreach ( var op in effect.Always )
 		{
 			var bonus = OracleText.Of( op );
 			if ( op.Op == "OP_TrueCombat" )
 				damage = "True Damage";
+			// "; if Enhanced, to all enemies instead" (Kitharas Libra), '; if you control a "Nyxara" card, it hits all enemies
+			// instead' (Wyntr the Twin of Bravery, game v0.8.261): a clause of its own, and what follows starts a sentence.
+			else if ( op.Op is "OP_HitsAllIfEnhanced" or "OP_HitsAllIfControl" && bonus.Length > 0 )
+			{
+				inline += "; " + bonus.TrimStart( ';', ' ' );
+				instead = true;
+			}
 			// "Combat: 400 Embraced damage and 600 Light damage to target enemy" (The All-Inspiring Nyxara, game v0.8.68).
 			else if ( op.Op == ChaosSpells.Rules.Blocks.CombatAlsoBlock.OpId && BlockRegistry.Get( op.Op ) is { } second )
 				also = $"{second.Value( op, "Amount" )} {(Masteries.Get( second.Value( op, "Mastery" ) ).Name is var kind && kind != Masteries.Masterless ? kind + " " : "")}damage";
@@ -213,7 +235,9 @@ public static class EffectWriter
 		foreach ( var control in controls )
 			text += (list.Count > 1 ? ", and " : " and ") + control;
 		var then = Rest( rest );
-		if ( then.Length > 0 )
+		if ( then.Length > 0 && instead && !then.StartsWith( ". " ) )
+			text += ". Then " + then;
+		else if ( then.Length > 0 )
 			text += then.StartsWith( ". " ) ? then : (list.Count > 1 || controls.Count > 0 ? "; " : ", then ") + then;
 		text = Finish( text );
 		return notes.Count > 0 ? Finish( text.TrimEnd( '.' ) + " " + string.Join( " ", notes ) ) : text;
@@ -383,6 +407,14 @@ public static class EffectWriter
 		// "While this card Haunts an enemy, whenever they Cast a card, they take ..." (game v0.8.164): the Haunt leads.
 		if ( effect.If.Any( o => o.Op == "OP_IfHaunting" ) )
 			return Haunting( card, effect );
+		// 'While this card is Frozen, "Yharon" cards you control can not be destroyed by enemy card effects.' (Wyntr the
+		// Twin of Bravery, game v0.8.261): a lasting rule that holds only while the card is Frozen.
+		if ( effect.If.Count == 1 && effect.If[0].Op == "OP_IfFrozen" && effect.When.Count == 0 && effect.Then.Count == 0 && effect.Always.Count > 0 )
+		{
+			var rules = effect.Always.Select( OracleText.Of ).Where( t => t.Length > 0 ).ToList();
+			if ( rules.Count > 0 )
+				return string.Join( " ", new[] { Finish( "While this card is Frozen, " + OracleText.Continue( LowerFirst( rules[0] ) ) ) }.Concat( rules.Skip( 1 ).Select( t => Finish( OracleText.Capitalize( t ) ) ) ) );
+		}
 		// "While this card is Frozen, at the start of your turn, you gain one 200 Shield." (Permafrost Bastion).
 		if ( effect.If.Any( o => o.Op == "OP_IfFrozen" ) && effect.When.Count > 0 )
 		{
@@ -519,7 +551,9 @@ public static class EffectWriter
 		// A Cast card's own "Tribute ...:" is its cost as printed; an effect you choose to activate says "you can tribute".
 		// "When this card arrives on the Battlefield, you can pay 1000 HP: Possess ..." (Stolen Silhouette, game v0.8.164).
 		var arrives = effect.When.Count == 1 && effect.When[0].Op == "OP_WhenArrives";
-		if ( cost.Length > 0 && (activated || response || arrives || handTrigger || effect.Section is EffectSection.Abyss or EffectSection.Void) && (!cost.StartsWith( "Tribute", StringComparison.Ordinal ) || activated) )
+		if ( cost.Length > 0 && (activated || response || arrives || handTrigger || effect.Section is EffectSection.Abyss or EffectSection.Void) && (!cost.StartsWith( "Tribute", StringComparison.Ordinal ) || activated
+			// 'when an enemy targets a "Yharon" card you control, you can tribute 1 of your Shields' (Wyntr, game v0.8.261).
+			|| response && effect.Section is EffectSection.Battlefield or EffectSection.Field) )
 			cost = (lead.Length == 0 || lead.EndsWith( "[qc]", StringComparison.Ordinal ) ? "You can " : "you can ") + (cost.StartsWith( "Tribute", StringComparison.Ordinal ) ? "t" + cost[1..] : OracleText.Continue( cost ));
 
 		var head = Join( lead, cost );
