@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Niduus. All rights reserved.
 using System.Text.Json;
 
 namespace CsCardCrafter.App.Services;

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Niduus. All rights reserved.
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;

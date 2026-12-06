@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Niduus. All rights reserved.
 // The s&box types the game's engine-free code mentions, so it compiles as plain .NET. None of them do anything here.
 global using Sandbox;
 

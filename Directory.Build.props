@@ -2,8 +2,11 @@
 	<PropertyGroup>
 		<TargetFramework>net8.0</TargetFramework>
 		<LangVersion>latest</LangVersion>
-		<Version>0.1.93</Version>
+		<Version>0.1.94</Version>
 		<Authors>Niduus</Authors>
+		<Company>Niduus</Company>
+		<Product>CS Card Crafter</Product>
+		<Copyright>Copyright (c) 2026 Niduus. All rights reserved.</Copyright>
 		<!-- The game repo, a git submodule. Its engine-free code (cards, rules, board) is compiled into the core. -->
 		<GameRoot>$(MSBuildThisFileDirectory)external/chaos_spells_sbox/</GameRoot>
 	</PropertyGroup>

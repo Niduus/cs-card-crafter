@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Niduus. All rights reserved.
 using Avalonia.Data.Converters;
 using Avalonia.Media;
 using CsCardCrafter.Core.Checks;

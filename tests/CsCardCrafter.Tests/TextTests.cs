@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Niduus. All rights reserved.
 using System;
 using ChaosSpells.Cards;
 using ChaosSpells.Rules;

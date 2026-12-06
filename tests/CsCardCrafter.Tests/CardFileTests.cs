@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Niduus. All rights reserved.
 using ChaosSpells.Cards;
 using CsCardCrafter.Core.Cards;
 using CsCardCrafter.Core.Checks;
