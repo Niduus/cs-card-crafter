@@ -857,4 +857,23 @@ public class CardFileTests
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_QuickCastResponse" ).Params, p => p.Key == "AtLeast" );
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_ReturnSourceToHand" ).Params, p => p.Key == "Word" );
 	}
+	/// <summary>
+	/// Selfish Increase (Niduus 2026-12-07, game v0.8.280): the only-card-in-hand reveal makes it un-negatable this turn;
+	/// its Cast Voids a Select card costing 1 or more from either deck and gains that Light Mana until the end of the turn.
+	/// </summary>
+	[Fact]
+	public void SelfishIncreaseWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Selfish Increase" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "}\n{", "}{" ) );
+		Assert.Contains( "{BEG}While this card is the only card in your hand, you can reveal this card: It can not be negated this turn.{END}", card.Description );
+		Assert.Contains( "{BEG}Void 1 Select card with a listed Light Mana cost of 1 or more from your Deck, then you gain Light Mana equal to its listed Light Mana cost, and lose any of it you have not spent at the end of this turn.{END}", card.Description );
+		Assert.Contains( "{BEG}You can only activate 1 \"Selfish Increase\" per Conflict.{END}", card.Description );
+		foreach ( var op in new[] { "OP_IfOnlyCardInHand", "OP_CanNotBeNegatedThisTurn" } )
+			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( op ) );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_VoidSelectFromDeck" ).Params, p => p.Key == "MinLight" );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_GainLightOfChosen" ).Params, p => p.Key == "Temporary" );
+	}
 }
