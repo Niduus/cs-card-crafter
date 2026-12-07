@@ -6,7 +6,7 @@ namespace CsCardCrafter.Core.Text;
 
 /// <summary>
 /// The card's keyword line: every keyword the card has, printed in one paragraph at the top of its text
-/// ("Anchored, Exclusive: Ice, Sturdy 1 Usage."). Justin, 2026-11-03: ALL keywords go in the description's keyword
+/// ("Anchored, Exclusive: Ice, Sturdy 1 Usage."). Niduus, 2026-11-03: ALL keywords go in the description's keyword
 /// line, so adding a keyword in the crafter adds it there and removing one takes it out, on hand-written text too.
 /// </summary>
 public static class KeywordLine
@@ -35,7 +35,7 @@ public static class KeywordLine
 		&& !IsGainKeyword( name );
 
 	/// <summary>
-	/// Gain keywords (Justin, 2026-11-28): a player gains them, never a card, so they are written in the effect that
+	/// Gain keywords (Niduus, 2026-11-28): a player gains them, never a card, so they are written in the effect that
 	/// gives them ("you gain Immunity 3") and never in a card's keyword line.
 	/// </summary>
 	public static bool IsGainKeyword( string name ) => CardKeywords.Name( name ) is "Immunity";

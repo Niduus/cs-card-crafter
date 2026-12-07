@@ -13,7 +13,7 @@ public static class CardWriter
 	/// <summary>Sections in the order printed cards list them.</summary>
 	static readonly EffectSection[] Order =
 	{
-		// The quote goes at the very top of the card, above everything (Justin 2026-11-30; Yharim the Fallen, Nyxara the Maledictus).
+		// The quote goes at the very top of the card, above everything (Niduus 2026-11-30; Yharim the Fallen, Nyxara the Maledictus).
 		EffectSection.Flavor,
 		EffectSection.Keyword, EffectSection.Considered, EffectSection.FusionMaterial, EffectSection.Hand, EffectSection.Field, EffectSection.Battlefield,
 		EffectSection.Combat, EffectSection.Attachment, EffectSection.Persistent, EffectSection.Abyss, EffectSection.Void,
@@ -55,7 +55,7 @@ public static class CardWriter
 			limits.Add( usage );
 		if ( EffectWriter.JoinLimits( limits ) is { Length: > 0 } limit )
 			lines.Add( limit );
-		// Every keyword the card has goes in its keyword line (Justin, 2026-11-03).
+		// Every keyword the card has goes in its keyword line (Niduus, 2026-11-03).
 		return KeywordLine.Ensure( card, string.Concat( lines.Select( l => "{BEG}" + l + "{END}" ) ) );
 	}
 

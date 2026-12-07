@@ -6,7 +6,7 @@ using CsCardCrafter.Core.Text;
 namespace CsCardCrafter.App.ViewModels;
 
 /// <summary>
-/// The Tower tab (game v0.8.173, Justin 2026-12-01): every card has a Tower version that inherits the PvP card and
+/// The Tower tab (game v0.8.173, Niduus 2026-12-01): every card has a Tower version that inherits the PvP card and
 /// overrides what the Tower changes (numbers, costs, text, copy limit, banned, and when needed its effects). Here the
 /// designer sees it, edits it, re-forges it from the PvP card with the Tower scale, and has its text written
 /// automatically. While "Edit the Tower version" is on, the Effects tab edits the Tower effects as blocks and the face

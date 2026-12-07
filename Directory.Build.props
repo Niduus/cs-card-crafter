@@ -2,7 +2,7 @@
 	<PropertyGroup>
 		<TargetFramework>net8.0</TargetFramework>
 		<LangVersion>latest</LangVersion>
-		<Version>0.1.94</Version>
+		<Version>0.1.95</Version>
 		<Authors>Niduus</Authors>
 		<Company>Niduus</Company>
 		<Product>CS Card Crafter</Product>

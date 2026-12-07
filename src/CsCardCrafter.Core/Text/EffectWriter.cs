@@ -49,7 +49,7 @@ public static class EffectWriter
 	}
 
 	/// <summary>
-	/// The word after a colon always starts with a capital (Justin 2026-12-03): "When this card Thaws: Give ...",
+	/// The word after a colon always starts with a capital (Niduus 2026-12-03): "When this card Thaws: Give ...",
 	/// "...: You gain 2 Mends", "Reward:</color></b> You gain ...". Numbers ("Combat: 700") are left as they are.
 	/// </summary>
 	public static string CapitalAfterColons( string text ) =>
@@ -65,7 +65,7 @@ public static class EffectWriter
 			EffectSection.Keyword => KeywordList( effect.Always ),
 			// "This card is Crimson and Life." (Kitharas Hart), "This card is Embraced and Light." (The All-Inspiring
 			// Nyxara): a Considered line with no blocks names the card's two Masteries from its Card tab.
-			// When the card also has a "Considered" block line, the two join in one sentence (Justin, 2026-11-28):
+			// When the card also has a "Considered" block line, the two join in one sentence (Niduus, 2026-11-28):
 			// 'This card is also a "Knight" card, and is Embraced and Light.', and this blockless line writes nothing.
 			EffectSection.Considered when !effect.HasOperations && DuoLine( card ) is { Length: > 0 } duo =>
 				card.Effects.Any( e => e.Section == EffectSection.Considered && e.HasOperations ) ? "" : duo,
@@ -80,7 +80,7 @@ public static class EffectWriter
 
 	/// <summary>
 	/// 'This card is also a "Knight" and "Ruler" card.' for a Considered line of two or more Considered-name blocks and
-	/// nothing else (Justin 2026-12-06, Wyntr the Twin of Bravery), else null.
+	/// nothing else (Niduus 2026-12-06, Wyntr the Twin of Bravery), else null.
 	/// </summary>
 	static string AlsoNamed( CardEffect effect )
 	{
@@ -92,7 +92,7 @@ public static class EffectWriter
 
 	/// <summary>
 	/// Two "This card is ..." statements as one sentence: 'This card is also a "Knight" card.' and 'This card is Embraced
-	/// and Light.' print 'This card is also a "Knight" card, and is Embraced and Light.' (Justin, 2026-11-28).
+	/// and Light.' print 'This card is also a "Knight" card, and is Embraced and Light.' (Niduus, 2026-11-28).
 	/// </summary>
 	public static string JoinConsidered( string first, string second )
 	{
@@ -123,7 +123,7 @@ public static class EffectWriter
 
 	/// <summary>
 	/// Once-per limits go on the card's end note, "You can only activate this card's Aura and Abyss effects once per
-	/// turn." (Justin, 2026-11-21), not in front of each effect; see <see cref="UsageLine"/>. A limit shared by name
+	/// turn." (Niduus, 2026-11-21), not in front of each effect; see <see cref="UsageLine"/>. A limit shared by name
 	/// (one "Spawn" card per round) stays its own line.
 	/// </summary>
 	static string Limited( CardEffect effect, string text ) => text;
@@ -320,7 +320,7 @@ public static class EffectWriter
 
 	/// <summary>
 	/// An innate condition: a card-wide "Activate only if ..." line built from IF blocks alone (no WHEN, COST or THEN).
-	/// If it doesn't hold, the card can't be activated (Justin, 2026-10-29: Second Breath's "Activate only if this card has
+	/// If it doesn't hold, the card can't be activated (Niduus, 2026-10-29: Second Breath's "Activate only if this card has
 	/// 1 or more Spirit activations"). It sits in the Important Tag section and prints first.
 	/// </summary>
 	public static bool IsInnate( CardEffect effect ) =>
@@ -359,7 +359,7 @@ public static class EffectWriter
 		var where = effect.Section switch
 		{
 			EffectSection.Field => "on the field",
-			// Only while the card itself is out, not attached (Justin, 2026-11-22).
+			// Only while the card itself is out, not attached (Niduus, 2026-11-22).
 			EffectSection.Battlefield => "on the Battlefield",
 			_ => $"in the {effect.Section}",
 		};
@@ -368,7 +368,7 @@ public static class EffectWriter
 	}
 
 	/// <summary>
-	/// Grants to the same cards read as one sentence (Justin, 2026-11-28: join statements): ""Kitharas" cards you control
+	/// Grants to the same cards read as one sentence (Niduus, 2026-11-28: join statements): ""Kitharas" cards you control
 	/// gain Anchored" + "... gain Frontline 2" reads "... gain Anchored and Frontline 2" (Kitharas Lamia, game v0.8.139).
 	/// </summary>
 	static List<string> JoinGrants( List<string> texts )
@@ -440,7 +440,7 @@ public static class EffectWriter
 		var costs = effect.Cost.Select( c => OracleText.Of( c ).TrimEnd( ':' ) ).Where( t => t.Length > 0 ).ToList();
 
 		// A condition on the card the trigger is about joins the trigger: "If this card is tributed from your hand or
-		// field and is in your Abyss" (Justin, 2026-11-04), "If another card of yours is tributed and that card is in ...".
+		// field and is in your Abyss" (Niduus, 2026-11-04), "If another card of yours is tributed and that card is in ...".
 		var ifs = effect.If.ToList();
 		var lead = string.Join( " or ", when );
 		if ( when.Count == 1 && !activated )
@@ -487,7 +487,7 @@ public static class EffectWriter
 			ifs.Remove( op );
 		}
 		// A Hand effect you activate that checks "if this card is in your hand" reads it as its precondition, the way
-		// Abyss and Aura effects say where they work (Spawn cards, Justin 2026-11-23): "While this card is in your hand,
+		// Abyss and Aura effects say where they work (Spawn cards, Niduus 2026-11-23): "While this card is in your hand,
 		// you can pay 3 Light Mana and discard this card: ...".
 		var fromHand = false;
 		if ( activated && effect.Section == EffectSection.Hand
@@ -528,8 +528,8 @@ public static class EffectWriter
 		// game v0.8.115): "While this card is on the field, when another player's Cast or activation targets you, ...".
 		else if ( effect.Section == EffectSection.Field && response && !IsAura( card ) )
 			lead = lead.Length == 0 ? "While this card is on the field" : $"While this card is on the field, {LowerWhen( lead )}";
-		// An Aura's activated effects work from the Aura zone and say so (Kitharas Was Silenced, Justin 2026-11-20). You only
-		// ever have one Aura, so the card IS your Aura (Justin 2026-11-27): "While this card is your Aura, you can Evade Cast ...".
+		// An Aura's activated effects work from the Aura zone and say so (Kitharas Was Silenced, Niduus 2026-11-20). You only
+		// ever have one Aura, so the card IS your Aura (Niduus 2026-11-27): "While this card is your Aura, you can Evade Cast ...".
 		var fromAura = effect.Section == EffectSection.Field && activated && IsAura( card );
 		if ( fromAura )
 			lead = lead.Length == 0 ? "While this card is your Aura" : $"While this card is your Aura, {LowerWhen( lead )}";
@@ -537,7 +537,7 @@ public static class EffectWriter
 		// "When an enemy Exorcises this card" happens as the card lands in your Abyss (game v0.8.164).
 		if ( effect.Section is EffectSection.Abyss or EffectSection.Void && !effect.When.Any( w => w.Op is "OP_WhenSentTo" or "OP_WhenExorcised" ) )
 		{
-			// "in your Abyss": only you can use your own card's Abyss effects ("in the Abyss" would read as anyone's, Justin 2026-11-27).
+			// "in your Abyss": only you can use your own card's Abyss effects ("in the Abyss" would read as anyone's, Niduus 2026-11-27).
 			var where = $"While this card is in your {effect.Section}";
 			lead = lead.Length == 0 ? where : $"{where}, {LowerWhen( lead )}";
 		}
@@ -591,11 +591,11 @@ public static class EffectWriter
 		// A trigger with nothing to pay whose step is optional reads on with a comma (Thousand Eyed Iris, Sanctum of the
 		// Thousand Eyed, game v0.8.179): "..., when a "Thousand Eyed" Fusion card is Fusion Cast on your field, you can ...".
 		comma |= !activated && !response && costs.Count == 0 && when.Count > 0 && body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase );
-		// Justin 2026-11-30: "When this card is sent to the Abyss: You can ..." keeps its colon; the "You can" after it is
+		// Niduus 2026-11-30: "When this card is sent to the Abyss: You can ..." keeps its colon; the "You can" after it is
 		// what makes the trigger optional (Endymion, Defender of the Skies, game v0.8.258).
 		if ( effect.When.Count == 1 && effect.When[0].Op == "OP_WhenSentTo" && body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase ) )
 			comma = false;
-		// A response from the Abyss with nothing to pay is optional too (Yharon the Hatchling, Justin 2026-11-28): "While this
+		// A response from the Abyss with nothing to pay is optional too (Yharon the Hatchling, Niduus 2026-11-28): "While this
 		// card is in your Abyss, when an enemy takes True Damage, you can return this card to your hand."
 		if ( response && effect.Section is EffectSection.Abyss or EffectSection.Void && costs.Count == 0 && conditions.Count == 0 && head.Length > 0 && body.Length > 0 )
 			return Finish( $"{head}, you can {OracleText.Continue( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
@@ -621,10 +621,10 @@ public static class EffectWriter
 		return text.Length > 0 ? Finish( text ) : lasting;
 	}
 
-	/// <summary>The colours of the Oath line (Justin, 2026-11-30: navy, petrol and plum, so the three read apart).</summary>
+	/// <summary>The colours of the Oath line (Niduus, 2026-11-30: navy, petrol and plum, so the three read apart).</summary>
 	public const string OathColor = "#1c2f6e", RewardColor = "#0f5a78", BreakColor = "#7a1f5c";
 
-	/// <summary>The same three, lighter, for the dark Fusion box (Justin approved 2026-12-01).</summary>
+	/// <summary>The same three, lighter, for the dark Fusion box (Niduus approved 2026-12-01).</summary>
 	public const string FusionOathColor = "#9fb4ff", FusionRewardColor = "#7fd6ea", FusionBreakColor = "#f2a6d8";
 
 	/// <summary>Whether the card is drawn on the dark Fusion box.</summary>
@@ -722,7 +722,7 @@ public static class EffectWriter
 	static string LowerWhen( string lead ) =>
 		Regex.IsMatch( lead, "^(When|Whenever|If|During|At) " ) ? char.ToLowerInvariant( lead[0] ) + lead[1..] : lead;
 
-	/// <summary>What follows a colon starts with a capital, always (Justin 2026-12-03): "...: Deal 400 Death damage", "...: You draw 2 cards".</summary>
+	/// <summary>What follows a colon starts with a capital, always (Niduus 2026-12-03): "...: Deal 400 Death damage", "...: You draw 2 cards".</summary>
 	public static string AfterColon( string text ) => OracleText.Capitalize( text );
 
 	/// <summary>The card a WHEN block is about, as a card blank names it ("this card"), or empty when it names another.</summary>
@@ -779,7 +779,7 @@ public static class EffectWriter
 		// own sentence (Kitharas Mordiael and Umbella, game v0.8.140): "... from your Main Deck. For the rest of this turn, ...".
 		// Not the lock that reads on from a negate ("Negate that activation, then for the rest of this turn, you can only
 		// Cast or activate cards of that card's Mastery", Lumeos the Offering, game v0.8.253): it is the same effect, so
-		// it stays in the one sentence (a period ends an effect, Justin 2026-11-22).
+		// it stays in the one sentence (a period ends an effect, Niduus 2026-11-22).
 		var rest = parts.Count < 2 ? -1 : parts.FindIndex( 1, p => p.StartsWith( "for the rest of this turn, you can only", StringComparison.OrdinalIgnoreCase )
 			&& !p.Contains( "cards of that card's Mastery", StringComparison.Ordinal ) );
 		if ( rest > 0 )
@@ -909,7 +909,7 @@ public static class EffectWriter
 			&& ChaosSpells.Rules.Blocks.ChoiceBlock.Options( o ).Any( t => t.Trim() == (option.Text ?? "").Trim() ) ) );
 
 	/// <summary>
-	/// The end note for once-per limits, as Justin's cards print them (2026-11-21): "You can only activate this card's
+	/// The end note for once-per limits, as Niduus's cards print them (2026-11-21): "You can only activate this card's
 	/// Aura and Abyss effects once per turn.", "You can only activate this card's Field effect once per turn and its
 	/// Abyss effect once per Conflict." Effects with the same limit share one list. An Aura's (or Domain's) Field effect
 	/// is named after its zone, and a Cast or Quick Cast card's own effect is the card itself ("You can only activate
@@ -946,7 +946,7 @@ public static class EffectWriter
 			var names = effects.Select( e => SectionName( card, e ) ).Distinct().ToList();
 			var noun = effects.Count == 1 ? "effect" : "effects";
 			// A limit every copy shares (Usage scope "Same name") names the card: 'You can only activate "Carnage"'s Aura and
-			// Abyss effects once per Conflict.' (Justin 2026-11-27).
+			// Abyss effects once per Conflict.' (Niduus 2026-11-27).
 			var shared = all.Count > 0 && all.All( e => e.UsageScope == EffectUsageScope.SameName );
 			var owner = parts.Count == 0 && !self ? (shared ? $"\"{card.Name}\"'s" : "this card's") : "its";
 			if ( abilities.Count > 0 && choices.Count == 0 && !self )
@@ -985,14 +985,14 @@ public static class EffectWriter
 
 	/// <summary>
 	/// An Important Tag that is only a name-wide limit ('You can only activate 1 "Spawn" card per round.'): it is its own
-	/// line, so the card's once-per end note still follows it (Spawn cards, Justin 2026-11-23).
+	/// line, so the card's once-per end note still follows it (Spawn cards, Niduus 2026-11-23).
 	/// </summary>
 	public static bool IsFamilyLimit( CardEffect effect ) =>
 		effect.Always.Count > 0 && effect.Always.All( op => op.Op == "OP_ActivationLimit" )
 		&& effect.When.Count + effect.If.Count + effect.Cost.Count + effect.Then.Count == 0;
 
 	/// <summary>
-	/// Every "You can only activate ..." limit statement on a card printed as one sentence (Justin, 2026-11-28):
+	/// Every "You can only activate ..." limit statement on a card printed as one sentence (Niduus, 2026-11-28):
 	/// 'You can only activate 1 "Spawn" card per round, and this card's Hand effect once per Conflict.' A line that
 	/// doesn't open with "You can only activate" stays its own sentence after the joined one.
 	/// </summary>

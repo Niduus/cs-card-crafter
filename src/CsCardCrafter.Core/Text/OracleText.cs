@@ -163,7 +163,7 @@ public static class OracleText
 
 	/// <summary>
 	/// 'Select and Draw 2 "Kitharas" cards of different Card Types from your Deck', 'Select and Draw 1 card that mentions
-	/// "Light Mana" from your Deck (excluding "Burning Mana")'. "Deck" alone means either deck (Justin, 2026-11-02).
+	/// "Light Mana" from your Deck (excluding "Burning Mana")'. "Deck" alone means either deck (Niduus, 2026-11-02).
 	/// </summary>
 	static string SelectAndDraw( Block block, OperationBlock op )
 	{
@@ -247,7 +247,7 @@ public static class OracleText
 		// field as material" (Phantasmal Beast - Ariseheart, game v0.8.252): the second way prints in the game's words.
 		if ( block.Value( op, "OrRarity" ).Trim().Length > 0 )
 			return block.Text( op );
-		// A card never Fusion Casts itself from the Side Deck (Justin, 2026-11-20).
+		// A card never Fusion Casts itself from the Side Deck (Niduus, 2026-11-20).
 		const string from = "your hand";
 		// 'using 1 "Knight" and 1 "Dragon" card from your hand or field as materials' (The All-Inspiring Nyxara, game v0.8.68),
 		// the form Ahziael prints ("using 1 Fire and 1 Crimson card from your hand as materials").
@@ -583,13 +583,13 @@ public static class OracleText
 			text = Regex.Replace( text, @"\b(\w+) or (\w+) or ", "$1, $2 or " );
 		// A Card Type before a card reads "Damage type" ('Evade Cast 1 Damage type "Kitharas" card').
 		text = Regex.Replace( text, @"\bDamage (?=(""[^""]+"" )?cards?\b)", "Damage type " );
-		// House words (Justin, 2026-11-19): Select and Draw, Light Mana, HP.
+		// House words (Niduus, 2026-11-19): Select and Draw, Light Mana, HP.
 		text = Regex.Replace( text, @"\b[Ss]elect and [Dd]raw\b", "Select and Draw" );
 		text = Regex.Replace( text, @"\b(Light|Darkness|LIGHT|DARKNESS) mana\b", m => Title( m.Groups[1].Value ) + " Mana" );
 		text = Regex.Replace( text, @"\b[Hh]ealth\b(?! cost)", "HP" );
 		text = Regex.Replace( text, @" on you(?=[.,;:)]|$)", " on yourself" );
 		text = text.Replace( "gains Any Mana", "gains Mana" );
-		// A count straight before a value is a word: "Gain three 300 Blades", "give one 400 Trap" (Justin, 2026-11-19).
+		// A count straight before a value is a word: "Gain three 300 Blades", "give one 400 Trap" (Niduus, 2026-11-19).
 		text = Regex.Replace( text, @"(?<![\d.%] |\d)\b([1-9]|1[0-2]) (?=[-?]?\d|-?\?|-?X\b)", m => Words[int.Parse( m.Groups[1].Value )] + " " );
 		text = Regex.Replace( text, @"\s{2,}", " " ).Trim();
 		// Plural across a card's describing words: 'Select and Draw 2 "Kitharas" cards'.
