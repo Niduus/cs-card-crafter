@@ -106,7 +106,8 @@ public static class CardChecks
 
 		// A "Choose one" option or Coin Flip branch runs the Option effect printed the same way.
 		var branches = card.Effects.SelectMany( e => e.Then ).Where( op => op.Op is "OP_Choice" or "OP_CallCoinFlip" )
-			.SelectMany( op => op.Params.Values ).Where( t => !string.IsNullOrWhiteSpace( t ) ).Select( t => t.Trim() ).ToList();
+			// "Joined" is a words-only blank ("A or B" in one line), not an option.
+			.SelectMany( op => op.Params.Where( p => p.Key != "Joined" ).Select( p => p.Value ) ).Where( t => !string.IsNullOrWhiteSpace( t ) ).Select( t => t.Trim() ).ToList();
 		foreach ( var branch in branches.Where( t => !card.Effects.Any( e => e.Section == EffectSection.Option && (e.Text ?? "").Trim() == t ) ) )
 			Problem( $"The option \"{branch}\" has no Option effect with that text, so picking it does nothing. Add an Option effect and give it the blocks." );
 		foreach ( var option in card.Effects.Where( e => e.Section == EffectSection.Option && !branches.Contains( (e.Text ?? "").Trim() ) ) )
