@@ -612,6 +612,20 @@ public static class EffectWriter
 		// what makes the trigger optional (Endymion, Defender of the Skies, game v0.8.258).
 		if ( effect.When.Count == 1 && effect.When[0].Op == "OP_WhenSentTo" && body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase ) )
 			comma = false;
+		// "each time an enemy Casts a card, give them one 100 Fire Damage Overtime (3 rounds)" (Tyirius, the Banished
+		// Tyrant, game v0.8.281): the enemy who Cast is "them", and the step reads on with a comma.
+		if ( effect.When.Any( w => w.Op == ChaosSpells.Rules.Blocks.WhenEnemyCastsBlock.OpId ) )
+		{
+			body = Regex.Replace( body, @"^[Gg]ive (.+?) to target enemy\b", "give them $1" );
+			comma = true;
+		}
+		// "at the start of each of your Rounds, tribute 1 other Select card you control or take 500 Fire damage": a joined
+		// Choose one after a trigger reads on with a comma.
+		if ( when.Count > 0 && effect.Then.Count == 1 && effect.Then[0].Op == "OP_Choice" && ChaosSpells.Rules.Blocks.ChoiceBlock.Joined( effect.Then[0] ) && body.Length > 0 )
+		{
+			body = char.ToLowerInvariant( body[0] ) + body[1..];
+			comma = true;
+		}
 		// A response from the Abyss with nothing to pay is optional too (Yharon the Hatchling, Niduus 2026-11-28): "While this
 		// card is in your Abyss, when an enemy takes True Damage, you can return this card to your hand."
 		if ( response && effect.Section is EffectSection.Abyss or EffectSection.Void && costs.Count == 0 && conditions.Count == 0 && head.Length > 0 && body.Length > 0 )

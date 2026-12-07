@@ -99,6 +99,8 @@ public static class OracleText
 				// 'using a "Kitharas" Fusion card you control as material' (Kitharas Consumer, game v0.8.52).
 				+ (block.Value( op, "Using" ).Trim() is { Length: > 0 } fusion ? $", using a \"{fusion}\" Fusion card you control as material" : ""),
 			// "Choose one —\n1) ...\n2) ..." with each option on its own line (Umbra, the Ruler of Rulers, game v0.8.123).
+			// "tribute 1 other Select card you control or take 500 Fire damage" in one line (Tyirius, game v0.8.281).
+			"OP_Choice" when ChoiceBlock.Joined( op ) => ChoiceBlock.JoinedText( op ),
 			"OP_Choice" => "Choose one —\n" + string.Join( "\n", ChoiceBlock.Options( op ).Select( ( o, i ) => $"{i + 1}) {o.Trim()}" ) ),
 			"OP_CombatPerMissingHealth" => $"+{block.Value( op, "Amount" )} per 1% HP you are missing",
 			"OP_DoubleCombatVsMastery" => block.Value( op, "Mastery" ) == DoubleVsMasteryBlock.ThisCards

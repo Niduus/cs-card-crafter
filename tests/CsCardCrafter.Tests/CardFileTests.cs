@@ -876,4 +876,23 @@ public class CardFileTests
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_VoidSelectFromDeck" ).Params, p => p.Key == "MinLight" );
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_GainLightOfChosen" ).Params, p => p.Key == "Temporary" );
 	}
+	/// <summary>
+	/// Tyirius, the Banished Tyrant (Niduus 2026-12-07, game v0.8.281): every line is written by the writer from its blocks,
+	/// and the new blanks are in the crafter (enemy has more Damage cards, enemy Casts, Void answers, joined Choose one).
+	/// </summary>
+	[Fact]
+	public void TyiriusWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Tyirius, the Banished Tyrant" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations && e.Section != ChaosSpells.Cards.EffectSection.Option ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "}\n{", "}{" ) );
+		Assert.Contains( "{BEG}While this card is on the Battlefield, at the start of each of your Rounds, tribute 1 other Select card you control or take 500 Fire damage.{END}", card.Description );
+		Assert.Contains( "{BEG}While this card is in your Void, when a Fire or \"Knight\" card you control is destroyed, you can pay 800 HP: Evade Cast this card.{END}", card.Description );
+		foreach ( var op in new[] { "OP_IfEnemyControlsMore", "OP_WhenEnemyCasts" } )
+			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( op ) );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_QuickCastResponse" ).Params, p => p.Key == "Fits" );
+		Assert.Contains( "Void", ChaosSpells.Rules.BlockRegistry.Get( "OP_QuickCastResponse" ).Params.First( p => p.Key == "From" ).Choices );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_Choice" ).Params, p => p.Key == "Joined" );
+	}
 }
