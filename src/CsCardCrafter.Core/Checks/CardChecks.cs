@@ -15,7 +15,7 @@ public sealed record CheckResult( CheckLevel Level, string Message );
 /// </summary>
 public static class CardChecks
 {
-	/// <summary>Most copies of any one card a deck may hold (Justin 2026-11-28); the game's DeckRules.MaxCopiesCap.</summary>
+	/// <summary>Most copies of any one card a deck may hold (Niduus 2026-11-28); the game's DeckRules.MaxCopiesCap.</summary>
 	public const int MaxCopiesCap = 3;
 
 	/// <summary>Typed-text slips against the house wording, each with what to write instead (wording pass, 2026-12-03).</summary>
@@ -97,7 +97,7 @@ public static class CardChecks
 				Warn( $"Effect {i + 1} ({effect.Section}) has text but no blocks, so it won't do anything in a duel yet." );
 		}
 
-		// The quote goes at the very top of the card (Justin 2026-11-30).
+		// The quote goes at the very top of the card (Niduus 2026-11-30).
 		if ( card.Effects.FindIndex( e => e.Section == EffectSection.Flavor ) is > 0 )
 			Warn( "The quote should be the first effect: it prints at the very top of the card." );
 		if ( System.Text.RegularExpressions.Regex.Matches( card.Description ?? "", @"\{BEG\}(.*?)\{END\}", System.Text.RegularExpressions.RegexOptions.Singleline )
@@ -112,11 +112,11 @@ public static class CardChecks
 		foreach ( var option in card.Effects.Where( e => e.Section == EffectSection.Option && !branches.Contains( (e.Text ?? "").Trim() ) ) )
 			Warn( $"The Option effect \"{option.Text}\" isn't an option of any Choose one or Coin Flip on the card (its text must match the option exactly)." );
 
-		// Justin 2026-11-03: a card only says when once per turn, round or Conflict applies, never that it doesn't.
+		// Niduus 2026-11-03: a card only says when once per turn, round or Conflict applies, never that it doesn't.
 		if ( System.Text.RegularExpressions.Regex.IsMatch( (card.Description ?? "") + " " + string.Join( " ", card.Effects.Select( e => e.Text ) ),
 			@"\((not|no) (once|1|one) per (turn|round|conflict)\)", System.Text.RegularExpressions.RegexOptions.IgnoreCase ) )
 			Warn( "Leave out \"(Not once per turn)\": cards only say when once per turn, round or Conflict applies." );
-		// Justin 2026-12-02: "Opponent" is legacy wording; cards say Enemy / Enemies (the game prints it so anyway).
+		// Niduus 2026-12-02: "Opponent" is legacy wording; cards say Enemy / Enemies (the game prints it so anyway).
 		if ( System.Text.RegularExpressions.Regex.IsMatch( (card.Description ?? "") + " " + string.Join( " ", card.Effects.Select( e => e.Text ) ),
 			@"\bopponents?\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase ) )
 			Warn( "\"Opponent\" is legacy wording: write Enemy or Enemies (the game already prints it that way)." );
@@ -125,7 +125,7 @@ public static class CardChecks
 		foreach ( var (pattern, advice) in HouseWording )
 			if ( System.Text.RegularExpressions.Regex.IsMatch( all, pattern ) )
 				Warn( advice );
-		// Justin 2026-11-23: "When this card arrives" is a Battlefield effect (Battlefield is a child of Field).
+		// Niduus 2026-11-23: "When this card arrives" is a Battlefield effect (Battlefield is a child of Field).
 		foreach ( var (effect, i) in card.Effects.Select( (e, i) => (e, i) ) )
 			if ( effect.When.Any( op => op.Op == "OP_WhenArrives" ) && effect.Section != EffectSection.Battlefield )
 				Warn( $"Effect {i + 1}: \"When this card arrives\" works only on the Battlefield; set its section to Battlefield (it is {effect.Section})." );

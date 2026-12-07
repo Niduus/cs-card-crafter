@@ -49,7 +49,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Siaenar (Justin's rework, 2026-12-04, game v0.8.250): every effect's blocks write its own typed words, and the new
+	/// Siaenar (Niduus's rework, 2026-12-04, game v0.8.250): every effect's blocks write its own typed words, and the new
 	/// blocks are offered to any card.
 	/// </summary>
 	[Fact]
@@ -71,7 +71,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// The Love of Two Knights (Justin's rework, 2026-12-04, game v0.8.251): 1 card of each name, "they gain", "if you
+	/// The Love of Two Knights (Niduus's rework, 2026-12-04, game v0.8.251): 1 card of each name, "they gain", "if you
 	/// control" both names, and the Anchored heal joined to the Anchored part with a comma.
 	/// </summary>
 	[Fact]
@@ -89,7 +89,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Phantasmal Beast - Ariseheart (Justin's rework, 2026-12-04, game v0.8.252): every effect the crafter writes reads
+	/// Phantasmal Beast - Ariseheart (Niduus's rework, 2026-12-04, game v0.8.252): every effect the crafter writes reads
 	/// exactly as the card prints it, and the new blocks and settings are there for any card.
 	/// </summary>
 	[Fact]
@@ -106,7 +106,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Kitharas Was Silenced (Justin's design, 2026-11-20): an Aura's activated effect says it works from the Aura, and the
+	/// Kitharas Was Silenced (Niduus's design, 2026-11-20): an Aura's activated effect says it works from the Aura, and the
 	/// Evade Cast and "gains a keyword" blocks write the card's own words, word for word.
 	/// </summary>
 	[Fact]
@@ -119,13 +119,13 @@ public class CardFileTests
 			CsCardCrafter.Core.Text.EffectWriter.Write( card, card.Effects.First( e => e.Section == EffectSection.Field ) ) );
 		Assert.Equal( "While this card is in your Abyss, you can Void this card: Evade Cast 1 target non-Fusion \"Kitharas\" card with a listed cost of 7 Light Mana from your Abyss, then it gains Anchored 3 Rounds.",
 			CsCardCrafter.Core.Text.EffectWriter.Write( card, card.Effects.First( e => e.Section == EffectSection.Abyss ) ) );
-		// The once-per limit is the end note (Justin, 2026-11-21).
+		// The once-per limit is the end note (Niduus, 2026-11-21).
 		Assert.Equal( "You can only activate this card's Aura and Abyss effects once per turn.", CsCardCrafter.Core.Text.EffectWriter.UsageLine( card ) );
 		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card ) );
 	}
 
 	/// <summary>
-	/// Carnage (Justin's design, 2026-11-27): "While this card is your Aura", "in your Abyss", the hand-to-Abyss trade with
+	/// Carnage (Niduus's design, 2026-11-27): "While this card is your Aura", "in your Abyss", the hand-to-Abyss trade with
 	/// "and if you do", the "hand or Deck" Evade Cast, and a once per Conflict end note shared by name.
 	/// </summary>
 	[Fact]
@@ -139,7 +139,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// The All-Inspiring Nyxara (Justin's design, 2026-11-27): Fusion materials of each name from the hand or field, the
+	/// The All-Inspiring Nyxara (Niduus's design, 2026-11-27): Fusion materials of each name from the hand or field, the
 	/// "when an enemy targets you" response with its detach from another Fusion, a Combat of two damage types, and the
 	/// Abyss effect's "another" condition and shuffle cost; the end note mixes once per turn and once per Conflict.
 	/// </summary>
@@ -153,7 +153,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Yharim the Inspired Defender (Justin's design, 2026-11-28): one Fusion material of either name, a detach that Evade
+	/// Yharim the Inspired Defender (Niduus's design, 2026-11-28): one Fusion material of either name, a detach that Evade
 	/// Casts a Fusion card from hand or Side Deck, Anchored while named cards are out, a Combat bonus naming two names
 	/// (counted once) with Shields to target ally, and the Abyss return of up to 2 targets to their own Decks.
 	/// </summary>
@@ -167,7 +167,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Yharon the Hatchling (Justin 2026-11-28): the Abyss effect answers "when an enemy takes True Damage" from the Abyss
+	/// Yharon the Hatchling (Niduus 2026-11-28): the Abyss effect answers "when an enemy takes True Damage" from the Abyss
 	/// and reads "While this card is in your Abyss, when an enemy takes True Damage, you can return this card to your hand".
 	/// </summary>
 	[Fact]
@@ -180,7 +180,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Deal with Death, A Pact with Sin and Umbra, the Ruler of Rulers (Justin's designs, 2026-11-28): "then in 3 rounds,
+	/// Deal with Death, A Pact with Sin and Umbra, the Ruler of Rulers (Niduus's designs, 2026-11-28): "then in 3 rounds,
 	/// ..." delayed effects, doubling mana, a True Damage X, the opponent-picked Fusion Cast, the Select-a-field-card
 	/// bounce whose gain can't be doubled, a Select and Draw with a fallback and a self-including legal Evade Cast.
 	/// </summary>
@@ -197,7 +197,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Ymir the Unsanctioned Ruler, the first Darkness Enhanced card (Justin, 2026-11-28): a Hand effect that reveals the
+	/// Ymir the Unsanctioned Ruler, the first Darkness Enhanced card (Niduus, 2026-11-28): a Hand effect that reveals the
 	/// card and shuffles it into the Side Deck before a Select and Draw that may take it back, a Mastery-only Shield
 	/// bonus, and a Combat Select and Draw that Voids the card when there is nothing to draw.
 	/// </summary>
@@ -221,7 +221,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// The Darkness Enhanced set (Justin approved 2026-11-30): one card for each other Mastery, each written by the
+	/// The Darkness Enhanced set (Niduus approved 2026-11-30): one card for each other Mastery, each written by the
 	/// crafter exactly as printed.
 	/// </summary>
 	[Fact]
@@ -246,7 +246,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Djinn of all Crazed (Justin's design, 2026-11-29, game v0.8.138): the second Darkness Enhanced card, with the
+	/// Djinn of all Crazed (Niduus's design, 2026-11-29, game v0.8.138): the second Darkness Enhanced card, with the
 	/// "next Combat also gives Traps" block, a Damage Overtime Combat and an Abyss draw of a Life card that mentions
 	/// "Overtime". Ymir became Limit 2 with No Reshuffle.
 	/// </summary>
@@ -274,7 +274,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Taziiteth the Heavenly Dragon (Justin's design, 2026-11-28, game v0.8.115): the Elude that says what it eludes, a
+	/// Taziiteth the Heavenly Dragon (Niduus's design, 2026-11-28, game v0.8.115): the Elude that says what it eludes, a
 	/// Field answer to another player targeting you or your cards, the Final Will step-up, the Masterless lock and the
 	/// Abyss cost that Voids the whole Abyss.
 	/// </summary>
@@ -291,11 +291,11 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// World's End (Justin's Domain, 2026-11-28, game v0.8.116): one "While this card is on the field" statement for the
+	/// World's End (Niduus's Domain, 2026-11-28, game v0.8.116): one "While this card is on the field" statement for the
 	/// field card limit, the Void-down and the granted tribute, after its Final Will keyword line.
 	/// </summary>
 	/// <summary>
-	/// "Evade Cast ... (treated as a Fusion Cast)" (Justin 2026-12-03, game v0.8.241): every card that Fusion Casts has the
+	/// "Evade Cast ... (treated as a Fusion Cast)" (Niduus 2026-12-03, game v0.8.241): every card that Fusion Casts has the
 	/// Evade switch on, its typed text matches, and the switch is a blank the crafter shows on every Fusion Cast block.
 	/// </summary>
 	[Fact]
@@ -318,7 +318,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Screeching Cries from the Other Dimension (Justin 2026-12-03, game v0.8.210): its blocks write its approved words,
+	/// Screeching Cries from the Other Dimension (Niduus 2026-12-03, game v0.8.210): its blocks write its approved words,
 	/// and Siaenar's Fusion Cast block still writes its own with the blanks left alone.
 	/// </summary>
 	[Fact]
@@ -348,7 +348,7 @@ public class CardFileTests
 		Assert.Equal( "pay X% of your HP (X = 10 + 5 per card attached to that Fusion card)", CsCardCrafter.Core.Text.OracleText.Of( toll ) );
 	}
 
-	/// <summary>Quick Casts are Unbound unless Bound; Selfish World is Bound for the Conflict (game v0.8.249, Justin 2026-12-04).</summary>
+	/// <summary>Quick Casts are Unbound unless Bound; Selfish World is Bound for the Conflict (game v0.8.249, Niduus 2026-12-04).</summary>
 	[Fact]
 	public void QuickCastsUnboundSelfishWorldBoundForConflict()
 	{
@@ -373,7 +373,7 @@ public class CardFileTests
 		}
 	}
 
-	/// <summary>Not Today, Satan! (Justin 2026-12-03): Unbound, Reflect at target enemy, players take turns.</summary>
+	/// <summary>Not Today, Satan! (Niduus 2026-12-03): Unbound, Reflect at target enemy, players take turns.</summary>
 	[Fact]
 	public void NotTodaySatanWritesItsText()
 	{
@@ -389,7 +389,7 @@ public class CardFileTests
 		Assert.True( ChaosSpells.Cards.CardKeywords.Glossary.ContainsKey( "Unbound" ) );
 	}
 
-	/// <summary>Infernity in Emptiness (Justin 2026-12-03): reveal-until loop, Anti-Search, Bedrock, Void ward.</summary>
+	/// <summary>Infernity in Emptiness (Niduus 2026-12-03): reveal-until loop, Anti-Search, Bedrock, Void ward.</summary>
 	[Fact]
 	public void InfernityInEmptinessWritesItsText()
 	{
@@ -417,7 +417,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Mythic Sequester (Justin 2026-11-28): Immunity is a Gain keyword, so a player gains it in the effect ("; you gain
+	/// Mythic Sequester (Niduus 2026-11-28): Immunity is a Gain keyword, so a player gains it in the effect ("; you gain
 	/// Immunity 3") and it never goes in a keyword line, even when a card lists it as a keyword.
 	/// </summary>
 	[Fact]
@@ -434,7 +434,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Quotes go at the very top of the card (Justin 2026-11-30, as on Yharim the Fallen): the writer puts a Flavor
+	/// Quotes go at the very top of the card (Niduus 2026-11-30, as on Yharim the Fallen): the writer puts a Flavor
 	/// effect first whatever its place in the list, in italics.
 	/// </summary>
 	[Fact]
@@ -449,7 +449,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// In Desperate Need (Justin's Spirit, 2026-11-28): the whole hand back to the Deck with a shuffle, a Select and
+	/// In Desperate Need (Niduus's Spirit, 2026-11-28): the whole hand back to the Deck with a shuffle, a Select and
 	/// Draw from either deck picked after that, revealing it, and X% of max HP from the drawn card's highest cost.
 	/// </summary>
 	[Fact]
@@ -464,7 +464,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Emergency Landing (Justin's design, 2026-11-27): the "your HP is 33% or less" innate condition, the legal Evade
+	/// Emergency Landing (Niduus's design, 2026-11-27): the "your HP is 33% or less" innate condition, the legal Evade
 	/// Cast from several places, Frontline with Final Will in one breath, and the Conflict-long "Dragon" lock.
 	/// </summary>
 	[Fact]
@@ -477,7 +477,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Spawn hand effect (Justin approved, 2026-11-23): an "if this card is in your hand" condition on a Hand effect you
+	/// Spawn hand effect (Niduus approved, 2026-11-23): an "if this card is in your hand" condition on a Hand effect you
 	/// activate leads as "While this card is in your hand", and the once per Conflict limit is the end note.
 	/// </summary>
 	[Theory]
@@ -495,13 +495,13 @@ public class CardFileTests
 		Assert.Equal( hand.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, hand ) );
 		Assert.Equal( "You can only activate this card's Hand effect once per Conflict.", CsCardCrafter.Core.Text.EffectWriter.UsageLine( card ) );
 		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card ) );
-		// The name-wide limit and the once-per end note print as one sentence (Justin, 2026-11-28).
+		// The name-wide limit and the once-per end note print as one sentence (Niduus, 2026-11-28).
 		Assert.EndsWith( "{BEG}You can only activate 1 \"Spawn\" card per round, and this card's Hand effect once per Conflict.{END}",
 			CsCardCrafter.Core.Text.CardWriter.Description( card ) );
 	}
 
 	/// <summary>
-	/// The Kitharas combo redesign (Justin approved, 2026-11-22): every effect of the rebuilt cards writes the approved
+	/// The Kitharas combo redesign (Niduus approved, 2026-11-22): every effect of the rebuilt cards writes the approved
 	/// words from its blocks, and the once-per end note names Battlefield effects.
 	/// </summary>
 	[Theory]
@@ -524,7 +524,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Fast Hands (once per turn, game v0.8.100) and its mana twin Overdose (game v0.8.106, Justin 2026-11-28) write
+	/// Fast Hands (once per turn, game v0.8.100) and its mana twin Overdose (game v0.8.106, Niduus 2026-11-28) write
 	/// their printed text from their blocks: the Quick Cast's own cost isn't printed, and Overdose's optional Enhance
 	/// reads as an activation cost ("you can Enhance this card for 1 Darkness Mana: ...").
 	/// </summary>
@@ -625,7 +625,7 @@ public class CardFileTests
 		Assert.True( GameFolder.NextId( spirit, cards ) > 10000 );
 	}
 
-	/// <summary>"Also considered" statements join in one sentence (Justin, 2026-11-28).</summary>
+	/// <summary>"Also considered" statements join in one sentence (Niduus, 2026-11-28).</summary>
 	[Fact]
 	public void NyxaraConsideredLinesJoin()
 	{
@@ -650,7 +650,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Kitharas Umbella (Justin's design, 2026-11-29, game v0.8.140): the "exactly 4 Light Mana, or a listed 4 Light card
+	/// Kitharas Umbella (Niduus's design, 2026-11-29, game v0.8.140): the "exactly 4 Light Mana, or a listed 4 Light card
 	/// on your Battlefield" condition, the listed-cost Select and Draw that is skipped when nothing fits, the Crimson
 	/// lock for the rest of the turn and "it and this card gain Anchored 2 Rounds".
 	/// </summary>
@@ -665,7 +665,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Amblawhale (Justin's Spirit, 2026-11-30, game v0.8.148): the Void from your hand as a cost, the draw that shares
+	/// Amblawhale (Niduus's Spirit, 2026-11-30, game v0.8.148): the Void from your hand as a cost, the draw that shares
 	/// a Mastery with the Voided card, and the lock to that Mastery for the rest of the turn.
 	/// </summary>
 	[Fact]
@@ -678,7 +678,7 @@ public class CardFileTests
 		Assert.Equal( "Spirit", CsCardCrafter.Core.Cards.GameFolder.CollectionFor( card ) );
 	}
 
-	/// <summary>Anti-Anchored (Justin, 2026-11-30, game v0.8.161) is a keyword-line keyword: Shurigana prints "Anti-Anchored, Renounce."</summary>
+	/// <summary>Anti-Anchored (Niduus, 2026-11-30, game v0.8.161) is a keyword-line keyword: Shurigana prints "Anti-Anchored, Renounce."</summary>
 	[Fact]
 	public void AntiAnchoredIsAKeyword()
 	{
@@ -688,7 +688,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Shaang and the lore cards v2 (Justin, 2026-11-30, game v0.8.160): Guard, Intercept, Seal 1 Reality, the Ruine
+	/// Shaang and the lore cards v2 (Niduus, 2026-11-30, game v0.8.160): Guard, Intercept, Seal 1 Reality, the Ruine
 	/// State, the partner Evade Cast, the reveal-or-on-field Mana gain and the Rounds Mastery lock. The writer makes each
 	/// effect's words, and the card's text (with its limit line) is the writer's.
 	/// </summary>
@@ -746,7 +746,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Endymion, Defender of the Skies (Justin 2026-12-05, game v0.8.258): every effect is written from its blocks,
+	/// Endymion, Defender of the Skies (Niduus 2026-12-05, game v0.8.258): every effect is written from its blocks,
 	/// the optional "sent to the Abyss" trigger keeps its colon ("...: You can ..."), and the new blocks are there.
 	/// </summary>
 	[Fact]
@@ -763,7 +763,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Noxius, the Protector of the Unknown (Justin 2026-12-05, game v0.8.259): "Target caster mills 3", and the Haunt
+	/// Noxius, the Protector of the Unknown (Niduus 2026-12-05, game v0.8.259): "Target caster mills 3", and the Haunt
 	/// effect's typed mill + "that many" damage read "they mill 1, and if it is a Damage type card, they take 300 ...".
 	/// </summary>
 	[Fact]
@@ -799,7 +799,7 @@ public class CardFileTests
 	}
 
 	/// <summary>
-	/// Wyntr the Twin of Bravery / Cyndr the Twin of Courage (Justin 2026-12-06, game v0.8.261): every line is written by
+	/// Wyntr the Twin of Bravery / Cyndr the Twin of Courage (Niduus 2026-12-06, game v0.8.261): every line is written by
 	/// the crafter word for word as approved ("also a "Knight" and "Ruler" card", "While this card is Frozen, ...",
 	/// "you can tribute 1 of your Shields" on an answer, "one 300 Shield per ...", the "; ... it hits all enemies
 	/// instead. Then ..." Combat), and the new blocks are registered.
@@ -825,7 +825,7 @@ public class CardFileTests
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_EvadeCastFrom" ).Params, p => p.Key == "Different" );
 	}
 	/// <summary>
-	/// Forbidden Ritual (Justin 2026-12-06, game v0.8.262): the legal Evade Cast reaches any Abyss, excludes its own name,
+	/// Forbidden Ritual (Niduus 2026-12-06, game v0.8.262): the legal Evade Cast reaches any Abyss, excludes its own name,
 	/// goes to the Battlefield and pays X; the keyword it grants applies only to a Damage type card.
 	/// </summary>
 	[Fact]
@@ -842,7 +842,7 @@ public class CardFileTests
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_CardGainsKeyword" ).Params, p => p.Key == "IfType" );
 	}
 	/// <summary>
-	/// Old One's Shroud (Justin 2026-12-06, game v0.8.264): "When you heal X or more from one Lifesteal" answers from the
+	/// Old One's Shroud (Niduus 2026-12-06, game v0.8.264): "When you heal X or more from one Lifesteal" answers from the
 	/// Abyss and the return-to-hand block can say "Add".
 	/// </summary>
 	[Fact]

@@ -105,7 +105,7 @@ public sealed class GameFolder
 	}
 
 	/// <summary>
-	/// Adds a card to the game as an official card, all automatic (Justin, 2026-10-29): the card file goes in its
+	/// Adds a card to the game as an official card, all automatic (Niduus, 2026-10-29): the card file goes in its
 	/// collection folder beside the game's own cards (Assets/cards/fire, /spirit, /series...), it gets the next free
 	/// card ID when it has none, its artwork is copied into Assets/cards/art, and the project's export list is checked
 	/// so the card ships with the game. A card opened from the game is written back where it is.

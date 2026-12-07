@@ -84,7 +84,7 @@ public sealed class CardFaceView : Control
 		var art = Box( 5.51, 12.57, 88.98, 44.07 );
 		ctx.FillRectangle( Brushes.White, art );
 		// Spirit cards follow the Legendary rule innately (have 1, control 1): one Spirit icon in the Legendary icon's
-		// place, with the Spirit Deck slots it takes over it, and none in the corners or the footer (Justin).
+		// place, with the Spirit Deck slots it takes over it, and none in the corners or the footer (Niduus).
 		var spirit = card.IsSpirit;
 		if ( string.IsNullOrWhiteSpace( card.Artwork ) )
 		{

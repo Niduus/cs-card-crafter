@@ -379,7 +379,7 @@ public sealed partial class MainViewModel : ObservableObject
 	{
 		if ( _loading || Card is null )
 			return;
-		// Darkness Enhanced (game v0.8.110, Justin 2026-11-28): a Damage card with a DARKNESS cost is Side Deck only.
+		// Darkness Enhanced (game v0.8.110, Niduus 2026-11-28): a Damage card with a DARKNESS cost is Side Deck only.
 		if ( Card.IsDarknessEnhanced && (Card.Deck != DeckKind.Side || Card.DeckIcon != CardParts.SideDeckIcon) )
 			CardParts.ApplyLook( Card );
 		OnPropertyChanged( nameof( Deck ) );
@@ -447,7 +447,7 @@ public sealed partial class MainViewModel : ObservableObject
 	{
 		// An innate condition is an Important Tag effect holding only IF blocks ("Activate only if ...").
 		var effect = new CardEffect { Section = section == "Innate" ? EffectSection.ImportantTag : Enum.TryParse<EffectSection>( section, out var s ) ? s : EffectSection.Field };
-		// A quote goes at the very top of the card (Justin 2026-11-30), so it is added as the first effect.
+		// A quote goes at the very top of the card (Niduus 2026-11-30), so it is added as the first effect.
 		if ( effect.Section == EffectSection.Flavor )
 		{
 			EffectList.Insert( 0, effect );
@@ -598,7 +598,7 @@ public sealed partial class MainViewModel : ObservableObject
 
 	/// <summary>A Darkness Enhanced card (a Damage card with a DARKNESS cost) is always Side Deck, so its Deck can't be changed.</summary>
 	public bool DeckEditable => Card?.IsDarknessEnhanced != true;
-	/// <summary>Copy limit, 3 at most (Justin 2026-11-28: "Card limit is 3 MAX across the board").</summary>
+	/// <summary>Copy limit, 3 at most (Niduus 2026-11-28: "Card limit is 3 MAX across the board").</summary>
 	public int MaxCopies { get => Card?.MaxCopies ?? 0; set => Set( MaxCopies, Math.Clamp( value, 0, CardChecks.MaxCopiesCap ), v => Card.MaxCopies = v ); }
 	public string Combat { get => Card?.Combat ?? ""; set => SetValue( Combat, value ?? "", v => Card.Combat = v, "Combat: " ); }
 	public CombatTarget CombatTarget { get => Card?.CombatTarget ?? default; set => Set( CombatTarget, value, v => Card.CombatTarget = v ); }
@@ -626,7 +626,7 @@ public sealed partial class MainViewModel : ObservableObject
 			&& k.Key is not ("Crowd Control" or "Healing" or "Overhealing" or "Detonate" or "Exclusive Fusion Cast")
 			// Intercept labels a response, and Seal / Reality are what the "Seal 1 Reality" block does (Shaang, game v0.8.160).
 			&& k.Key is not ("Intercept" or "Seal" or "Reality")
-			// Immunity is a Gain keyword (Justin, 2026-11-28): a player gains it in an effect, never a card keyword.
+			// Immunity is a Gain keyword (Niduus, 2026-11-28): a player gains it in an effect, never a card keyword.
 			&& !CsCardCrafter.Core.Text.KeywordLine.IsGainKeyword( k.Key ) )
 		.Select( k => new KeywordOption( k.Key, k.Value ) )
 		.OrderBy( k => k.Name, StringComparer.OrdinalIgnoreCase )
@@ -677,7 +677,7 @@ public sealed partial class MainViewModel : ObservableObject
 	}
 	public string Series { get => string.Join( ", ", Card?.Series ?? new() ); set => Set( Series, value ?? "", v => Card.Series = SplitList( v ) ); }
 	// Legendary ("only one" icon) and Mythic ("only one of all" icon: only one of that card on the field across all
-	// players, Justin 2026-11-27) share the face's one slot, so ticking one clears the other.
+	// players, Niduus 2026-11-27) share the face's one slot, so ticking one clears the other.
 	public bool OnlyOne
 	{
 		get => CardParts.IsLegendaryIcon( Card?.OnlyIcon );

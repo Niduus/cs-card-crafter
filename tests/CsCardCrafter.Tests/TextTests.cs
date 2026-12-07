@@ -88,7 +88,7 @@ public class TextTests
 		card.Effects.Add( new CardEffect { Section = EffectSection.Field, Usage = EffectUsage.OncePerTurn } );
 		card.Effects.Add( new CardEffect { Section = EffectSection.Abyss, Usage = EffectUsage.OncePerConflict } );
 		Assert.Equal( "You can only activate this card's Field effect once per turn and its Abyss effect once per Conflict.", EffectWriter.UsageLine( card ) );
-		// Justin, 2026-11-21: effects with the same limit share one list, and an Aura's Field effect is its "Aura" effect.
+		// Niduus, 2026-11-21: effects with the same limit share one list, and an Aura's Field effect is its "Aura" effect.
 		card.Types = new() { "PositiveAura" };
 		card.Effects[1].Usage = EffectUsage.OncePerTurn;
 		Assert.Equal( "You can only activate this card's Aura and Abyss effects once per turn.", EffectWriter.UsageLine( card ) );
@@ -98,7 +98,7 @@ public class TextTests
 		Assert.Equal( "You can only activate this card once per turn and its Abyss effect once per Conflict.", EffectWriter.UsageLine( card ) );
 	}
 
-	/// <summary>Justin 2026-11-28: card limit is 3 max across the board.</summary>
+	/// <summary>Niduus 2026-11-28: card limit is 3 max across the board.</summary>
 	[Fact]
 	public void CopyLimitIsThreeAtMost()
 	{
@@ -110,7 +110,7 @@ public class TextTests
 		Assert.Equal( 3, CsCardCrafter.Core.Cards.CardParts.NewCard().MaxCopies );
 	}
 
-	/// <summary>Justin 2026-11-03: nothing is written when no once-per limit applies, and "(Not once per turn)" is flagged.</summary>
+	/// <summary>Niduus 2026-11-03: nothing is written when no once-per limit applies, and "(Not once per turn)" is flagged.</summary>
 	[Fact]
 	public void NoNotOncePerTurn()
 	{
@@ -123,7 +123,7 @@ public class TextTests
 		Assert.Contains( CsCardCrafter.Core.Checks.CardChecks.Run( card ), r => r.Message.Contains( "Not once per" ) );
 	}
 
-	/// <summary>Justin 2026-12-02: "Opponent" is legacy; the checks flag it and the game prints it as Enemy.</summary>
+	/// <summary>Niduus 2026-12-02: "Opponent" is legacy; the checks flag it and the game prints it as Enemy.</summary>
 	[Fact]
 	public void OpponentIsLegacy()
 	{
@@ -137,7 +137,7 @@ public class TextTests
 
 	/// <summary>
 	/// Every playable card's effects write clean text from their blocks: no block ids, no on/off words, no doubled
-	/// leads, no "any location" restrictions and no listed decks in a restriction (Justin, 2026-11-19).
+	/// leads, no "any location" restrictions and no listed decks in a restriction (Niduus, 2026-11-19).
 	/// </summary>
 	[Fact]
 	public void EveryGameCardWritesClean()
@@ -161,7 +161,7 @@ public class TextTests
 		var card = game.LoadCards().First( c => c.Card.Name == "Ahziael, the True Form of Kitharas" ).Card;
 		var effects = card.Effects.Where( e => e.HasOperations && e.Section != EffectSection.Option ).ToList();
 		Assert.NotEmpty( effects );
-		// The writer puts once-per limits on the end note (Justin, 2026-11-21); the printed text may still lead with one.
+		// The writer puts once-per limits on the end note (Niduus, 2026-11-21); the printed text may still lead with one.
 		static string NoLimit( string t ) => OracleText.Capitalize( System.Text.RegularExpressions.Regex.Replace( t, "^Once per (turn|round|Conflict)[,:] ", "" ) );
 		foreach ( var e in effects.Where( e => !string.IsNullOrEmpty( e.Text ) ) ) // the keyword line is printed from the Description only
 			Assert.Equal( NoLimit( e.Text ), EffectWriter.Write( card, e ) );
@@ -196,7 +196,7 @@ public class InnateConditionTests
 	}
 }
 
-/// <summary>Every keyword goes in the card text's keyword line (Justin, 2026-11-03).</summary>
+/// <summary>Every keyword goes in the card text's keyword line (Niduus, 2026-11-03).</summary>
 public class KeywordLineTests
 {
 	static CardDefinition Card( string description, params string[] keywords ) =>
@@ -239,7 +239,7 @@ public class KeywordLineTests
 	}
 }
 
-/// <summary>Justin, 2026-11-04: "If this card is tributed from your hand or field and is in your Abyss, Evade Cast this card", from blocks.</summary>
+/// <summary>Niduus, 2026-11-04: "If this card is tributed from your hand or field and is in your Abyss, Evade Cast this card", from blocks.</summary>
 public class TributedEvadeTests
 {
 	static CardEffect Effect( string from, string ifCard, string places, string thenCard, string subject = "this card" ) => new()
@@ -337,7 +337,7 @@ public class RevampWordingTests
 		Assert.Equal( "You can only activate this card's Hand effect once per turn.", EffectWriter.UsageLine( card ) );
 	}
 
-	/// <summary>Justin 2026-11-23: "When this card arrives" is a Battlefield effect, and its end note says "Battlefield".</summary>
+	/// <summary>Niduus 2026-11-23: "When this card arrives" is a Battlefield effect, and its end note says "Battlefield".</summary>
 	[Fact]
 	public void ArrivalIsBattlefield()
 	{

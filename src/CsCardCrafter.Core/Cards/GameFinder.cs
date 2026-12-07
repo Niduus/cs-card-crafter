@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace CsCardCrafter.Core.Cards;
 
 /// <summary>
-/// Finds the Chaos Spells game folder on its own, so it never has to be chosen by hand (Justin, 2026-11-03):
+/// Finds the Chaos Spells game folder on its own, so it never has to be chosen by hand (Niduus, 2026-11-03):
 /// <list type="number">
 /// <item>the s&amp;box editor's own project list (config/addons.json in each s&amp;box install found through Steam), which
 /// names every project opened in the editor, newest first;</item>
