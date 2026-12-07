@@ -518,6 +518,19 @@ public class RevampWordingTests
 		Assert.Equal( mana.Text, hand.Then[0].Params["Option1"] );
 		Assert.Equal( draw.Text, hand.Then[0].Params["Option2"] );
 	}
+
+	[Fact]
+	public void BlankCoinFlipTakesTheOptionEffects()
+	{
+		// Tri series (game v0.8.279): a Coin Flip left blank prints the card's first two Option effects as Correct and Incorrect.
+		var card = Card( "Embraced", "" );
+		static ChaosSpells.Cards.CardEffect Give( string pct ) => new() { Section = EffectSection.Option, Then = { Op( "OP_GiveBoon", ("Kind", "Blade"), ("Count", "3"),
+			("Amount", pct), ("Percent", "%"), ("Mastery", "Embraced"), ("Who", "target ally"), ("IfHealthAtMost", "") ) } };
+		var field = new CardEffect { Section = EffectSection.Field, Then = { Op( "OP_CallCoinFlip" ) } };
+		card.Effects.AddRange( new[] { field, Give( "30" ), Give( "10" ) } );
+		var text = EffectWriter.Write( card, field );
+		Assert.Equal( "Call a Coin Flip. Correct: Give three 30% Embraced damage Blades to target ally. Incorrect: Give three 10% Embraced damage Blades to target ally.", text );
+	}
 }
 
 public class HouseWordingCheckTests

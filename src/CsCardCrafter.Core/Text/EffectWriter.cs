@@ -27,7 +27,7 @@ public static class EffectWriter
 	}
 
 	/// <summary>
-	/// A "Choose one" with every option left blank takes the card's Option effects that no other choice prints, in
+	/// A "Choose one" (or a Coin Flip) with every option left blank takes the card's Option effects that no other choice prints, in
 	/// order, written by the writer when their text is empty too (Goomie series, game v0.8.254). Before this it printed
 	/// "Choose one —." and the options never linked to their Option effects.
 	/// </summary>
@@ -45,6 +45,23 @@ public static class EffectWriter
 			var texts = free.Select( e => (e.Text ?? "").Trim() ).Where( t => t.Length > 0 && !taken.Contains( t ) ).Take( 4 ).ToList();
 			for ( var i = 0; i < texts.Count; i++ )
 				choice.Params[$"Option{i + 1}"] = texts[i];
+		}
+		// A Coin Flip with Correct and Incorrect both blank takes the next two free Option effects the same way
+		// (Tri-Embraced cards, game v0.8.279): the first is Correct, the second Incorrect.
+		foreach ( var flip in effect.Then.Where( o => o.Op == "OP_CallCoinFlip"
+			&& string.IsNullOrWhiteSpace( o.Params.GetValueOrDefault( "Correct" ) ) && string.IsNullOrWhiteSpace( o.Params.GetValueOrDefault( "Incorrect" ) ) ) )
+		{
+			var taken = card.Effects.SelectMany( e => e.Then ).Where( o => o.Op is "OP_Choice" or "OP_CallCoinFlip" && o != flip )
+				.SelectMany( o => o.Params.Values ).Select( t => (t ?? "").Trim() ).ToHashSet();
+			var free = card.Effects.Where( e => e.Section == EffectSection.Option ).ToList();
+			foreach ( var option in free.Where( e => string.IsNullOrWhiteSpace( e.Text ) && e.HasOperations ) )
+				option.Text = Write( card, option );
+			var texts = free.Select( e => (e.Text ?? "").Trim() ).Where( t => t.Length > 0 && !taken.Contains( t ) ).Take( 2 ).ToList();
+			if ( texts.Count == 2 )
+			{
+				flip.Params["Correct"] = texts[0];
+				flip.Params["Incorrect"] = texts[1];
+			}
 		}
 	}
 
