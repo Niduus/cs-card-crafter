@@ -912,4 +912,57 @@ public class CardFileTests
 		foreach ( var key in new[] { "Amount", "Mana", "Who" } )
 			Assert.Contains( steal.Params, p => p.Key == key );
 	}
+
+	/// <summary>
+	/// The gap cards (Niduus 2026-12-09, game v0.8.316): every line is written from its blocks, the Mastery Quick Casts
+	/// lead with their gate ("If your Mastery is Ice: When ..., you can reveal this card ..."), and the new blocks are general.
+	/// </summary>
+	[Theory]
+	[InlineData( "Glacial Reflex" )]
+	[InlineData( "Backdraft" )]
+	[InlineData( "Static Snap" )]
+	[InlineData( "Ward of Old Songs" )]
+	[InlineData( "Second Bloom" )]
+	[InlineData( "Grave Toll" )]
+	[InlineData( "Coin of Spite" )]
+	[InlineData( "Wail of Misdirection" )]
+	[InlineData( "Blood Price" )]
+	[InlineData( "Meltwater" )]
+	[InlineData( "Lore of Plenty" )]
+	[InlineData( "Harvest Rite" )]
+	[InlineData( "Loaded Die" )]
+	[InlineData( "Blood Money" )]
+	[InlineData( "Verdant Covenant" )]
+	[InlineData( "Rootwell Guardian" )]
+	[InlineData( "Squire of the Long Road" )]
+	[InlineData( "Banneret of the Last Watch" )]
+	public void GapCardsWriteTheirText( string name )
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == name );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations && e.Section != ChaosSpells.Cards.EffectSection.Option ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ).Replace( "}\n{", "}{" ) );
+		if ( card.IsQuickCast )
+			Assert.Contains( $"If your Mastery is {card.Mastery}: When ", card.Description );
+	}
+
+	/// <summary>The gap cards' new block wording is general (game v0.8.316).</summary>
+	[Fact]
+	public void GapBlocksWriteGeneralText()
+	{
+		string Of( string op, params (string Key, string Value)[] p )
+		{
+			var block = new OperationBlock { Op = op };
+			foreach ( var (k, v) in p ) block.Params[k] = v;
+			return CsCardCrafter.Core.Text.OracleText.Of( block );
+		}
+		Assert.Equal( "Give that enemy one Storm Damage Overtime (2 rounds) equal to half of the damage you took", Of( "OP_OverTimeFromTaken", ("Mastery", "Storm"), ("Rounds", "2"), ("Divide", "2"), ("Who", "that enemy") ) );
+		Assert.Equal( "You gain 3 Light Mana for each Shield tributed (at most 9)", Of( "OP_GainManaPer", ("Each", "3"), ("Per", "that many"), ("What", "Shield tributed"), ("Max", "9") ) );
+		Assert.Contains( "for each Heal Overtime they have", Of( "OP_HealPerHealOverTime", ("Amount", "100"), ("Who", "allies") ) );
+		Assert.Equal( "While this card is on your field or in your Abyss, it counts as 3 \"Yharon\" cards", Of( "OP_CountsAsMany", ("Count", "3"), ("Name", "Yharon") ) );
+		Assert.Contains( "Freeze that card for 2 rounds", Of( "OP_Freeze", ("Which", "that card"), ("Rounds", "2") ) );
+		Assert.Contains( "Tribute up to 2 of your Blades", Of( "OP_TributeBoons", ("Count", "2"), ("Kind", "Blade"), ("Words", "tribute"), ("UpTo", "true") ) );
+		Assert.Contains( "When an enemy gains a Blade", Of( "OP_QuickCastResponse", ("Window", "BladeGained") ) );
+		Assert.Contains( ChaosSpells.Rules.Who.ThatEnemy, ChaosSpells.Rules.Who.All );
+	}
 }

@@ -516,6 +516,19 @@ public static class EffectWriter
 		// "While this card is in your hand, you can reveal it and 1 Fusion card in your hand: ..." (Kitharas Fusion Motion).
 		if ( activated && effect.Section == EffectSection.Hand && effect.Cost.Any( c => c.Op == "OP_CostRevealWithFusion" ) )
 			fromHand = true;
+		// "If your Mastery is Ice: When an enemy declares Combat against you, you can reveal this card and tribute 1 of your
+		// Shields: Freeze that card for 1 round." (the Mastery Quick Casts, game v0.8.316): a Quick Cast's Mastery gate
+		// leads, and it answers by being revealed. An every-N-turns wait prints in the limit line instead.
+		if ( response && card.IsQuickCast && effect.Section == EffectSection.Hand && EffectEngine.ResponseFrom( effect ) == "Hand"
+			&& ifs.FirstOrDefault( op => op.Op == "OP_IfMastery" ) is { } gate )
+		{
+			var others = ifs.Where( op => op != gate && op.Op != "OP_TurnSpacing" ).Select( OracleText.Of ).Where( t => t.Length > 0 ).ToList();
+			var trigger = OracleText.Capitalize( string.Join( ", ", others.Prepend( lead ).Where( t => t.Length > 0 ) ) );
+			var pay = costs.Count == 0 ? "" : " and " + string.Join( " and ", costs.Select( OracleText.Continue ).Select( c => c.Length > 0 ? char.ToLowerInvariant( c[0] ) + c[1..] : c ) );
+			var does = Chain( effect.Then, first: true ).TrimStart( ',', ' ' );
+			var stays = Sentences( effect.Always );
+			return Finish( $"{OracleText.Capitalize( OracleText.Of( gate ) )}: {trigger}, you can reveal this card{pay}: {AfterColon( does )}" ) + (stays.Length > 0 ? " " + stays : "");
+		}
 		var conditions = ifs.Select( OracleText.Of ).Where( t => t.Length > 0 ).Select( Condition ).ToList();
 		if ( fromHand )
 			lead = lead.Length == 0 ? "While this card is in your hand" : $"While this card is in your hand, {LowerWhen( lead )}";
@@ -798,6 +811,15 @@ public static class EffectWriter
 		{
 			var pair = i + 1 < list.Count ? OracleText.MillThenDamage( list[i], list[i + 1] ) : "";
 			if ( pair.Length > 0 ) { texts.Add( pair ); i++; continue; }
+			// "You gain 1 Mend and one 500 Shield" (Ward of Old Songs, game v0.8.316): a Mend and a boon for the same player.
+			if ( i + 1 < list.Count && list[i].Op == "OP_GainMend" && BlockRegistry.Get( list[i].Op ) is { } mend
+				&& mend.Value( list[i], "Who" ) is var mendWho && OracleText.ItemWho( list[i + 1] ) == mendWho && OracleText.Item( list[i + 1] ) is { Length: > 0 } boon )
+			{
+				var count = Math.Max( 1, mend.Number( list[i], "Count" ) );
+				texts.Add( $"{(mendWho == Who.You ? "you" : mendWho)} gain {count} Mend and {boon}" );
+				i++;
+				continue;
+			}
 			texts.Add( OracleText.Of( list[i] ) );
 		}
 		return Chain( texts, first );
@@ -1002,9 +1024,28 @@ public static class EffectWriter
 			var what = self
 				? (names.Count == 0 ? "this card" : $"this card and its {Series( names )} {noun}")
 				: $"{owner} {Series( names )} {noun}";
-			parts.Add( $"{what} once per {per}" );
+			// "You can only activate this card once per turn, and only once every 2 of your turns." (Blood Price, game v0.8.316).
+			var wait = self ? Spacing( card ) : "";
+			parts.Add( $"{what} once per {per}{wait}" );
 		}
 		return $"You can only activate {Series( parts )}.";
+	}
+
+	/// <summary>
+	/// ", and only once every 2 of your turns": the card's own every-N-turns wait (OP_TurnSpacing on its own effect,
+	/// counted for this card alone), or "" when it has none.
+	/// </summary>
+	static string Spacing( CardDefinition card )
+	{
+		var block = BlockRegistry.Get( "OP_TurnSpacing" );
+		var op = card.Effects.Where( e => IsSelf( card, e ) ).SelectMany( e => e.If ).FirstOrDefault( o => o.Op == "OP_TurnSpacing" );
+		if ( block is null || op is null || block.Number( op, "Turns" ) <= 0 )
+			return "";
+		var family = block.Value( op, "Family" ).Trim();
+		if ( family.Length > 0 && family != card.Name )
+			return "";
+		var per = block.Value( op, "Per" ) == "Round" ? "rounds" : "turns";
+		return $", and only once every {block.Number( op, "Turns" )} of your {per}";
 	}
 
 	/// <summary>The ability name an effect's text opens with ("Intercept: ..."), or null. Combat lines are not abilities.</summary>
