@@ -65,7 +65,8 @@ public static class OracleText
 			"OP_IfHaveCard" => HaveCard( block, op ),
 			// "Tribute 1 of your Shields: Evade Cast ..." (Icesheet Glacier Gate, game v0.8.208): boons paid as a cost. An
 			// Enhance Cast says "by tributing 3 of your Shields" (EffectWriter reads the game's own words for it).
-			"OP_TributeBoons" => "Tribute" + block.Text( op )["tributing".Length..],
+			// "tribute 1 of your Shields", "Tribute up to 3 of your Shields" (Glacial Reflex, Meltwater, game v0.8.316).
+			"OP_TributeBoons" => "Tribute" + Regex.Replace( block.Text( op ), "^(tributing|tribute)", "" ),
 			"OP_SelectAndDraw" => SelectAndDraw( block, op ),
 			"OP_FusionCastSelf" => FusionCastSelf( block, op ),
 			"OP_AttachTargetCard" => block.Value( op, "Host" ) is { Length: > 0 } host && host != "this card"
