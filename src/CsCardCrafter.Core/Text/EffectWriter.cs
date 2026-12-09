@@ -254,9 +254,9 @@ public static class EffectWriter
 			text += (list.Count > 1 ? ", and " : " and ") + control;
 		var then = Rest( rest );
 		if ( then.Length > 0 && instead && !then.StartsWith( ". " ) )
-			text += ". Then " + then;
+			text += ", then " + then;
 		else if ( then.Length > 0 )
-			text += then.StartsWith( ". " ) ? then : (list.Count > 1 || controls.Count > 0 ? "; " : ", then ") + then;
+			text += then.StartsWith( ". " ) || then.StartsWith( "; " ) ? then : (list.Count > 1 || controls.Count > 0 ? "; " : ", then ") + then;
 		text = Finish( text );
 		return notes.Count > 0 ? Finish( text.TrimEnd( '.' ) + " " + string.Join( " ", notes ) ) : text;
 	}
@@ -304,11 +304,27 @@ public static class EffectWriter
 			parts.Add( (plain, own) );
 		}
 		var text = "";
+		var gated = false;
 		for ( var i = 0; i < parts.Count; i++ )
 		{
 			var (part, own) = parts[i];
-			if ( own )
-				text += ". " + OracleText.Capitalize( part );
+			// Wording audit (Niduus 2026-12-09): one effect, one sentence. A gate or "If ..." after the Combat reads on:
+			// "...to all enemies; if your Mastery is Fire or Life, Allies gain ...", "..., then if ...".
+			if ( own && part.StartsWith( "Then, ", StringComparison.Ordinal ) )
+				text += ", then " + part["Then, ".Length..];
+			else if ( own && part.EndsWith( ':' ) )
+			{
+				text += "; " + Lower( part.TrimEnd( ':' ) ) + ",";
+				gated = true;
+				continue;
+			}
+			else if ( own )
+				text += "; " + Lower( part );
+			else if ( gated )
+			{
+				text += " " + OracleText.Continue( part );
+				gated = false;
+			}
 			else if ( InlineGate( part ) )
 				text += (i == 0 ? "" : ", then ") + part.TrimEnd( ':' ) + ",";
 			else if ( i > 0 && parts[i - 1].Text.EndsWith( ':' ) )
@@ -381,7 +397,30 @@ public static class EffectWriter
 			_ => $"in the {effect.Section}",
 		};
 		var first = Finish( $"While this card is {where}, {OracleText.Continue( LowerFirst( texts[0] ) )}" );
-		return string.Join( " ", new[] { first }.Concat( texts.Skip( 1 ).Select( t => Finish( OracleText.Capitalize( t ) ) ) ) );
+		return Statements( new[] { first.TrimEnd( '.' ) }.Concat( texts.Skip( 1 ) ).ToList() );
+	}
+
+	/// <summary>
+	/// Lasting statements of one effect as one sentence (wording audit, Niduus 2026-12-09: a period ends an effect):
+	/// "You gain 50 Ice passive damage, and you take 50 extra damage from Fire."
+	/// </summary>
+	static string Statements( List<string> texts )
+	{
+		texts = texts.Where( t => t.Length > 0 ).Select( t => t.Trim().TrimEnd( '.' ) ).ToList();
+		if ( texts.Count == 0 )
+			return "";
+		var first = OracleText.Capitalize( texts[0] );
+		var rest = texts.Skip( 1 ).Select( LowerStatement ).ToList();
+		if ( rest.Count == 0 )
+			return Finish( first );
+		return Finish( first + ", " + string.Join( ", ", rest.Take( rest.Count - 1 ) ) + (rest.Count > 1 ? ", " : "") + "and " + rest[^1] );
+	}
+
+	static string LowerStatement( string text )
+	{
+		var first = text.Split( ' ', 2 )[0];
+		return first is "You" or "Only" or "All" or "Your" or "If" or "Its" or "It" or "Cards" or "Attachments" or "This"
+			? char.ToLowerInvariant( text[0] ) + text[1..] : text;
 	}
 
 	/// <summary>
@@ -563,6 +602,10 @@ public static class EffectWriter
 		var fromAura = effect.Section == EffectSection.Field && activated && IsAura( card );
 		if ( fromAura )
 			lead = lead.Length == 0 ? "While this card is your Aura" : $"While this card is your Aura, {LowerWhen( lead )}";
+		// An effect works only from the zone it names (wording audit, Niduus 2026-12-09): an activated Field effect with no
+		// lead says so (Shaang: "While this card is on the field, you can detach 1: Move the Seal to another Reality.").
+		else if ( effect.Section == EffectSection.Field && activated && lead.Length == 0 && !IsAura( card ) && effect.Cost.Count > 0 && effect.If.Count == 0 )
+			lead = "While this card is on the field";
 		// Effects that work from the Abyss or Void say so first, unless the trigger is this card arriving there.
 		// "When an enemy Exorcises this card" happens as the card lands in your Abyss (game v0.8.164).
 		if ( effect.Section is EffectSection.Abyss or EffectSection.Void && !effect.When.Any( w => w.Op is "OP_WhenSentTo" or "OP_WhenExorcised" ) )
@@ -621,6 +664,10 @@ public static class EffectWriter
 		// A trigger with nothing to pay whose step is optional reads on with a comma (Thousand Eyed Iris, Sanctum of the
 		// Thousand Eyed, game v0.8.179): "..., when a "Thousand Eyed" Fusion card is Fusion Cast on your field, you can ...".
 		comma |= !activated && !response && costs.Count == 0 && when.Count > 0 && body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase );
+		// Wording audit (Niduus 2026-12-09): a trigger about this card ends in a colon, and "You can" after it makes it
+		// optional: "When this card arrives on the Battlefield: You can ...", "When this card is Fusion Cast: Seal 1 Reality ...".
+		if ( !activated && !response && costs.Count == 0 && lead.StartsWith( "When this card", StringComparison.Ordinal ) && !body.Contains( ':' ) )
+			comma = false;
 		// Niduus 2026-11-30: "When this card is sent to the Abyss: You can ..." keeps its colon; the "You can" after it is
 		// what makes the trigger optional (Endymion, Defender of the Skies, game v0.8.258).
 		if ( effect.When.Count == 1 && effect.When[0].Op == "OP_WhenSentTo" && body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase ) )
@@ -657,7 +704,7 @@ public static class EffectWriter
 		// A Cast card's printed tribute followed by a check on the tributed card reads as two sentences (Kitharas Tribute,
 		// game v0.8.159): "Tribute 1 Select card in your hand. If it has a listed cost of 7 Light Mana ..., Evade Cast ...".
 		if ( !activated && head == cost && cost.StartsWith( "Tribute", StringComparison.Ordinal ) && body.StartsWith( "If ", StringComparison.Ordinal ) )
-			return Finish( $"{head}. {body}" ) + (lasting.Length > 0 ? " " + lasting : "");
+			return Finish( $"{head}; {Lower( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
 		var text = head == "You can" ? $"You can {OracleText.Continue( body )}"
 			: head.Length > 0 && body.Length > 0 ? $"{head}{(comma ? ", " + OracleText.Continue( body ) : ": " + AfterColon( body ))}" : head + body;
 		if ( text.Length > 0 && lasting.Length > 0 )
@@ -835,8 +882,9 @@ public static class EffectWriter
 		// it stays in the one sentence (a period ends an effect, Niduus 2026-11-22).
 		var rest = parts.Count < 2 ? -1 : parts.FindIndex( 1, p => p.StartsWith( "for the rest of this turn, you can only", StringComparison.OrdinalIgnoreCase )
 			&& !p.Contains( "cards of that card's Mastery", StringComparison.Ordinal ) );
+		// Wording audit (Niduus 2026-12-09): one effect, one sentence, so it reads on: "..., then for the rest of this turn, ...".
 		if ( rest > 0 )
-			return Finish( Chain( parts.Take( rest ), first ) ) + " " + OracleText.Capitalize( Chain( parts.Skip( rest ), true ).TrimStart( ',', ' ' ) );
+			return Chain( parts.Take( rest ), first ).TrimEnd( '.' ) + ", then " + OracleText.Continue( Chain( parts.Skip( rest ), true ).TrimStart( ',', ' ' ) );
 		// A gate such as "If your mastery is Fire:" ends the sentence; what follows is a new one under that gate.
 		var gate = parts.FindIndex( p => p.EndsWith( ':' ) );
 		if ( gate >= 0 )
@@ -844,7 +892,12 @@ public static class EffectWriter
 			var before = Chain( parts.Take( gate ), first );
 			var after = Chain( parts.Skip( gate + 1 ), true ).TrimStart( ',', ' ' );
 			var sentence = $"{OracleText.Capitalize( parts[gate] )} {AfterColon( after )}".Trim();
-			return before.Length == 0 ? (first ? sentence : ". " + sentence) : Finish( before ) + " " + sentence;
+			if ( before.Length == 0 && first )
+				return sentence;
+			// Wording audit (Niduus 2026-12-09): a gate after what the effect did stays in the one sentence:
+			// "...from your Deck; if your Mastery is Ice, you gain three 300 Shields.".
+			var clause = $"{Lower( parts[gate].TrimEnd( ':' ) )}, {OracleText.Continue( after )}".Trim();
+			return before.Length == 0 ? "; " + clause : before.TrimEnd( '.' ) + "; " + clause;
 		}
 		// A block that opens its own sentence ("Then, if you do not control another "Kitharas" card, Void this card")
 		// ends the one before it rather than stacking a second "Then".
@@ -852,8 +905,17 @@ public static class EffectWriter
 		// "Then you heal 125 per ..." (The Love of Two Knights) and "If a "Creation Dragon" card is on the field, ..."
 		// (Shurigana, the First Hatchling, game v0.8.160) as well.
 		var own = parts.Count < 2 ? -1 : parts.FindIndex( 1, p => p.StartsWith( "Then, " ) || p.StartsWith( "If you do, " ) || p.StartsWith( "Then you " ) || p.StartsWith( "If ", StringComparison.Ordinal ) );
+		// Wording audit (Niduus 2026-12-09): they read on in the same sentence: "..., then if ...", "...; if you do, ...".
 		if ( own > 0 )
-			return Finish( Chain( parts.Take( own ), first ) ) + " " + Chain( parts.Skip( own ), true ).TrimStart( ',', ' ' );
+		{
+			var head = Chain( parts.Take( own ), first ).TrimEnd( '.' );
+			var tail = Chain( parts.Skip( own ), true ).TrimStart( ',', ' ' );
+			if ( tail.StartsWith( "Then, ", StringComparison.Ordinal ) )
+				return head + ", then " + tail["Then, ".Length..];
+			if ( tail.StartsWith( "Then ", StringComparison.Ordinal ) )
+				return head + ", then " + tail["Then ".Length..];
+			return head + "; " + Lower( tail );
+		}
 		var text = "";
 		var joined = 0;
 		for ( var i = 0; i < parts.Count; i++ )
@@ -943,7 +1005,10 @@ public static class EffectWriter
 
 	/// <summary>Lasting (ALWAYS) blocks, one sentence each.</summary>
 	static string Sentences( IEnumerable<OperationBlock> blocks ) =>
-		string.Join( " ", blocks.Select( OracleText.Of ).Where( t => t.Length > 0 ).Select( t => Finish( OracleText.Capitalize( t ) ) ) );
+		Statements( blocks.Select( OracleText.Of ).Where( t => t.Length > 0 ).ToList() );
+
+	/// <summary>Lower-cases the first letter ("If you do" -> "if you do").</summary>
+	static string Lower( string text ) => string.IsNullOrEmpty( text ) ? text : char.ToLowerInvariant( text[0] ) + text[1..];
 
 	static string Join( string a, string b ) => a.Length == 0 ? b : b.Length == 0 ? a : $"{a}, {b}";
 

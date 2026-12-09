@@ -385,7 +385,7 @@ public class CardFileTests
 		// The blocks are general: any name, and a Reflect that goes back at its sender.
 		var limit = new OperationBlock { Op = "OP_AnswerPerResponse", Params = { ["Name"] = "Mirror" } };
 		Assert.Equal( "You can only activate 1 \"Mirror\" per response, and never in answer to your own", CsCardCrafter.Core.Text.OracleText.Of( limit ) );
-		Assert.Equal( "Reflect that Combat. Each later Reflect in that Combat adds 20% to all Reflected damage", CsCardCrafter.Core.Text.OracleText.Of( new OperationBlock { Op = "OP_ReflectCombatDamage", Params = { ["Bonus"] = "20" } } ) );
+		Assert.Equal( "Reflect that Combat (each later Reflect in that Combat adds 20% to all Reflected damage)", CsCardCrafter.Core.Text.OracleText.Of( new OperationBlock { Op = "OP_ReflectCombatDamage", Params = { ["Bonus"] = "20" } } ) );
 		Assert.True( ChaosSpells.Cards.CardKeywords.Glossary.ContainsKey( "Unbound" ) );
 	}
 
@@ -490,7 +490,7 @@ public class CardFileTests
 		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == name );
 		var hand = card.Effects.First( e => e.Section == EffectSection.Hand );
 		// Game v0.8.149: it also locks you into its Mastery for the rest of the turn.
-		Assert.Equal( $"While this card is in your hand, you can pay 3 Light Mana and discard this card: Select and Draw 1 {mastery} card from your Main Deck. For the rest of this turn, you can only Cast or activate {mastery} cards, including from the Hand, Abyss and/or Void.",
+		Assert.Equal( $"While this card is in your hand, you can pay 3 Light Mana and discard this card: Select and Draw 1 {mastery} card from your Main Deck, then you gain Bound: {mastery}.",
 			CsCardCrafter.Core.Text.EffectWriter.Write( card, hand ) );
 		Assert.Equal( hand.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, hand ) );
 		Assert.Equal( "You can only activate this card's Hand effect once per Conflict.", CsCardCrafter.Core.Text.EffectWriter.UsageLine( card ) );
@@ -819,7 +819,7 @@ public class CardFileTests
 		Assert.Contains( "{BEG}When this card arrives on the Battlefield: You gain one 300 Shield per differently named \"Yharim\" card on your field and in your Abyss.{END}", wyntr.Description );
 		Assert.Contains( "{BEG}While this card is Frozen, \"Yharon\" cards you control can not be destroyed by enemy card effects.{END}", wyntr.Description );
 		Assert.Contains( "when an enemy targets a \"Yharon\" card you control, you can tribute 1 of your Shields: That effect does not affect that card.", wyntr.Description );
-		Assert.Contains( "{BEG}Combat: 800 Ice damage to target enemy; if you control a \"Nyxara\" card, it hits all enemies instead. Then Freeze 1 target card you control until the start of your next Round.{END}", wyntr.Description );
+		Assert.Contains( "{BEG}Combat: 800 Ice damage to target enemy; if you control a \"Nyxara\" card, it hits all enemies instead, then Freeze 1 target card you control until the start of your next Round.{END}", wyntr.Description );
 		foreach ( var op in new[] { "OP_FusionSubstitute", "OP_GiveBoonPerNamed", "OP_NamedNotDestroyed", "OP_HitsAllIfControl", "OP_TriggerSkipsThatCard", "OP_NamedCombatOverTime", "OP_CostTakeDamage", "OP_TargetNamedGainsCombat", "OP_CostReturnNamedToHand" } )
 			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( op ) );
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_EvadeCastFrom" ).Params, p => p.Key == "Different" );
@@ -887,7 +887,7 @@ public class CardFileTests
 		foreach ( var effect in card.Effects.Where( e => e.HasOperations && e.Section != ChaosSpells.Cards.EffectSection.Option ) )
 			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
 		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "}\n{", "}{" ) );
-		Assert.Contains( "{BEG}While this card is on the Battlefield, at the start of each of your Rounds, tribute 1 other Select card you control or take 500 Fire damage.{END}", card.Description );
+		Assert.Contains( "{BEG}While this card is on the Battlefield, at the start of each of your Rounds, tribute 1 other target card you control or take 500 Fire damage.{END}", card.Description );
 		Assert.Contains( "{BEG}While this card is in your Void, when a Fire or \"Knight\" card you control is destroyed, you can pay 800 HP: Evade Cast this card.{END}", card.Description );
 		foreach ( var op in new[] { "OP_IfEnemyControlsMore", "OP_WhenEnemyCasts" } )
 			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( op ) );
