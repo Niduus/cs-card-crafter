@@ -895,4 +895,21 @@ public class CardFileTests
 		Assert.Contains( "Void", ChaosSpells.Rules.BlockRegistry.Get( "OP_QuickCastResponse" ).Params.First( p => p.Key == "From" ).Choices );
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_Choice" ).Params, p => p.Key == "Joined" );
 	}
+	/// <summary>
+	/// Stolen Stars (Niduus 2026-12-09, game v0.8.308): the new Steal Mana block writes "Steal 4 Light Mana from target
+	/// enemy." and has its amount, Mana type and who blanks in the crafter.
+	/// </summary>
+	[Fact]
+	public void StolenStarsWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Stolen Stars" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "}\n{", "}{" ) );
+		Assert.Contains( "{BEG}Steal 4 Light Mana from target enemy.{END}", card.Description );
+		var steal = ChaosSpells.Rules.BlockRegistry.Get( "OP_StealMana" );
+		Assert.NotNull( steal );
+		foreach ( var key in new[] { "Amount", "Mana", "Who" } )
+			Assert.Contains( steal.Params, p => p.Key == key );
+	}
 }
