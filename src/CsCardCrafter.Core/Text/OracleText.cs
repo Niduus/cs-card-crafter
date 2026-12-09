@@ -195,21 +195,29 @@ public static class OracleText
 			"Any" => "your Deck or Abyss",
 			var other => "your " + other,
 		};
-		// "..., other than "Freezing Mana"" (game v0.8.47).
+		// "... (Excluding this card)": the search leaves out its own card by name (Niduus 2026-12-01, wording audit 2026-12-09).
 		var except = block.Value( op, "Except" ) is { Length: > 0 } x
-			? ", other than " + string.Join( " or ", x.Split( '|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries ).Select( n => $"\"{n}\"" ) ) : "";
+			? " (Excluding this card)" : "";
 		// A whole card's name ("Kitharas Mordiael", or several split by |) reads as that card: 'Select and Draw 1
 		// "Kitharas Mordiael" or "Kitharas Sentence" from your Main Deck' (game v0.8.52).
 		var name = block.Value( op, "Name" );
 		if ( name.Length > 0 && name.Split( '|' ).All( n => WholeCard( n.Trim() ) ) && kind.Length == 0 && after.Length == 0 && mentions.Length == 0 && distinct.Length == 0 && block.Value( op, "Duo" ) != "true" )
-			return $"Select and Draw {block.Value( op, "Amount" )} {string.Join( " or ", name.Split( '|' ).Select( n => $"\"{n.Trim()}\"" ) )} from {pile}{except}";
+		{
+			var names = string.Join( " or ", name.Split( '|' ).Select( n => $"\"{n.Trim()}\"" ) );
+			// A pick from the Abyss is targeting (Niduus 2026-12-03); "Select and Draw" is for the Deck (wording audit 2026-12-09).
+			return pile == "your Abyss"
+				? $"Return {block.Value( op, "Amount" )} target {names} card from your Abyss to your hand"
+				: $"Select and Draw {block.Value( op, "Amount" )} {names} from {pile}{except}";
+		}
 		// "1 card with a listed cost of 7 Light Mana" (Kitharas Umbella, game v0.8.140).
 		var cost = block.Number( op, "ExactLight" ) > 0 ? $" with a listed cost of {block.Number( op, "ExactLight" )} Light Mana"
 			// "1 Embraced card with a listed cost of 6 or less Light Mana" (Grandmaster of the Abyssal Seal, game v0.8.160).
 			: block.Number( op, "MaxLight" ) > 0 ? $" with a listed cost of {block.Number( op, "MaxLight" )} or less Light Mana" : "";
 		// "1 card with Crescendo" (Overture of Souls, game v0.8.169).
 		var keyword = block.Value( op, "Keyword" ) is { Length: > 0 } kw ? $" with {kw}" : "";
-		var main = $"Select and Draw {block.Value( op, "Amount" )} {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}{after}card{keyword}{cost}{distinct}{mentions} from {pile}{except}";
+		var main = pile == "your Abyss" && except.Length == 0
+			? $"Return {block.Value( op, "Amount" )} target {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}{after}card{keyword}{cost}{distinct}{mentions} from your Abyss to your hand"
+			: $"Select and Draw {block.Value( op, "Amount" )} {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}{after}card{keyword}{cost}{distinct}{mentions} from {pile}{except}";
 		// "(Excluding this card)" and an optional draw: 'you can Select and Draw 1 "Thousand Eyed" card from your Main Deck
 		// (Excluding this card)' (Spawn of the Thousand Eyed, game v0.8.179).
 		if ( block.Value( op, "Excluding" ) == "true" )
@@ -613,6 +621,8 @@ public static class OracleText
 	{
 		"Give", "You", "Deal", "Draw", "Discard", "Destroy", "Pay", "Gain", "Heal", "Send", "Send", "Return", "Add", "Attach",
 		"Select", "Steal", "Convert", "Detonate", "Reveal", "Target", "Halve", "Call", "Choose", "Negate", "Reflect", "They", "Take",
+		// "...; if the revealed card is a "Havoc" card, each enemy draws ..." (Grandmaster of the Abyssal Seal, wording audit).
+		"Each",
 		// "..., then the next Damage type card you Cast this turn costs 2 less Light Mana" (Thrifty Ritual, game v0.8.219).
 		"The",
 	};

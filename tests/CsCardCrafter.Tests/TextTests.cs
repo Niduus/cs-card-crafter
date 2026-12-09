@@ -288,7 +288,7 @@ public class RevampWordingTests
 	[Fact]
 	public void SelectAndDrawOtherThanAName()
 	{
-		Assert.Equal( "Select and Draw 1 card that mentions \"Light Mana\" from your Deck, other than \"Freezing Mana\"",
+		Assert.Equal( "Select and Draw 1 card that mentions \"Light Mana\" from your Deck (Excluding this card)",
 			OracleText.Of( Op( "OP_SelectAndDraw", ("Amount", "1"), ("Mentions", "Light Mana"), ("Pile", "Deck or Side Deck"), ("Except", "Freezing Mana") ) ) );
 	}
 
@@ -319,7 +319,7 @@ public class RevampWordingTests
 			Then = { Op( "OP_GiveBoon", ("Kind", "Blade"), ("Count", "1"), ("Amount", "500"), ("Mastery", "Crimson"), ("Who", "you"), ("IfHealthAtMost", "50") ) },
 			Always = { Op( "OP_CombatPerMissingHealth", ("Amount", "9") ) },
 		};
-		Assert.Equal( "Combat: 1020 Crimson damage to target enemy (+9 per 1% HP you are missing). If you have 50% HP or less, you gain one 500 Crimson damage Blade.",
+		Assert.Equal( "Combat: 1020 Crimson damage to target enemy (+9 per 1% HP you are missing); if you have 50% HP or less, you gain one 500 Crimson damage Blade.",
 			EffectWriter.Write( card, effect ) );
 	}
 
