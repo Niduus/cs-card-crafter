@@ -15,8 +15,8 @@ namespace CsCardCrafter.App.Views;
 /// same percentage of the 254 x 354 card, the name is Sherlock Vintage squeezed sideways to fill the banner (never
 /// shrunk), costs and the copy limit are white numbers with a black outline (0 still shows), and the effect text is
 /// the game's <see cref="CardText"/> runs in bold Liberation Sans, sized down only until it fits its box. Lines of
-/// one effect sit close together; a wider gap shows where the next effect starts. Spirit cards show one Spirit icon,
-/// in the Legendary icon's place, with their Spirit Deck slots on it.
+/// one effect sit close together; a wider gap shows where the next effect starts. Spirit cards show their Spirit points
+/// and Spirit activations icons side by side in the mid-centre row, where Legendary/Mythic and Fusion icons sit.
 /// </summary>
 public sealed class CardFaceView : Control
 {
@@ -32,6 +32,7 @@ public sealed class CardFaceView : Control
 	public int Revision { get => GetValue( RevisionProperty ); set => SetValue( RevisionProperty, value ); }
 
 	const string SpiritIcon = "ui/card/icons/spirit.png";
+	const string SpiritActivationsIcon = "ui/card/icons/spiritactivations.png";
 
 	/// <summary>The game's .name-text letter-spacing (-0.5px on the 254 px card).</summary>
 	const double NameLetterSpacing = -0.5;
@@ -108,8 +109,6 @@ public sealed class CardFaceView : Control
 		}
 		if ( !spirit )
 			DrawContain( ctx, Images.Get( card.TypeIcon ), Box( 83.35, 11.30, 12.6, 9.04 ) );
-		if ( !string.IsNullOrEmpty( card.FusionIcon ) )
-			DrawContain( ctx, Images.Get( card.FusionIcon ), Box( 3.15, 43.50, 10.24, 7.34 ) );
 		if ( !string.IsNullOrEmpty( card.ReshuffleIcon ) )
 			DrawContain( ctx, Images.Get( card.ReshuffleIcon ), Box( 3.15, 50.85, 10.24, 7.34 ) );
 		if ( !string.IsNullOrEmpty( card.DeckIcon ) )
@@ -121,15 +120,28 @@ public sealed class CardFaceView : Control
 		}
 
 		ctx.FillRectangle( Brushes.Black, Box( 2.27, 58.9, 95.83, 0.85 ) );
-		var only = Box( 44.88, 53.09, 10.24, 7.34 );
+		// The mid-centre row, as in the game (Niduus 2026-12-10, "a scoot system"): Fusion, Spirit points, Spirit
+		// activations, Legendary/Mythic side by side over the black rule, centred on the card however many there are.
+		var mid = new List<(string Icon, string Text)>();
+		if ( !string.IsNullOrEmpty( card.FusionIcon ) )
+			mid.Add( (card.FusionIcon, null) );
 		if ( spirit )
 		{
-			DrawContain( ctx, Images.Get( SpiritIcon ), only );
 			// The Spirit points always show, 0 included (a blank limit counts as 0, as in the game).
-			DrawBadgeText( ctx, card.SpiritPoints.ToString( CultureInfo.InvariantCulture ), only, 0.09 );
+			mid.Add( (SpiritIcon, card.SpiritPoints.ToString( CultureInfo.InvariantCulture )) );
+			mid.Add( (SpiritActivationsIcon, Math.Max( 1, card.SpiritUses ).ToString( CultureInfo.InvariantCulture )) );
 		}
 		else if ( !string.IsNullOrEmpty( card.OnlyIcon ) )
-			DrawContain( ctx, Images.Get( card.OnlyIcon ), only );
+			mid.Add( (card.OnlyIcon, null) );
+		const double midWidth = 10.24, midGap = 0.9;
+		var row = mid.Count * midWidth + (mid.Count - 1) * midGap;
+		for ( var i = 0; i < mid.Count; i++ )
+		{
+			var slot = Box( 50 - row / 2 + i * (midWidth + midGap), 53.09, midWidth, 7.34 );
+			DrawContain( ctx, Images.Get( mid[i].Icon ), slot );
+			if ( mid[i].Text is { } number )
+				DrawBadgeText( ctx, number, slot, 0.09 );
+		}
 		ctx.FillRectangle( new SolidColorBrush( Color.FromArgb( 77, 255, 255, 255 ) ), Box( 2.27, 59.75, 95.45, 35.4 ) );
 		DrawEffectText( ctx, card, Box( 2.97, 59.75, 94.06, 35.4 ) );
 
@@ -171,7 +183,7 @@ public sealed class CardFaceView : Control
 	{
 		if ( string.IsNullOrEmpty( text ) )
 			return;
-		var em = text.Sum( c => c switch { '%' => 0.9, '1' => 0.45, _ => char.IsDigit( c ) ? 0.56 : 0.62 } );
+		var em = text.Sum( c => c switch { '%' => 0.9, '1' => 0.45, '/' => 0.4, _ => char.IsDigit( c ) ? 0.56 : 0.62 } );
 		var size = Math.Min( BaseWidth * share, BaseWidth * 0.115 / Math.Max( 0.56, em ) );
 		var formatted = new FormattedText( text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface( BodyFont ), size, Brushes.White );
 		var origin = new Point( badge.Center.X - formatted.Width / 2, badge.Center.Y - formatted.Height / 2 );

@@ -54,6 +54,8 @@ public static class CardChecks
 			Problem( "Write the Spirit points as a number, 0 to 6 (write 0 for a free Spirit card; 0 still shows on the face)." );
 		else if ( card.IsSpirit && card.SpiritPoints > 6 )
 			Problem( "A Spirit card can cost at most 6 Spirit points (a Spirit Deck holds at most 6 cards and 6 points)." );
+		if ( card.IsSpirit && !card.IsToken && card.SpiritUses < 2 )
+			Warn( "Spirit cards have 2 or more Spirit activations (Niduus 2026-12-10); set Spirit uses to 2 or more. The face shows them on the Spirit activations icon." );
 		if ( card.IsSpirit && card.MaxCopies != 1 )
 			Warn( "Spirit Decks take 1 copy of each Spirit card; set the copy limit to 1." );
 		if ( card.MaxCopies > MaxCopiesCap )
