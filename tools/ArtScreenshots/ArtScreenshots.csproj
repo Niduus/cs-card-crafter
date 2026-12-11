@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+		Renders CS Art Maker without a screen (Avalonia headless + Skia) and saves a PNG of each tab, plus the card
+		frame and fix-area overlays. Arguments: output folder, Art Maker folder, game folder.
+	-->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>disable</Nullable>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="Avalonia.Headless" Version="11.2.3" />
+		<PackageReference Include="Avalonia.Skia" Version="11.2.3" />
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\CsArtMaker.App\CsArtMaker.App.csproj" />
+	</ItemGroup>
+</Project>

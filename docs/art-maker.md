@@ -1,0 +1,66 @@
+# CS Art Maker
+
+A free art generator that runs on your own PC and makes pictures in the Chaos Spells card style. It is its own app
+(`CSArtMaker.exe`), released separately from CS Card Crafter as `art-v<version>`.
+
+- **Engine:** [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), Windows Vulkan build. Vulkan
+  runs on AMD cards ROCm and DirectML leave out, like the RX 580 (8 GB). No Python.
+- **Model:** DreamShaper 8 (SD 1.5), plus optional free add-ons: LCM (fast drafts), IP-Adapter Plus with CLIP Vision
+  H (keeps a character looking like their card art), and ControlNet pose / scribble / canny guides.
+- **Everything is local:** models, pictures, character sheets and notes live in the Art Maker folder
+  (`%USERPROFILE%\CS Art Maker` by default).
+
+## Setup (first run)
+
+1. Extract both exes from the zip into one folder and run `CSArtMaker.exe`. It opens on **Setup**.
+2. **Chaos Spells game:** it looks in `Documents\s&box projects\chaos_spells`; otherwise choose the folder.
+3. **Download everything** (about 8 GB) or **Download what's needed** (DreamShaper 8 + engine, about 2.2 GB).
+   Downloads resume if stopped.
+4. **Make a test picture.** If it fails, try Graphics device `vulkan0`/`vulkan1` and press **Open log**.
+5. **Connect to Claude** adds the helper to the Claude desktop app's config (`mcpServers.cs-art`; the old config is
+   backed up). Restart the Claude desktop app.
+
+![Setup](screenshots/art-setup.png)
+
+## Create
+
+Describe the picture, pick a Mastery look and press **Make**. Characters named in the description (or toggled on)
+bring their character sheet: look, must-haves, corrections, and reference pictures.
+
+- **Mark area to fix:** drag boxes over what is wrong (6 fingers, a wrong crossguard), say what it should show, and
+  press **Fix marked area**. Only the boxes are repainted; the rest stays exactly as it was.
+- **Vary** makes close variations. **Finish** redraws it 1.75x bigger and sharper.
+- **Card frame** shows the card's art window (drag to move, scroll to zoom). **Use as card art** crops to it and
+  sets it as the card's art in the game folder (old art and card file go to `backups`).
+
+## Characters
+
+Each sheet holds a look, **Must always** rules (the swords of Nyxara, Yharim and their Inspired forms are spelled
+out), **Never** rules, notes from corrections, and reference pictures. Card art crops are added automatically once
+the game folder is known. Ticked pictures are shown to the model; close-ups (a sword) work best unticked unless the
+scene is about them.
+
+![Characters](screenshots/art-characters.png)
+
+## Claude helper
+
+`CSArtMakerMcp.exe` is an MCP server the Claude desktop app starts. It gives Claude the same tools as the app
+(`create`, `fix`, `rework`, `view` with a grid for marking areas, `sketch_guide` for pose/scribble layouts,
+`read_character`, `save_character`, `add_note`, `add_reference`, `use_as_card_art`, `history`, `mark`...). Claude
+reads the sheets, writes the prompt, looks at the results and fixes them; your corrections are saved as notes so later
+pictures keep them. Only one picture job runs on the graphics card at a time (`gpu.lock`), app or helper.
+
+## Limits
+
+- SD 1.5 at 512-768 px is less detailed than some of the existing card art; **Finish** helps. Exact faces need a
+  per-character LoRA (trained elsewhere; the RX 580 can't train). Put its path in the sheet's **LoRA** field.
+- Expect roughly a minute per picture on an RX 580, more with references and guides.
+
+## For developers
+
+- `src/CsArtMaker.Core`: setup/downloads, the engine runner, `DglWriter` (writes a DGL script per job), prompts,
+  character sheets, the picture library, the game's cards, and the MCP tools.
+- `src/CsArtMaker.App`: the window app (built in code, no XAML). `src/CsArtMaker.Mcp`: the helper exe.
+- `tests/CsArtMaker.Tests`: `dotnet test`. Engine scripts can be checked with `sd-cli -M dgl --script x.dgl --check`.
+- `tools/ArtScreenshots`: renders the app headless (`output home game` arguments).
+- Version: `src/ArtMaker.props`. Bumping it on main publishes a release (`.github/workflows/art-release.yml`).

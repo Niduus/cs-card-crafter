@@ -1,0 +1,549 @@
+// Copyright (c) 2026 Niduus. All rights reserved.
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using CsArtMaker.Characters;
+using CsArtMaker.Engine;
+using CsArtMaker.Imaging;
+using CsArtMaker.Library;
+using CsArtMaker.Prompting;
+using CsArtMaker.Setup;
+using SkiaSharp;
+
+namespace CsArtMaker.Mcp;
+
+/// <summary>What a tool call returns: text, and pictures for Claude to look at.</summary>
+public sealed class ToolReply
+{
+	public StringBuilder Text { get; } = new();
+	public List<(byte[] Bytes, string Mime)> Images { get; } = new();
+	public bool IsError { get; set; }
+
+	public ToolReply Line( string s )
+	{
+		Text.AppendLine( s );
+		return this;
+	}
+
+	public static ToolReply Error( string s ) => new ToolReply { IsError = true }.Line( s );
+}
+
+/// <summary>
+/// The helper's tools: everything Claude needs to make Chaos Spells art on this PC. Claude describes, the PC
+/// paints, Claude looks at the result and fixes it. Corrections go into the character sheets and style rules
+/// so they are kept for every later picture.
+/// </summary>
+public sealed class ArtTools
+{
+	readonly Studio _studio;
+	readonly JobList _jobs = new();
+	public ArtTools( Studio studio ) => _studio = studio;
+
+	ArtHome Home => _studio.Home;
+
+	public const string Instructions =
+		"CS Art Maker paints Chaos Spells card art on this PC (DreamShaper 8, SD 1.5, AMD RX 580 through Vulkan: about a minute per image, " +
+		"a two-character scene with fixes takes 5-10 minutes). Workflow: 1) art_status. 2) Read the character sheets of everyone in the scene " +
+		"(read_character) and follow them; never invent our characters' looks. 3) create a few drafts (draft=true is ~4x faster) at shape=card. " +
+		"4) view each result with grid=true and check hands, faces, weapons, the sheet's Must/Never rules. 5) fix wrong areas with fix (shapes in " +
+		"picture pixels; describe what the area should show; for a character's weapon pass their 'sword up close' reference in extra_references). " +
+		"For two characters: create the scene with a pose or sketch guide (sketch_guide), then fix each character's area with only that " +
+		"character named so their own references apply. 6) rework kind=finish for the final bigger version. 7) use_as_card_art only when the person " +
+		"asked for it. Whenever the person corrects something (\"her sword has a chain\"), save it with add_note on that character (or 'all') " +
+		"so it is never needed again. Only use our own art as references.";
+
+	// ------------------------------------------------------------------ tool list
+
+	public JsonArray List() => new()
+	{
+		Tool( "art_status", "What is installed (engine, models, game folder), how long an image takes here, running jobs and how to work.", Obj() ),
+		Tool( "list_characters", "Every character sheet: name, aliases, Mastery, how many references and notes.", Obj() ),
+		Tool( "read_character", "One character sheet in full (look, must/never rules, every correction note, references). Set show_refs to see the reference pictures.",
+			Obj( ("name", Str( "Character name or alias" )), ("show_refs", Bool( "Include the reference pictures" )) ), "name" ),
+		Tool( "save_character", "Create a character sheet or change fields of one. Lists replace the old list when given. Our characters only.",
+			Obj( ("name", Str( "Character name (finds an existing sheet by name or alias)" )), ("aliases", StrList( "Other names" )),
+				("cards", StrList( "Card names showing this character" )), ("mastery", Str( "Mastery" )), ("about", Str( "Who they are (for people)" )),
+				("look", Str( "Their look in engine words: body, colours, clothing, weapon" )), ("must", StrList( "Things every picture of them must have" )),
+				("never", StrList( "Things a picture of them must never have" )), ("ref_strength", Num( "Reference pull 0.4 loose .. 0.9 strict (default 0.6)" )),
+				("card_crops", Arr( "Parts of card art to use as references: {card, box 'x,y,w,h', shows, use_as_reference}", Obj( ("card", Str( "" )), ("box", Str( "" )), ("shows", Str( "" )), ("use_as_reference", Bool( "" )) ) )) ), "name" ),
+		Tool( "add_note", "Keep a correction or wish so it applies to every later picture. character='all' for every picture. add_words/avoid_words go into the prompts.",
+			Obj( ("character", Str( "Character name, or 'all'" )), ("text", Str( "The correction in plain words, as the person said it" )),
+				("add_words", Str( "Words to add to prompts" )), ("avoid_words", Str( "Words to add to the avoid prompt" )), ("from", Str( "Who said it (default Niduus)" )) ), "character", "text" ),
+		Tool( "add_reference", "Add a reference picture to a character: a library picture, a file, or card:<card name>, optionally a box 'x,y,w,h' of it.",
+			Obj( ("character", Str( "" )), ("image", Str( "Library id, file path, or card:<card name>" )), ("box", Str( "x,y,w,h in the picture's pixels" )),
+				("shows", Str( "What it shows, e.g. 'her sword up close'" )), ("use_as_reference", Bool( "Use it automatically in every picture of them (default true)" )) ), "character", "image", "shows" ),
+		Tool( "list_cards", "Cards in the game (name, Mastery, whether it has art). search filters by name.", Obj( ("search", Str( "Part of a name" )) ) ),
+		Tool( "view", "Look at a picture: library id, file path, card:<card name>, or ref:<character>/<n>. grid=true draws labelled pixel coordinates to aim fixes. box crops 'x,y,w,h'.",
+			Obj( ("image", Str( "" )), ("grid", Bool( "Draw a coordinate grid" )), ("box", Str( "x,y,w,h to zoom into" )), ("max_size", Int( "Longest side sent (default 900)" )) ), "image" ),
+		Tool( "create", "Paint new pictures from a description. Named characters' sheets and references apply automatically. Returns a job; results come back when done (or call job_status).",
+			Obj( ("description", Str( "The scene in plain words (subject first)" )), ("mastery", Str( "Mastery mood: Ice, Fire, Storm, Myth, Life, Death, Balance, Shadow, Embraced, Spectre, Crimson, Light, Darkness, Masterless" )),
+				("characters", StrList( "Characters in it (default: everyone named in the description)" )), ("shape", Str( "card (default), square, portrait, wide" )),
+				("count", Int( "1-4 pictures (default 2)" )), ("seed", Int( "Repeatable seed" )), ("draft", Bool( "Fast rough draft" )),
+				("start_from", Str( "Start from this picture (id or file) instead of noise" )), ("strength", Num( "With start_from: 0.3 keep .. 0.8 change a lot" )),
+				("guide", Str( "pose, scribble or canny" )), ("guide_image", Str( "Guide picture (from sketch_guide, or any picture for canny)" )), ("guide_strength", Num( "0.5 .. 1.0" )),
+				("use_references", Bool( "Use the characters' reference pictures (default true)" )), ("reference_strength", Num( "Override reference pull" )),
+				("extra_references", StrList( "More reference pictures (ids, files, card:<name>, ref:<character>/<n>)" )),
+				("avoid", Str( "Extra things to avoid" )), ("wait_seconds", Int( "Wait this long for the result (default 55)" )) ), "description" ),
+		Tool( "fix", "Repaint one area of a picture: wrong hands, a plain sword, a face. Give the area as shapes in the picture's pixels. Keeps everything outside the area.",
+			Obj( ("image", Str( "Library id or file" )),
+				("area", Arr( "Shapes: {kind: rect [x,y,w,h] | ellipse [cx,cy,rx,ry] | polygon [x1,y1,...] | line [x1,y1,...] with width}", Obj( ("kind", Str( "" )), ("points", Arr( "", Num( "" ) )), ("width", Num( "" )), ("erase", Bool( "" )) ) )),
+				("description", Str( "What the area should show" )), ("characters", StrList( "Characters in the area (their sheet and refs apply)" )),
+				("mastery", Str( "" )), ("strength", Num( "0.3 touch up .. 0.75 redraw (default 0.55)" )), ("count", Int( "1-4 (default 2)" )), ("seed", Int( "" )),
+				("draft", Bool( "" )), ("use_references", Bool( "" )), ("reference_strength", Num( "" )), ("extra_references", StrList( "" )),
+				("avoid", Str( "" )), ("padding", Int( "Context pixels around the area (default 64)" )), ("wait_seconds", Int( "" )) ), "image", "area", "description" ),
+		Tool( "rework", "kind=vary: a loose redo of a picture. kind=finish: a bigger, more detailed final version (about 1.75x).",
+			Obj( ("image", Str( "" )), ("kind", Str( "vary or finish" )), ("description", Str( "New description (empty keeps the old prompts)" )),
+				("strength", Num( "vary: 0.3 .. 0.7; finish: 0.2 .. 0.4" )), ("scale", Num( "finish: 1.5 .. 2" )), ("count", Int( "" )), ("seed", Int( "" )),
+				("draft", Bool( "" )), ("use_references", Bool( "" )), ("wait_seconds", Int( "" )) ), "image", "kind" ),
+		Tool( "job_status", "Check a running job; waits up to wait_seconds and returns the pictures when done.",
+			Obj( ("job", Str( "Job id" )), ("wait_seconds", Int( "Default 55" )), ("cancel", Bool( "Stop the job" )) ), "job" ),
+		Tool( "sketch_guide", "Draw a guide picture for create: kind=scribble (white lines of the layout: shapes as in fix) or kind=pose (stick figures: joints name -> [x,y]).",
+			Obj( ("kind", Str( "scribble or pose" )), ("shape", Str( "card (default), square, portrait, wide" )),
+				("shapes", Arr( "Scribble shapes", Obj( ("kind", Str( "" )), ("points", Arr( "", Num( "" ) )), ("width", Num( "" )) ) )),
+				("figures", Arr( "Pose figures: {joints: {nose, neck, right_shoulder, right_elbow, right_wrist, left_shoulder, left_elbow, left_wrist, right_hip, right_knee, right_ankle, left_hip, left_knee, left_ankle, right_eye, left_eye, right_ear, left_ear: [x,y]}}", Obj( ("joints", new JsonObject { ["type"] = "object" }) ) )) ), "kind" ),
+		Tool( "use_as_card_art", "Crop a picture to the card art window and set it as a card's art in the game folder (old art is backed up). Only when the person asked.",
+			Obj( ("image", Str( "" )), ("card", Str( "Card name" )), ("focus_x", Num( "0..1, default 0.5" )), ("focus_y", Num( "0..1, default 0.5" )), ("zoom", Num( "1 = as big as fits" )) ), "image", "card" ),
+		Tool( "history", "Recent pictures with their description, characters, seed and notes.", Obj( ("limit", Int( "Default 20" )), ("character", Str( "Only pictures with this character" )) ) ),
+		Tool( "mark", "Mark a picture: favourite, and/or a note on what is right or wrong with it.", Obj( ("image", Str( "" )), ("favourite", Bool( "" )), ("note", Str( "" )) ), "image" ),
+	};
+
+	// ------------------------------------------------------------------ dispatch
+
+	public async Task<ToolReply> Call( string name, JsonObject a )
+	{
+		a ??= new JsonObject();
+		try
+		{
+			return name switch
+			{
+				"art_status" => Status(),
+				"list_characters" => ListCharacters(),
+				"read_character" => ReadCharacter( a ),
+				"save_character" => SaveCharacter( a ),
+				"add_note" => AddNote( a ),
+				"add_reference" => AddReference( a ),
+				"list_cards" => ListCards( a ),
+				"view" => View( a ),
+				"create" => await StartAndWait( a, "create: " + S( a, "description" ), ( p, c ) => _studio.Create( CreateFrom( a ), p, c ) ),
+				"fix" => await StartAndWait( a, "fix: " + S( a, "description" ), ( p, c ) => _studio.Fix( FixFrom( a ), p, c ) ),
+				"rework" => await StartAndWait( a, $"{S( a, "kind" )}: {S( a, "image" )}", ( p, c ) => _studio.Rework( ReworkFrom( a ), p, c ) ),
+				"job_status" => await JobStatus( a ),
+				"sketch_guide" => SketchGuide( a ),
+				"use_as_card_art" => UseAsCardArt( a ),
+				"history" => History( a ),
+				"mark" => Mark( a ),
+				_ => ToolReply.Error( "Unknown tool " + name ),
+			};
+		}
+		catch ( Exception e )
+		{
+			Home.Log( $"tool {name} failed: {e}" );
+			return ToolReply.Error( e.Message );
+		}
+	}
+
+	// ------------------------------------------------------------------ tools
+
+	ToolReply Status()
+	{
+		var r = new ToolReply();
+		var settings = ArtSettings.Load( Home );
+		r.Line( $"Art Maker folder: {Home.Root}" );
+		r.Line( EngineSetup.IsInstalled( Home ) ? $"Engine: installed ({EngineSetup.InstalledTag( Home )})" : "Engine: NOT installed (Setup tab in the CS Art Maker window)" );
+		foreach ( var m in ModelCatalog.All )
+			r.Line( $"Model {m.Name}: {(ModelCatalog.IsInstalled( Home, m.Id ) ? "installed" : "not installed")}" );
+		var game = _studio.Game();
+		r.Line( game is null ? "Game folder: not found" : $"Game folder: {game.Folder}" );
+		r.Line( settings.LastSecondsPerImage > 0 ? $"Last speed: {settings.LastSecondsPerImage:0} s per image" : "Last speed: not measured yet" );
+		foreach ( var j in _jobs.All.Where( j => j.State == "running" ) )
+			r.Line( $"Running {j.Id}: {j.What} ({Describe( j.Progress )})" );
+		r.Line( "" );
+		r.Line( Instructions );
+		return r;
+	}
+
+	ToolReply ListCharacters()
+	{
+		var r = new ToolReply();
+		var all = _studio.Characters.All();
+		if ( all.Count == 0 )
+			return r.Line( "No character sheets yet." );
+		foreach ( var c in all )
+			r.Line( $"- {c.Name} ({c.Mastery}); aliases: {string.Join( ", ", c.Aliases )}; refs: {c.Refs.Count}; notes: {c.Notes.Count( n => n.Active )}" );
+		return r;
+	}
+
+	CharacterSheet Need( string name ) =>
+		_studio.Characters.Find( name ) ?? throw new ArgumentException( $"No character sheet for \"{name}\". Use save_character to make one." );
+
+	ToolReply ReadCharacter( JsonObject a )
+	{
+		var c = Need( S( a, "name" ) );
+		if ( c.Refs.Count == 0 )
+			_studio.AddCardRefs( c );
+		c = Need( c.Id );
+		var r = new ToolReply();
+		r.Line( $"# {c.Name}" );
+		r.Line( $"Aliases: {string.Join( ", ", c.Aliases )}" );
+		r.Line( $"Cards: {string.Join( ", ", c.Cards )}" );
+		r.Line( $"Mastery: {c.Mastery}" );
+		r.Line( $"About: {c.About}" );
+		r.Line( $"Look: {c.Look}" );
+		r.Line( "Must:" );
+		foreach ( var m in c.Must )
+			r.Line( "  - " + m );
+		r.Line( "Never:" );
+		foreach ( var m in c.Never )
+			r.Line( "  - " + m );
+		r.Line( "Notes (corrections, oldest first):" );
+		foreach ( var n in c.Notes.Where( n => n.Active ) )
+			r.Line( $"  - {n.When:yyyy-MM-dd} {n.From}: {n.Text}" + (n.AddWords.Length > 0 ? $" [+ {n.AddWords}]" : "") + (n.AvoidWords.Length > 0 ? $" [avoid {n.AvoidWords}]" : "") );
+		r.Line( $"Reference strength: {c.RefStrength}" );
+		r.Line( "References:" );
+		for ( var i = 0; i < c.Refs.Count; i++ )
+			r.Line( $"  ref:{c.Id}/{i + 1} {c.Refs[i].Shows}{(c.Refs[i].UseAsReference ? " (used automatically)" : "")}" );
+		if ( B( a, "show_refs" ) == true )
+		{
+			foreach ( var x in c.Refs )
+			{
+				var path = _studio.Characters.RefPath( c, x );
+				if ( File.Exists( path ) )
+					AddImage( r, Pictures.Load( path ), 512 );
+			}
+		}
+		return r;
+	}
+
+	ToolReply SaveCharacter( JsonObject a )
+	{
+		var name = S( a, "name" );
+		var c = _studio.Characters.Find( name ) ?? new CharacterSheet { Name = name, Id = CharacterSheet.Slug( name ) };
+		var isNew = c.Refs.Count == 0 && !File.Exists( Path.Combine( Home.Characters, c.Id, "sheet.json" ) );
+		if ( L( a, "aliases" ) is { } aliases ) c.Aliases = aliases;
+		if ( L( a, "cards" ) is { } cards ) c.Cards = cards;
+		if ( a["mastery"] is not null ) c.Mastery = S( a, "mastery" );
+		if ( a["about"] is not null ) c.About = S( a, "about" );
+		if ( a["look"] is not null ) c.Look = S( a, "look" );
+		if ( L( a, "must" ) is { } must ) c.Must = must;
+		if ( L( a, "never" ) is { } never ) c.Never = never;
+		if ( N( a, "ref_strength" ) is double rs ) c.RefStrength = Math.Clamp( rs, 0.1, 1.0 );
+		if ( a["card_crops"] is JsonArray crops )
+			c.CardCrops = crops.OfType<JsonObject>().Select( x => new CardCrop { Card = S( x, "card" ), Box = S( x, "box" ), Shows = S( x, "shows" ), UseAsReference = B( x, "use_as_reference" ) ?? true } ).ToList();
+		_studio.Characters.Save( c );
+		var added = _studio.AddCardRefs( c );
+		return new ToolReply().Line( $"{(isNew ? "Made" : "Saved")} {c.Name} ({c.Id}); {added} card art references added." );
+	}
+
+	ToolReply AddNote( JsonObject a )
+	{
+		var who = S( a, "character" );
+		var note = new Note { From = string.IsNullOrWhiteSpace( S( a, "from" ) ) ? "Niduus" : S( a, "from" ), Text = S( a, "text" ), AddWords = S( a, "add_words" ), AvoidWords = S( a, "avoid_words" ) };
+		if ( string.IsNullOrWhiteSpace( who ) || who.Equals( "all", StringComparison.OrdinalIgnoreCase ) )
+		{
+			var rules = StyleRules.Load( Home );
+			rules.Notes.Add( note );
+			rules.Save( Home );
+			return new ToolReply().Line( "Kept as a rule for every picture." );
+		}
+		var c = Need( who );
+		_studio.Characters.AddNote( c, note );
+		return new ToolReply().Line( $"Kept on {c.Name}'s sheet ({c.Notes.Count} notes)." );
+	}
+
+	ToolReply AddReference( JsonObject a )
+	{
+		var c = Need( S( a, "character" ) );
+		var path = ResolvePicture( S( a, "image" ) );
+		var entry = _studio.Characters.AddRef( c, path, ParseBox( S( a, "box" ) ), S( a, "shows" ), B( a, "use_as_reference" ) ?? true );
+		var r = new ToolReply().Line( $"Added ref:{c.Id}/{c.Refs.Count} \"{entry.Shows}\" to {c.Name}." );
+		AddImage( r, Pictures.Load( _studio.Characters.RefPath( c, entry ) ), 384 );
+		return r;
+	}
+
+	ToolReply ListCards( JsonObject a )
+	{
+		var game = _studio.Game() ?? throw new InvalidOperationException( "The game folder was not found." );
+		var search = S( a, "search" );
+		var r = new ToolReply();
+		var cards = game.All().Where( c => search.Length == 0 || c.Name.Contains( search, StringComparison.OrdinalIgnoreCase ) ).Take( 200 ).ToList();
+		foreach ( var c in cards )
+			r.Line( $"- {c.Name} ({c.Mastery}){(game.ArtPath( c ) is null ? " [no art]" : "")}" );
+		return r.Line( $"{cards.Count} cards." );
+	}
+
+	ToolReply View( JsonObject a )
+	{
+		var path = ResolvePicture( S( a, "image" ) );
+		using var full = Pictures.Load( path );
+		var r = new ToolReply().Line( $"{path} ({full.Width} x {full.Height} px)" );
+		var record = _studio.Library.Get( S( a, "image" ) );
+		if ( record is not null )
+			r.Line( $"{record.Kind} by {record.By}: {record.Description} | characters: {string.Join( ", ", record.Characters )} | seed {record.Seed}" );
+		var box = ParseBox( S( a, "box" ) );
+		using var part = box is Box b ? Pictures.Crop( full, b ) : full.Copy();
+		var max = (int)(N( a, "max_size" ) ?? 900);
+		using var fitted = Pictures.Fit( part, Math.Clamp( max, 128, 1400 ) );
+		if ( B( a, "grid" ) == true )
+		{
+			var scale = (double)fitted.Width / part.Width;
+			var spacing = part.Width > 900 ? 128 : part.Width > 400 ? 64 : 32;
+			using var grid = Pictures.WithGrid( fitted, spacing, scale );
+			if ( box is Box bb )
+				r.Line( $"Grid labels are relative to the box; add {bb.X},{bb.Y} for picture pixels." );
+			AddImage( r, grid, max );
+		}
+		else
+		{
+			AddImage( r, fitted, max );
+		}
+		return r;
+	}
+
+	async Task<ToolReply> StartAndWait( JsonObject a, string what, Func<IProgress<EngineProgress>, CancellationToken, Task<StudioResult>> work )
+	{
+		if ( !EngineSetup.IsInstalled( Home ) )
+			return ToolReply.Error( "The engine is not installed yet: open CS Art Maker > Setup." );
+		var job = _jobs.Start( what, work );
+		return await Report( job, (int)(N( a, "wait_seconds" ) ?? 55) );
+	}
+
+	async Task<ToolReply> JobStatus( JsonObject a )
+	{
+		var job = _jobs.Get( S( a, "job" ) ) ?? throw new ArgumentException( "No such job (jobs are kept while this helper runs)." );
+		if ( B( a, "cancel" ) == true )
+			job.Cancel.Cancel();
+		return await Report( job, (int)(N( a, "wait_seconds" ) ?? 55) );
+	}
+
+	async Task<ToolReply> Report( ArtJob job, int waitSeconds )
+	{
+		await Task.WhenAny( job.Task, Task.Delay( TimeSpan.FromSeconds( Math.Clamp( waitSeconds, 0, 110 ) ) ) );
+		var r = new ToolReply();
+		switch ( job.State )
+		{
+			case "running":
+			case "starting":
+				var s = ArtSettings.Load( Home ).LastSecondsPerImage;
+				return r.Line( $"{job.Id} is still running ({Describe( job.Progress )}, {(DateTime.Now - job.Started).TotalSeconds:0} s so far" +
+					(s > 0 ? $", about {s:0} s per image here" : "") + "). Call job_status again." );
+			case "failed":
+				return ToolReply.Error( $"{job.Id} failed: {job.Task.Exception?.GetBaseException().Message}" );
+			case "cancelled":
+				return r.Line( $"{job.Id} was cancelled." );
+		}
+		var result = job.Task.Result;
+		r.Line( $"{job.Id} done in {result.Took.TotalSeconds:0} s." );
+		foreach ( var w in result.Warnings )
+			r.Line( "Note: " + w );
+		r.Line( "Prompt: " + result.Prompt );
+		r.Line( "Avoid: " + result.NegativePrompt );
+		foreach ( var rec in result.Records )
+		{
+			r.Line( $"- {rec.Id} ({rec.Width}x{rec.Height}, seed {rec.Seed}, {rec.Kind}{(rec.Area.Length > 0 ? ", area " + rec.Area : "")})" );
+			AddImage( r, Pictures.Load( _studio.Library.PngPath( rec ) ), 768 );
+		}
+		return r;
+	}
+
+	ToolReply SketchGuide( JsonObject a )
+	{
+		var (w, h) = Pictures.SizeFor( S( a, "shape" ) );
+		var kind = S( a, "kind" ).ToLowerInvariant();
+		SKBitmap picture;
+		if ( kind == "pose" )
+		{
+			var figures = (a["figures"] as JsonArray ?? new()).OfType<JsonObject>().Select( f => new PoseFigure
+			{
+				Joints = (f["joints"] as JsonObject ?? new()).Where( kv => kv.Value is JsonArray { Count: >= 2 } )
+					.ToDictionary( kv => kv.Key, kv => ((JsonArray)kv.Value!).Select( v => v!.GetValue<double>() ).ToArray() ),
+			} ).ToList();
+			picture = Drawings.Pose( w, h, figures );
+		}
+		else
+		{
+			picture = Drawings.Scribble( w, h, Shapes( a["shapes"] as JsonArray ) );
+		}
+		using ( picture )
+		{
+			var path = _studio.SaveInput( picture, kind == "pose" ? "pose" : "sketch" );
+			var r = new ToolReply().Line( $"Guide saved: {path} ({w} x {h}). Pass it as guide_image with guide={(kind == "pose" ? "pose" : "scribble")} (and the same shape)." );
+			AddImage( r, picture, 704 );
+			return r;
+		}
+	}
+
+	ToolReply UseAsCardArt( JsonObject a )
+	{
+		var (relative, card) = _studio.UseAsCardArt( S( a, "image" ), S( a, "card" ), N( a, "focus_x" ) ?? 0.5, N( a, "focus_y" ) ?? 0.5, N( a, "zoom" ) ?? 1.0 );
+		var game = _studio.Game();
+		var r = new ToolReply().Line( $"{card.Name} now uses {relative} (old art backed up in {Home.Backups}). The game picks it up after its asset refresh." );
+		var path = Path.Combine( game.Assets, relative.Replace( '/', Path.DirectorySeparatorChar ) );
+		AddImage( r, Pictures.Load( path ), 512 );
+		return r;
+	}
+
+	ToolReply History( JsonObject a )
+	{
+		var who = S( a, "character" );
+		var list = _studio.Library.List( 500 )
+			.Where( x => who.Length == 0 || x.Characters.Any( c => c.Contains( who, StringComparison.OrdinalIgnoreCase ) ) )
+			.Take( (int)(N( a, "limit" ) ?? 20) ).ToList();
+		var r = new ToolReply();
+		foreach ( var x in list )
+			r.Line( $"- {x.Id} {x.Kind}{(x.Favourite ? " *" : "")} by {x.By}: {x.Description} | {string.Join( ", ", x.Characters )} | seed {x.Seed}{(x.Note.Length > 0 ? " | note: " + x.Note : "")}{(x.UsedOn.Count > 0 ? " | used on " + string.Join( ", ", x.UsedOn ) : "")}" );
+		return r.Line( $"{list.Count} pictures." );
+	}
+
+	ToolReply Mark( JsonObject a )
+	{
+		var rec = _studio.Library.Get( S( a, "image" ) ) ?? throw new ArgumentException( "Not a library picture." );
+		if ( B( a, "favourite" ) is bool f ) rec.Favourite = f;
+		if ( a["note"] is not null ) rec.Note = S( a, "note" );
+		_studio.Library.Save( rec );
+		return new ToolReply().Line( "Marked." );
+	}
+
+	// ------------------------------------------------------------------ request mapping
+
+	CreateRequest CreateFrom( JsonObject a ) => new()
+	{
+		Description = S( a, "description" ),
+		Mastery = S( a, "mastery" ),
+		Characters = L( a, "characters" ),
+		Shape = string.IsNullOrWhiteSpace( S( a, "shape" ) ) ? "card" : S( a, "shape" ),
+		Count = (int)(N( a, "count" ) ?? 2),
+		Seed = N( a, "seed" ) is double sd ? (long)sd : null,
+		Draft = B( a, "draft" ) ?? false,
+		StartFrom = NullIfEmpty( ResolveOrEmpty( S( a, "start_from" ) ) ),
+		Strength = N( a, "strength" ) ?? 0.6,
+		Guide = ParseGuide( S( a, "guide" ) ),
+		GuideImage = NullIfEmpty( ResolveOrEmpty( S( a, "guide_image" ) ) ),
+		GuideStrength = N( a, "guide_strength" ) ?? 0.85,
+		UseReferences = B( a, "use_references" ) ?? true,
+		ReferenceStrength = N( a, "reference_strength" ),
+		ExtraReferences = (L( a, "extra_references" ) ?? new()).Select( ResolvePicture ).ToList(),
+		Avoid = S( a, "avoid" ),
+		By = "Claude",
+	};
+
+	FixRequest FixFrom( JsonObject a ) => new()
+	{
+		Image = ResolvePicture( S( a, "image" ) ),
+		Area = Shapes( a["area"] as JsonArray ),
+		Description = S( a, "description" ),
+		Characters = L( a, "characters" ),
+		Mastery = S( a, "mastery" ),
+		Strength = N( a, "strength" ) ?? 0.55,
+		Count = (int)(N( a, "count" ) ?? 2),
+		Seed = N( a, "seed" ) is double sd ? (long)sd : null,
+		Draft = B( a, "draft" ) ?? false,
+		UseReferences = B( a, "use_references" ) ?? true,
+		ReferenceStrength = N( a, "reference_strength" ),
+		ExtraReferences = (L( a, "extra_references" ) ?? new()).Select( ResolvePicture ).ToList(),
+		Avoid = S( a, "avoid" ),
+		Padding = (int)(N( a, "padding" ) ?? 64),
+		By = "Claude",
+	};
+
+	ReworkRequest ReworkFrom( JsonObject a ) => new()
+	{
+		Image = ResolvePicture( S( a, "image" ) ),
+		Kind = S( a, "kind" ),
+		Description = S( a, "description" ),
+		Strength = N( a, "strength" ) ?? (S( a, "kind" ) == "finish" ? 0.3 : 0.45),
+		Scale = N( a, "scale" ) ?? 1.75,
+		Count = (int)(N( a, "count" ) ?? 1),
+		Seed = N( a, "seed" ) is double sd ? (long)sd : null,
+		Draft = B( a, "draft" ) ?? false,
+		UseReferences = B( a, "use_references" ) ?? false,
+		By = "Claude",
+	};
+
+	static GuideKind ParseGuide( string s ) => (s ?? "").ToLowerInvariant() switch
+	{
+		"pose" or "openpose" => GuideKind.Pose,
+		"scribble" or "sketch" => GuideKind.Scribble,
+		"canny" or "outline" or "outlines" => GuideKind.Canny,
+		_ => GuideKind.None,
+	};
+
+	static List<Shape> Shapes( JsonArray arr ) => (arr ?? new()).OfType<JsonObject>().Select( x => new Shape
+	{
+		Kind = S( x, "kind" ),
+		Points = (x["points"] as JsonArray ?? new()).Select( v => v!.GetValue<double>() ).ToList(),
+		Width = N( x, "width" ) ?? 12,
+		Erase = B( x, "erase" ) ?? false,
+	} ).ToList();
+
+	/// <summary>A picture from: library id, file path, card:&lt;name&gt;, ref:&lt;character&gt;/&lt;n&gt;.</summary>
+	string ResolvePicture( string key )
+	{
+		if ( string.IsNullOrWhiteSpace( key ) )
+			throw new ArgumentException( "No picture given." );
+		if ( key.StartsWith( "card:", StringComparison.OrdinalIgnoreCase ) )
+		{
+			var game = _studio.Game() ?? throw new InvalidOperationException( "The game folder was not found." );
+			var card = game.Find( game.All(), key[5..].Trim() ) ?? throw new ArgumentException( $"No card called \"{key[5..]}\"." );
+			return game.ArtPath( card ) ?? throw new ArgumentException( $"{card.Name} has no art." );
+		}
+		if ( key.StartsWith( "ref:", StringComparison.OrdinalIgnoreCase ) )
+		{
+			var parts = key[4..].Split( '/' );
+			var c = Need( parts[0] );
+			var n = parts.Length > 1 && int.TryParse( parts[1], out var i ) ? i : 1;
+			if ( n < 1 || n > c.Refs.Count )
+				throw new ArgumentException( $"{c.Name} has {c.Refs.Count} references." );
+			return _studio.Characters.RefPath( c, c.Refs[n - 1] );
+		}
+		return _studio.Library.Resolve( key );
+	}
+
+	string ResolveOrEmpty( string key ) => string.IsNullOrWhiteSpace( key ) ? "" : ResolvePicture( key );
+
+	static Box? ParseBox( string s )
+	{
+		var p = (s ?? "").Split( new[] { ',', ' ', 'x' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries );
+		return p.Length == 4 && p.All( v => int.TryParse( v, out _ ) ) ? new Box( int.Parse( p[0] ), int.Parse( p[1] ), int.Parse( p[2] ), int.Parse( p[3] ) ) : null;
+	}
+
+	static void AddImage( ToolReply r, SKBitmap bitmap, int max )
+	{
+		using ( bitmap )
+		using ( var fitted = Pictures.Fit( bitmap, max ) )
+			r.Images.Add( (Pictures.EncodeJpeg( fitted ), "image/jpeg") );
+	}
+
+	static string Describe( EngineProgress p ) =>
+		p.Steps > 0 ? $"{p.Stage} image {p.Image}/{p.Images}, step {p.Step}/{p.Steps}" : string.IsNullOrEmpty( p.Stage ) ? "starting" : p.Stage;
+
+	static string NullIfEmpty( string s ) => string.IsNullOrWhiteSpace( s ) ? null : s;
+
+	// ------------------------------------------------------------------ JSON helpers
+
+	static string S( JsonObject a, string k ) => a?[k] is JsonValue v && v.TryGetValue<string>( out var s ) ? s ?? "" : a?[k] is JsonValue n ? n.ToString() : "";
+	static bool? B( JsonObject a, string k ) => a?[k] is JsonValue v && v.TryGetValue<bool>( out var b ) ? b : a?[k] is JsonValue s && s.TryGetValue<string>( out var t ) && bool.TryParse( t, out var p ) ? p : null;
+	static double? N( JsonObject a, string k ) => a?[k] is JsonValue v && v.TryGetValue<double>( out var d ) ? d : a?[k] is JsonValue s && s.TryGetValue<string>( out var t ) && double.TryParse( t, System.Globalization.CultureInfo.InvariantCulture, out var p ) ? p : null;
+	static List<string> L( JsonObject a, string k ) => a?[k] is JsonArray arr ? arr.Select( x => x?.ToString() ?? "" ).Where( x => x.Length > 0 ).ToList() : a?[k] is JsonValue v && v.TryGetValue<string>( out var one ) && one.Length > 0 ? new List<string> { one } : null;
+
+	static JsonObject Tool( string name, string description, JsonObject schema, params string[] required )
+	{
+		if ( required.Length > 0 )
+			schema["required"] = new JsonArray( required.Select( r => (JsonNode)r ).ToArray() );
+		return new JsonObject { ["name"] = name, ["description"] = description, ["inputSchema"] = schema };
+	}
+
+	static JsonObject Obj( params (string Name, JsonObject Schema)[] props )
+	{
+		var p = new JsonObject();
+		foreach ( var (n, s) in props )
+			p[n] = s;
+		return new JsonObject { ["type"] = "object", ["properties"] = p };
+	}
+
+	static JsonObject Str( string d ) => new() { ["type"] = "string", ["description"] = d };
+	static JsonObject Int( string d ) => new() { ["type"] = "integer", ["description"] = d };
+	static JsonObject Num( string d ) => new() { ["type"] = "number", ["description"] = d };
+	static JsonObject Bool( string d ) => new() { ["type"] = "boolean", ["description"] = d };
+	static JsonObject StrList( string d ) => new() { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = d };
+	static JsonObject Arr( string d, JsonObject item ) => new() { ["type"] = "array", ["items"] = item, ["description"] = d };
+}

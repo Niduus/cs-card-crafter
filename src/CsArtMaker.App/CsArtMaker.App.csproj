@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<Import Project="..\ArtMaker.props" />
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<RootNamespace>CsArtMaker.App</RootNamespace>
+		<AssemblyName>CSArtMaker</AssemblyName>
+		<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="Avalonia" Version="11.2.3" />
+		<PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
+		<PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
+		<PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\CsArtMaker.Core\CsArtMaker.Core.csproj" />
+	</ItemGroup>
+</Project>

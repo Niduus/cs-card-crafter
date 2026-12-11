@@ -1,0 +1,48 @@
+{
+  "Aliases": [
+    "Yharim",
+    "Fallen Yharim"
+  ],
+  "Cards": [
+    "Yharim the Fallen"
+  ],
+  "Mastery": "Masterless",
+  "About": "Knight of the main story; Nyxara's love. Base form: a towering knight in black. His Inspired form is Yharim the Inspired Defender.",
+  "Look": "towering armored knight, black spiked plate armor with jagged pauldrons, horned black helmet with narrow visor and glowing orange eyes, tattered flowing black cloak, faint violet glow at the chest",
+  "Must": [
+    "Yharim's sword: very long black greatsword with a long grip, jagged spiked dark crossguard, blade edge blazing with violet and electric blue lightning"
+  ],
+  "Never": [
+    "visible face",
+    "wings on Yharim",
+    "plain sword",
+    "simple straight sword"
+  ],
+  "Notes": [],
+  "Refs": [],
+  "CardCrops": [
+    {
+      "Card": "Yharim the Fallen",
+      "Box": "60,0,904,1024",
+      "Shows": "Yharim full body",
+      "UseAsReference": true
+    },
+    {
+      "Card": "Yharim the Fallen",
+      "Box": "130,450,570,574",
+      "Shows": "Yharim's sword up close",
+      "UseAsReference": false
+    },
+    {
+      "Card": "Yharim the Fallen",
+      "Box": "",
+      "Shows": "card art: Yharim the Fallen",
+      "UseAsReference": false
+    }
+  ],
+  "RefStrength": 0.6,
+  "Lora": "",
+  "LoraWeight": 0.8,
+  "Id": "yharim",
+  "Name": "Yharim the Fallen"
+}

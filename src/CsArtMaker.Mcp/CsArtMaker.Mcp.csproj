@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<Import Project="..\ArtMaker.props" />
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<RootNamespace>CsArtMaker.McpHost</RootNamespace>
+		<AssemblyName>CSArtMakerMcp</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\CsArtMaker.Core\CsArtMaker.Core.csproj" />
+	</ItemGroup>
+</Project>

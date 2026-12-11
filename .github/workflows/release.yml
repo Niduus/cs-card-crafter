@@ -83,7 +83,7 @@ jobs:
             echo
             echo "## Changes"
             if [ -n "$prev" ]; then range="$prev..HEAD"; else range="HEAD"; fi
-            git log --no-merges --pretty='- %s' $range -- . ':(exclude)external' | head -50
+            git log --no-merges --pretty='- %s' $range -- . ':(exclude)external' ':(exclude)src/CsArtMaker.*' ':(exclude)src/ArtMaker.props' ':(exclude)tests/CsArtMaker.Tests' ':(exclude)tools/ArtScreenshots' | head -50
             echo
             echo "Game code: Niduus/chaos_spells_sbox @ $(git -C external/chaos_spells_sbox rev-parse --short HEAD)"
           } > notes.md

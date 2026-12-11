@@ -1,0 +1,49 @@
+{
+  "Aliases": [
+    "Inspired Yharim",
+    "Inspired Defender"
+  ],
+  "Cards": [
+    "Yharim the Inspired Defender"
+  ],
+  "Mastery": "Masterless",
+  "About": "Yharim's Inspired (Fusion) form with Yharon. Shares the Inspired opal look with The All-Inspiring Nyxara and Yharon.",
+  "Look": "towering armored knight, iridescent opal-white dragon-scale plate armor, horned white helmet with a glowing green visor, glowing green gem on the chest, huge iridescent white dragon wings, tattered scale cape",
+  "Must": [
+    "Yharim's opal crystal sword: long curved iridescent opal falchion blade, saw-toothed serrated back edge like dragon spines, rainbow prismatic sheen, faceted diamond-shaped prism gem at the base of the blade, silver dragon-scale hilt"
+  ],
+  "Never": [
+    "visible face",
+    "black armor",
+    "plain sword",
+    "simple straight sword",
+    "feathered wings"
+  ],
+  "Notes": [],
+  "Refs": [],
+  "CardCrops": [
+    {
+      "Card": "Yharim the Inspired Defender",
+      "Box": "280,0,760,720",
+      "Shows": "Inspired Yharim full body",
+      "UseAsReference": true
+    },
+    {
+      "Card": "Yharim the Inspired Defender",
+      "Box": "60,330,560,390",
+      "Shows": "Inspired Yharim's sword up close",
+      "UseAsReference": false
+    },
+    {
+      "Card": "Yharim the Inspired Defender",
+      "Box": "",
+      "Shows": "card art: Yharim the Inspired Defender",
+      "UseAsReference": false
+    }
+  ],
+  "RefStrength": 0.6,
+  "Lora": "",
+  "LoraWeight": 0.8,
+  "Id": "yharim-inspired-defender",
+  "Name": "Yharim the Inspired Defender"
+}

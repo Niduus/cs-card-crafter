@@ -1,0 +1,48 @@
+{
+  "Aliases": [
+    "Inspired Nyxara",
+    "All-Inspiring Nyxara"
+  ],
+  "Cards": [
+    "The All-Inspiring Nyxara"
+  ],
+  "Mastery": "Embraced",
+  "About": "Nyxara's Inspired (Fusion) form, Embraced and Light. Shares the Inspired look with Yharim the Inspired Defender and Yharon: opal, iridescent dragon scale.",
+  "Look": "young woman knight flying, long silver-white hair with teal streaks, red-orange eyes, iridescent opal-white dragon-scale armor with lavender sheen, large iridescent lavender dragon wings, feathered lavender skirt, silver scale boots",
+  "Must": [
+    "Nyxara's opal crystal sword: long curved iridescent opal falchion blade, saw-toothed serrated back edge like dragon spines, rainbow prismatic sheen, faceted diamond-shaped prism gem at the base of the blade, silver dragon-scale hilt, silver chain hanging from the hilt"
+  ],
+  "Never": [
+    "black armor",
+    "plain sword",
+    "simple straight sword",
+    "feathered wings"
+  ],
+  "Notes": [],
+  "Refs": [],
+  "CardCrops": [
+    {
+      "Card": "The All-Inspiring Nyxara",
+      "Box": "330,0,800,720",
+      "Shows": "Inspired Nyxara full body",
+      "UseAsReference": true
+    },
+    {
+      "Card": "The All-Inspiring Nyxara",
+      "Box": "100,180,460,540",
+      "Shows": "Inspired Nyxara's sword up close",
+      "UseAsReference": false
+    },
+    {
+      "Card": "The All-Inspiring Nyxara",
+      "Box": "",
+      "Shows": "card art: The All-Inspiring Nyxara",
+      "UseAsReference": false
+    }
+  ],
+  "RefStrength": 0.6,
+  "Lora": "",
+  "LoraWeight": 0.8,
+  "Id": "all-inspiring-nyxara",
+  "Name": "The All-Inspiring Nyxara"
+}
