@@ -910,6 +910,9 @@ public class CardFileTests
 		}
 		var selfless = cards.First( c => c.Name == "Selfless World" );
 		Assert.Contains( "{BEG}This card is also a \"Selfish World\" card.{END}", selfless.Description );
+		// Bound for the Conflict: Masterless (Niduus 2026-12-11), like the other Selfish Worlds bind to their Masteries.
+		Assert.StartsWith( "{BEG}Bound for the Conflict: Masterless.{END}", selfless.Description );
+		Assert.Equal( selfless.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( selfless, keepTyped: true ).Replace( "}\n{", "}{" ) );
 		Assert.Contains( "{BEG}When an enemy activates a card, you can reveal this card: Negate that activation, and if you do, put that card on the bottom of its owner's Deck, Void this card, and you gain Light Mana equal to half of that card's listed Light Mana cost (rounded down).{END}", selfless.Description );
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_NegateResponseTrigger" ).Params, p => p.Key == "Self" );
 		Assert.Contains( "Bottom of Deck", ChaosSpells.Rules.BlockRegistry.Get( "OP_NegateResponseTrigger" ).Params.First( p => p.Key == "Dispose" ).Choices );
