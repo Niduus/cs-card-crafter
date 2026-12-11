@@ -88,6 +88,12 @@ submodule on its `dev` branch), and `CsCardCrafter.Core` compiles the game's `Co
 blocks, their names and sentences, the card text colours, keywords and sort order are always the game's. When the
 game gets a new block, update the submodule and it shows up in the **+ Add** menus.
 
+## CS Art Maker
+
+A separate app in this repo: a free, local art generator for Chaos Spells card art (stable-diffusion.cpp on Vulkan,
+DreamShaper 8), with character sheets, area fixes, card-frame cropping and a Claude helper. Released as
+`art-v<version>`. See [docs/art-maker.md](docs/art-maker.md).
+
 ## Projects
 
 | Path | What it is |
@@ -97,6 +103,7 @@ game gets a new block, update the submodule and it shows up in the **+ Add** men
 | `tests/CsCardCrafter.Tests` | `dotnet test`: every game card round-trips unchanged, oracle wording, install. |
 | `.github/workflows/release.yml` | Bumping `<Version>` in `Directory.Build.props` on main (or pushing a `v*` tag) builds, tests and publishes a GitHub Release with the exe and zip. Needs a `GAME_REPO_TOKEN` secret that can read the game repo. |
 | `tools/Screenshots` | Renders the app without a screen into PNGs (`docs/screenshots`). |
+| `src/CsArtMaker.*`, `tests/CsArtMaker.Tests`, `tools/ArtScreenshots` | CS Art Maker (see `docs/art-maker.md`); its own version in `src/ArtMaker.props` and release workflow `art-release.yml`. |
 
 The Thousand Eyed series (game v0.8.179) adds blocks for attaching cards from any field, detaching, rules on attached cards and Fusion Cast locks; the writer prints them as the cards do ("(Excluding this card)", "[qc], You can detach this card:", "While this card is your Aura, when ...").
 

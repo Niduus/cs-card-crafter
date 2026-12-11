@@ -1,0 +1,40 @@
+{
+  "Aliases": [
+    "Luminous"
+  ],
+  "Cards": [
+    "Luminous the Curious"
+  ],
+  "Mastery": "Spectre",
+  "About": "Spectre reaper who commands ghosts.",
+  "Look": "young woman, long black hair in a high bun with loose strands glowing blue, glowing blue eyes, playful grin, long black dress with glowing blue trim and a high slit, black boots, wisps of blue spectral ghosts around her",
+  "Must": [
+    "Luminous's scythe: huge black scythe with a long dark spiked shaft, ornate black blade with a glowing blue crescent edge"
+  ],
+  "Never": [
+    "sword",
+    "red eyes",
+    "blond hair"
+  ],
+  "Notes": [],
+  "Refs": [],
+  "CardCrops": [
+    {
+      "Card": "Luminous the Curious",
+      "Box": "150,0,1000,720",
+      "Shows": "Luminous with her scythe",
+      "UseAsReference": true
+    },
+    {
+      "Card": "Luminous the Curious",
+      "Box": "",
+      "Shows": "card art: Luminous the Curious",
+      "UseAsReference": false
+    }
+  ],
+  "RefStrength": 0.6,
+  "Lora": "",
+  "LoraWeight": 0.8,
+  "Id": "luminous",
+  "Name": "Luminous the Curious"
+}

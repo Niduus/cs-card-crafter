@@ -1,0 +1,94 @@
+# Publishes CS Art Maker as its own GitHub Release (tag art-v<version>), separate from CS Card Crafter's.
+#
+# A release is made whenever <Version> in src/ArtMaker.props changes on main, when an art-v* tag is pushed, or by
+# hand (Actions > Art Maker release > Run workflow). A version that already has a release is skipped.
+# The zip holds CSArtMaker.exe (the window app) and CSArtMakerMcp.exe (the Claude helper); keep them together.
+# The Art Maker does not use the game code, so no submodule or token is needed.
+name: Art Maker release
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ "src/ArtMaker.props" ]
+    tags: [ "art-v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: art-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read version
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/ArtMaker.props | head -1)
+          if [ -z "$version" ]; then echo "No <Version> in src/ArtMaker.props"; exit 1; fi
+          tag="art-v$version"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match src/ArtMaker.props version $version"; exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists, nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v4
+        if: steps.ver.outputs.skip != 'true'
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Test
+        if: steps.ver.outputs.skip != 'true'
+        run: dotnet test tests/CsArtMaker.Tests
+
+      - name: Publish
+        if: steps.ver.outputs.skip != 'true'
+        run: |
+          for project in src/CsArtMaker.App src/CsArtMaker.Mcp; do
+            dotnet publish "$project" -c Release -r win-x64 --self-contained true \
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+              -p:EnableCompressionInSingleFile=true -p:DebugType=None -o publish
+          done
+          cd publish && 7z a "../CSArtMaker-${{ steps.ver.outputs.version }}.zip" CSArtMaker.exe CSArtMakerMcp.exe
+
+      - name: Release notes
+        if: steps.ver.outputs.skip != 'true'
+        run: |
+          tag="${{ steps.ver.outputs.tag }}"
+          prev=$(git tag --list 'art-v*' --sort=-v:refname | grep -vx "$tag" | head -1 || true)
+          {
+            echo "Download the zip, extract both exes into one folder, and run **CSArtMaker.exe**. Start on the Setup tab."
+            echo
+            echo "## Changes"
+            if [ -n "$prev" ]; then range="$prev..HEAD"; else range="HEAD"; fi
+            git log --no-merges --pretty='- %s' $range -- src/ArtMaker.props src/CsArtMaker.Core src/CsArtMaker.App src/CsArtMaker.Mcp | head -50
+          } > notes.md
+          cat notes.md
+
+      - name: Release
+        if: steps.ver.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.ver.outputs.tag }}" "CSArtMaker-${{ steps.ver.outputs.version }}.zip" \
+            --target "$GITHUB_SHA" --title "CS Art Maker ${{ steps.ver.outputs.version }}" \
+            --notes-file notes.md --latest=false

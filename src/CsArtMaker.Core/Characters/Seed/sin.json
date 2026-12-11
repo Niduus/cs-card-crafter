@@ -1,0 +1,32 @@
+{
+  "Aliases": [
+    "Sin"
+  ],
+  "Cards": [
+    "Sin"
+  ],
+  "Mastery": "Death",
+  "About": "Death card, a \"Daughter\".",
+  "Look": "young woman, long straight black hair with bangs, pale skin, grey-green eyes, dark lipstick, huge black feathered wings, black feathered corset dress with a small gold pentagram emblem at the chest, black choker, long black clawed gloves, thigh-high black boots",
+  "Must": [],
+  "Never": [
+    "bright colors",
+    "halo",
+    "dragon wings"
+  ],
+  "Notes": [],
+  "Refs": [],
+  "CardCrops": [
+    {
+      "Card": "Sin",
+      "Box": "",
+      "Shows": "card art: Sin",
+      "UseAsReference": true
+    }
+  ],
+  "RefStrength": 0.6,
+  "Lora": "",
+  "LoraWeight": 0.8,
+  "Id": "sin",
+  "Name": "Sin"
+}

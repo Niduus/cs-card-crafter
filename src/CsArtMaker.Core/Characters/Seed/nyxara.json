@@ -1,0 +1,48 @@
+{
+  "Aliases": [
+    "Nyxara",
+    "Maledictus"
+  ],
+  "Cards": [
+    "Nyxara the Maledictus"
+  ],
+  "Mastery": "Embraced",
+  "About": "Knight of the main story; Yharim's love. Her base form wears black armor; her Inspired form (The All-Inspiring Nyxara) has opal armor and wings.",
+  "Look": "young woman knight, long silver-white hair with teal streaks, red eyes, confident smirk, black dragon-scale armor laced with glowing green crackle veins, black gauntlets, thigh-high black armored boots, tattered dark cape",
+  "Must": [
+    "Nyxara's sword: black greatsword held point down, ornate black crossguard with curved hooked claw prongs and a central spike, crown-shaped pommel, blade wreathed in crackling violet lightning with glowing purple runes along it"
+  ],
+  "Never": [
+    "wings on Nyxara",
+    "plain sword",
+    "simple straight sword",
+    "blue lightning"
+  ],
+  "Notes": [],
+  "Refs": [],
+  "CardCrops": [
+    {
+      "Card": "Nyxara the Maledictus",
+      "Box": "440,20,880,1004",
+      "Shows": "Nyxara full body",
+      "UseAsReference": true
+    },
+    {
+      "Card": "Nyxara the Maledictus",
+      "Box": "1040,0,330,1024",
+      "Shows": "Nyxara's sword up close",
+      "UseAsReference": false
+    },
+    {
+      "Card": "Nyxara the Maledictus",
+      "Box": "",
+      "Shows": "card art: Nyxara the Maledictus",
+      "UseAsReference": false
+    }
+  ],
+  "RefStrength": 0.6,
+  "Lora": "",
+  "LoraWeight": 0.8,
+  "Id": "nyxara",
+  "Name": "Nyxara the Maledictus"
+}

@@ -1,0 +1,86 @@
+// Copyright (c) 2026 Niduus. All rights reserved.
+namespace CsArtMaker.Setup;
+
+/// <summary>One downloadable file the Art Maker can use.</summary>
+public sealed record ModelItem(
+	string Id,
+	string Name,
+	string Purpose,
+	/// <summary>Path under the models folder, with forward slashes.</summary>
+	string File,
+	long ApproxBytes,
+	bool Required,
+	params string[] Urls );
+
+/// <summary>
+/// Every model file the Art Maker knows, with where to get it. All are free and download straight from their
+/// makers' pages (Hugging Face), with no account. Only the main model is required; the rest unlock tools.
+/// </summary>
+public static class ModelCatalog
+{
+	public const string Checkpoint = "dreamshaper8";
+	public const string Lcm = "lcm";
+	public const string IpAdapter = "ipadapter";
+	public const string ClipVision = "clipvision";
+	public const string ControlPose = "control-pose";
+	public const string ControlScribble = "control-scribble";
+	public const string ControlCanny = "control-canny";
+
+	public static readonly IReadOnlyList<ModelItem> All = new[]
+	{
+		new ModelItem( Checkpoint, "DreamShaper 8", "The main art model (SD 1.5). Needed for everything.",
+			"checkpoints/DreamShaper_8_pruned.safetensors", 2_130_000_000, true,
+			"https://huggingface.co/Lykon/DreamShaper/resolve/main/DreamShaper_8_pruned.safetensors",
+			"https://civitai.com/api/download/models/128713?type=Model&format=SafeTensor&size=pruned&fp=fp16" ),
+		new ModelItem( Lcm, "Fast drafts (LCM)", "Makes quick 6-step drafts, about 4x faster.",
+			"loras/lcm-lora-sdv1-5.safetensors", 135_000_000, false,
+			"https://huggingface.co/latent-consistency/lcm-lora-sdv1-5/resolve/main/pytorch_lora_weights.safetensors" ),
+		new ModelItem( IpAdapter, "Look-alike (IP-Adapter Plus)", "Keeps a character looking like their card art.",
+			"ipadapter/ip-adapter-plus_sd15.safetensors", 98_000_000, false,
+			"https://huggingface.co/h94/IP-Adapter/resolve/main/models/ip-adapter-plus_sd15.safetensors" ),
+		new ModelItem( ClipVision, "Image reader (CLIP Vision H)", "Lets the look-alike tool read a reference picture.",
+			"clip_vision/clip_vision_h.safetensors", 2_530_000_000, false,
+			"https://huggingface.co/h94/IP-Adapter/resolve/main/models/image_encoder/model.safetensors" ),
+		new ModelItem( ControlPose, "Pose guide (ControlNet OpenPose)", "Places characters in the poses of a stick-figure guide.",
+			"controlnet/control_v11p_sd15_openpose_fp16.safetensors", 723_000_000, false,
+			"https://huggingface.co/comfyanonymous/ControlNet-v1-1_fp16_safetensors/resolve/main/control_v11p_sd15_openpose_fp16.safetensors" ),
+		new ModelItem( ControlScribble, "Sketch guide (ControlNet Scribble)", "Follows a rough sketch for the layout of a scene.",
+			"controlnet/control_v11p_sd15_scribble_fp16.safetensors", 723_000_000, false,
+			"https://huggingface.co/comfyanonymous/ControlNet-v1-1_fp16_safetensors/resolve/main/control_v11p_sd15_scribble_fp16.safetensors" ),
+		new ModelItem( ControlCanny, "Outline guide (ControlNet Canny)", "Keeps the outlines of an existing picture (redraw in a new style).",
+			"controlnet/control_v11p_sd15_canny_fp16.safetensors", 723_000_000, false,
+			"https://huggingface.co/comfyanonymous/ControlNet-v1-1_fp16_safetensors/resolve/main/control_v11p_sd15_canny_fp16.safetensors" ),
+	};
+
+	public static ModelItem Get( string id ) => All.First( m => m.Id == id );
+
+	public static bool IsInstalled( ArtHome home, string id )
+	{
+		var item = Get( id );
+		var path = home.ModelPath( item.File );
+		// A file far smaller than expected is a failed or cut download, not a model.
+		return File.Exists( path ) && new FileInfo( path ).Length > item.ApproxBytes / 2;
+	}
+
+	public static string PathOf( ArtHome home, string id ) => home.ModelPath( Get( id ).File );
+
+	/// <summary>The guide models by guide kind.</summary>
+	public static string ControlFor( GuideKind kind ) => kind switch
+	{
+		GuideKind.Pose => ControlPose,
+		GuideKind.Scribble => ControlScribble,
+		GuideKind.Canny => ControlCanny,
+		_ => null,
+	};
+}
+
+public enum GuideKind
+{
+	None,
+	/// <summary>An OpenPose stick figure image (coloured limbs on black).</summary>
+	Pose,
+	/// <summary>White lines on black: a rough layout sketch.</summary>
+	Scribble,
+	/// <summary>An existing picture; its outlines are traced and kept.</summary>
+	Canny,
+}

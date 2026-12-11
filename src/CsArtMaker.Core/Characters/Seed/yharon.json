@@ -1,0 +1,37 @@
+{
+  "Aliases": [
+    "Yharon"
+  ],
+  "Cards": [
+    "Yharon the Inspirational Dragon"
+  ],
+  "Mastery": "Masterless",
+  "About": "Chaos Dragon of the main story. His opal scales are the source of the Inspired look.",
+  "Look": "majestic pearl-white dragon, iridescent opal scales with rainbow sheen, bright blue eyes, swept-back white horns and a crown of white spikes, large translucent iridescent wings, long spiked curling tail",
+  "Must": [],
+  "Never": [
+    "dark scales",
+    "feathers"
+  ],
+  "Notes": [],
+  "Refs": [],
+  "CardCrops": [
+    {
+      "Card": "Yharon the Inspirational Dragon",
+      "Box": "0,100,1536,800",
+      "Shows": "Yharon full body",
+      "UseAsReference": true
+    },
+    {
+      "Card": "Yharon the Inspirational Dragon",
+      "Box": "",
+      "Shows": "card art: Yharon the Inspirational Dragon",
+      "UseAsReference": false
+    }
+  ],
+  "RefStrength": 0.6,
+  "Lora": "",
+  "LoraWeight": 0.8,
+  "Id": "yharon",
+  "Name": "Yharon the Inspirational Dragon"
+}

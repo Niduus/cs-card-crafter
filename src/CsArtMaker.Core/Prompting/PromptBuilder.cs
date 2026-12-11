@@ -1,0 +1,80 @@
+// Copyright (c) 2026 Niduus. All rights reserved.
+using System.Text.RegularExpressions;
+using CsArtMaker.Characters;
+
+namespace CsArtMaker.Prompting;
+
+/// <summary>The finished prompts for the engine, and what went into them (shown so nothing is hidden).</summary>
+public sealed record BuiltPrompt( string Positive, string Negative, List<string> Characters, string Mastery );
+
+/// <summary>
+/// Turns a plain description into engine prompts: the scene first (it matters most), then each named
+/// character's sheet (their look, must-haves and corrections), the Mastery mood, the house style, and every
+/// active style rule. Never-rules go into the avoid prompt.
+/// </summary>
+public static class PromptBuilder
+{
+	public static BuiltPrompt Build( string scene, string mastery, IEnumerable<CharacterSheet> characters, StyleRules rules, bool houseStyle = true )
+	{
+		var positive = new List<string>();
+		var negative = new List<string>();
+		var names = new List<string>();
+		if ( !string.IsNullOrWhiteSpace( scene ) )
+			positive.Add( scene.Trim().TrimEnd( '.' ) );
+
+		foreach ( var c in characters ?? Enumerable.Empty<CharacterSheet>() )
+		{
+			names.Add( c.Name );
+			var words = new List<string>();
+			if ( !string.IsNullOrWhiteSpace( c.Look ) )
+				words.Add( c.Look.Trim() );
+			words.AddRange( c.Must.Where( m => !string.IsNullOrWhiteSpace( m ) ).Select( m => m.Trim() ) );
+			words.AddRange( c.Notes.Where( n => n.Active && !string.IsNullOrWhiteSpace( n.AddWords ) ).Select( n => n.AddWords.Trim() ) );
+			if ( words.Count > 0 )
+				positive.Add( $"{c.Name}: {string.Join( ", ", words )}" );
+			negative.AddRange( c.Never.Where( m => !string.IsNullOrWhiteSpace( m ) ).Select( m => m.Trim() ) );
+			negative.AddRange( c.Notes.Where( n => n.Active && !string.IsNullOrWhiteSpace( n.AvoidWords ) ).Select( n => n.AvoidWords.Trim() ) );
+		}
+
+		var style = MasteryStyles.Get( mastery );
+		if ( !string.IsNullOrWhiteSpace( style.Words ) )
+			positive.Add( style.Words );
+		if ( !string.IsNullOrWhiteSpace( style.Avoid ) )
+			negative.Add( style.Avoid );
+
+		if ( houseStyle )
+		{
+			positive.Add( MasteryStyles.House );
+			negative.Add( MasteryStyles.HouseAvoid );
+		}
+		foreach ( var note in rules?.Notes.Where( n => n.Active ) ?? Enumerable.Empty<Note>() )
+		{
+			if ( !string.IsNullOrWhiteSpace( note.AddWords ) )
+				positive.Add( note.AddWords.Trim() );
+			if ( !string.IsNullOrWhiteSpace( note.AvoidWords ) )
+				negative.Add( note.AvoidWords.Trim() );
+		}
+		return new BuiltPrompt( string.Join( ", ", positive ), string.Join( ", ", negative ), names, style.Name );
+	}
+
+	/// <summary>
+	/// The characters whose name or alias appears in the text (whole words, any case). A name inside a longer
+	/// matched name counts only for the longer one ("Inspired Nyxara" is not also plain "Nyxara").
+	/// </summary>
+	public static List<CharacterSheet> Mentioned( string text, IEnumerable<CharacterSheet> all )
+	{
+		if ( string.IsNullOrWhiteSpace( text ) )
+			return new();
+		var hits = new List<(CharacterSheet Sheet, int Start, int End)>();
+		foreach ( var c in all )
+		{
+			foreach ( var key in new[] { c.Name }.Concat( c.Aliases ).Where( k => !string.IsNullOrWhiteSpace( k ) ) )
+			{
+				foreach ( Match m in Regex.Matches( text, $@"(?<![\w]){Regex.Escape( key.Trim() )}(?![\w])", RegexOptions.IgnoreCase ) )
+					hits.Add( (c, m.Index, m.Index + m.Length) );
+			}
+		}
+		var kept = hits.Where( h => !hits.Any( o => o.Sheet != h.Sheet && o.Start <= h.Start && o.End >= h.End && (o.End - o.Start) > (h.End - h.Start) ) );
+		return kept.OrderBy( h => h.Start ).Select( h => h.Sheet ).Distinct().ToList();
+	}
+}

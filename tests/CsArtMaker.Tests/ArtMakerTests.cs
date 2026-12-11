@@ -1,0 +1,206 @@
+// Copyright (c) 2026 Niduus. All rights reserved.
+using System.Text.Json.Nodes;
+using CsArtMaker;
+using CsArtMaker.Characters;
+using CsArtMaker.Engine;
+using CsArtMaker.Imaging;
+using CsArtMaker.Mcp;
+using CsArtMaker.Prompting;
+using CsArtMaker.Setup;
+using SkiaSharp;
+using Xunit;
+
+namespace CsArtMaker.Tests;
+
+public sealed class TempHome : IDisposable
+{
+	public string Root { get; } = Path.Combine( Path.GetTempPath(), "artmaker-test-" + Guid.NewGuid().ToString( "N" ) );
+	public ArtHome Home { get; }
+	public TempHome() => Home = new ArtHome( Root );
+	public void Dispose()
+	{
+		try { Directory.Delete( Root, true ); } catch ( Exception ) { }
+	}
+}
+
+public class CharacterTests
+{
+	[Fact]
+	public void StarterSheetsShipWithSwordRules()
+	{
+		using var t = new TempHome();
+		var all = new CharacterStore( t.Home ).All();
+		foreach ( var id in new[] { "nyxara", "all-inspiring-nyxara", "yharim", "yharim-inspired-defender", "yharon", "luminous", "sin" } )
+			Assert.Contains( all, s => s.Id == id );
+		foreach ( var id in new[] { "nyxara", "all-inspiring-nyxara", "yharim", "yharim-inspired-defender" } )
+			Assert.Contains( all.First( s => s.Id == id ).Must, m => m.Contains( "sword", StringComparison.OrdinalIgnoreCase ) || m.Contains( "falchion", StringComparison.OrdinalIgnoreCase ) );
+	}
+
+	[Fact]
+	public void MentionedPrefersTheLongestName()
+	{
+		using var t = new TempHome();
+		var all = new CharacterStore( t.Home ).All();
+		var found = PromptBuilder.Mentioned( "The All-Inspiring Nyxara duels Sin", all ).Select( s => s.Id ).ToList();
+		Assert.Contains( "all-inspiring-nyxara", found );
+		Assert.Contains( "sin", found );
+		Assert.DoesNotContain( "nyxara", found );
+	}
+
+	[Fact]
+	public void PromptPutsSceneFirstAndNeverRulesInTheNegative()
+	{
+		using var t = new TempHome();
+		var store = new CharacterStore( t.Home );
+		var luminous = store.Find( "Luminous" );
+		var built = PromptBuilder.Build( "Luminous fighting Sin, Sin wins", "Spectre", new[] { luminous }, new StyleRules() );
+		Assert.StartsWith( "Luminous fighting Sin, Sin wins", built.Positive );
+		Assert.Contains( "scythe", built.Positive );
+		Assert.Contains( "sword", built.Negative );
+	}
+
+	[Fact]
+	public void NotesAreKeptAndUsed()
+	{
+		using var t = new TempHome();
+		var store = new CharacterStore( t.Home );
+		var sin = store.Find( "sin" );
+		store.AddNote( sin, new Note { Text = "horns curve back", AddWords = "curved back horns", AvoidWords = "straight horns" } );
+		var again = new CharacterStore( t.Home ).Find( "sin" );
+		Assert.Contains( again.Notes, n => n.Text == "horns curve back" );
+		var built = PromptBuilder.Build( "Sin on a throne", "", new[] { again }, new StyleRules() );
+		Assert.Contains( "curved back horns", built.Positive );
+		Assert.Contains( "straight horns", built.Negative );
+	}
+}
+
+public class EngineScriptTests
+{
+	static GenerateJob Job()
+	{
+		var job = new GenerateJob { Prompt = "a \"knight\"", NegativePrompt = "text", Seeds = new() { 1, 2 }, OutputPattern = "out/%03d.png" };
+		return job;
+	}
+
+	[Fact]
+	public void PlainScriptHasNoOptionalParts()
+	{
+		using var t = new TempHome();
+		var job = Job();
+		job.Normalize();
+		var script = DglWriter.Write( job, t.Home );
+		Assert.StartsWith( "# version:", script );
+		Assert.Contains( "\\u0022knight\\u0022", script );
+		Assert.DoesNotContain( "controlnet::", script );
+		Assert.DoesNotContain( "ip_adapter::", script );
+		Assert.DoesNotContain( "denoise_mask =", script );
+		Assert.Contains( "seeds = [1, 2]", script );
+	}
+
+	[Fact]
+	public void EverythingTurnsOnItsParts()
+	{
+		using var t = new TempHome();
+		var job = Job();
+		job.Draft = true;
+		job.InitImage = "a.png";
+		job.MaskImage = "m.png";
+		job.Guide = GuideKind.Pose;
+		job.GuideImage = "g.png";
+		job.References.Add( new Reference( "r.png", 0.4 ) );
+		job.Loras.Add( new LoraUse( "l.safetensors", 0.8 ) );
+		job.TiledVae = true;
+		job.Normalize();
+		var script = DglWriter.Write( job, t.Home );
+		Assert.Contains( "controlnet::apply", script );
+		Assert.Contains( "ip_adapter::apply", script );
+		Assert.Contains( "denoise_mask", script );
+		Assert.Contains( "lcm-lora-sdv1-5", script );
+		Assert.Contains( "tiling", script );
+		Assert.Equal( 0, job.Width % 8 );
+		Assert.Equal( 0, job.Height % 8 );
+	}
+
+	[Fact]
+	public void MissingListsTheModelsAJobNeeds()
+	{
+		using var t = new TempHome();
+		var job = Job();
+		job.Guide = GuideKind.Canny;
+		job.GuideImage = "g.png";
+		job.References.Add( new Reference( "r.png" ) );
+		var missing = DglWriter.Missing( job, t.Home ).Select( m => m.Id ).ToList();
+		Assert.Contains( ModelCatalog.Checkpoint, missing );
+		Assert.Contains( ModelCatalog.ControlCanny, missing );
+		Assert.Contains( ModelCatalog.IpAdapter, missing );
+		Assert.Contains( ModelCatalog.ClipVision, missing );
+	}
+}
+
+public class PictureTests
+{
+	[Fact]
+	public void CardFrameKeepsTheCardArtShape()
+	{
+		var box = Pictures.AspectBox( 1536, 1024, Pictures.CardArtAspect );
+		Assert.InRange( (double)box.Width / box.Height, Pictures.CardArtAspect - 0.01, Pictures.CardArtAspect + 0.01 );
+		var zoomed = Pictures.AspectBox( 1536, 1024, Pictures.CardArtAspect, 1.0, 1.0, 2.0 );
+		Assert.Equal( 1536, zoomed.X + zoomed.Width );
+		Assert.Equal( 1024, zoomed.Y + zoomed.Height );
+	}
+
+	[Fact]
+	public void FixOnlyChangesTheMaskedArea()
+	{
+		using var original = Pictures.Blank( 100, 100, SKColors.Red );
+		using var repainted = Pictures.Blank( 100, 100, SKColors.Blue );
+		using var mask = Drawings.Mask( 100, 100, new[] { new Shape { Kind = "rect", Points = new() { 40, 40, 20, 20 } } } );
+		using var result = Pictures.KeepOutsideMask( original, repainted, mask, 2 );
+		Assert.Equal( SKColors.Red, result.GetPixel( 5, 5 ) );
+		Assert.Equal( SKColors.Blue, result.GetPixel( 50, 50 ) );
+	}
+}
+
+public class ClaudeConnectTests
+{
+	[Fact]
+	public void ConnectKeepsOtherServersAndBacksUp()
+	{
+		using var t = new TempHome();
+		Directory.CreateDirectory( t.Root );
+		var config = Path.Combine( t.Root, "claude_desktop_config.json" );
+		File.WriteAllText( config, "{ \"mcpServers\": { \"ahziael\": { \"command\": \"x.exe\" } }, \"other\": 1 }" );
+		var helper = Path.Combine( t.Root, "CSArtMakerMcp.exe" );
+		var backup = ClaudeConnect.Connect( helper, t.Root, config );
+		Assert.True( File.Exists( backup ) );
+		var root = JsonNode.Parse( File.ReadAllText( config ) )!;
+		Assert.Equal( "x.exe", root["mcpServers"]!["ahziael"]!["command"]!.GetValue<string>() );
+		Assert.Equal( 1, root["other"]!.GetValue<int>() );
+		Assert.True( ClaudeConnect.IsConnected( helper, config ) );
+	}
+}
+
+public class HelperTests
+{
+	[Fact]
+	public async Task HelperAnswersInitializeAndListsTools()
+	{
+		using var t = new TempHome();
+		var output = new StringWriter();
+		var server = new McpServer( new ArtTools( new Studio( t.Home ) ), output, "0.1.0" );
+		var input = new StringReader(
+			"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"t\",\"version\":\"1\"}}}\n" +
+			"{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}\n" +
+			"{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"list_characters\",\"arguments\":{}}}\n" );
+		await server.Run( input, CancellationToken.None );
+		for ( var wait = 0; wait < 100 && output.ToString().Split( '\n', StringSplitOptions.RemoveEmptyEntries ).Length < 3; wait++ )
+			await Task.Delay( 50 );
+		var replies = output.ToString().Split( '\n', StringSplitOptions.RemoveEmptyEntries ).Select( l => JsonNode.Parse( l )! ).ToDictionary( n => n["id"]!.GetValue<int>() );
+		Assert.Equal( "2025-06-18", replies[1]["result"]!["protocolVersion"]!.GetValue<string>() );
+		var tools = replies[2]["result"]!["tools"]!.AsArray().Select( x => x!["name"]!.GetValue<string>() ).ToList();
+		Assert.Contains( "create", tools );
+		Assert.Contains( "fix", tools );
+		Assert.Contains( "add_note", tools );
+		Assert.Contains( "Nyxara", replies[3]["result"]!.ToJsonString() );
+	}
+}
