@@ -155,13 +155,29 @@ public sealed class CardFaceView : Control
 
 	/// <summary>
 	/// The game's emblem in its rim, as in the game (Niduus 2026-12-11, look C): a soft Spirit-blue glow, a dark disc in a
-	/// thin silver ring, and the Spirit yin-yang inside.
+	/// half white, half black ring, and the Spirit yin-yang inside.
 	/// </summary>
+	/// <summary>Half a ring (180 degrees) starting at <paramref name="startDegrees"/>, clockwise from the right.</summary>
+	static void DrawHalfRing( DrawingContext ctx, Point centre, double radius, double width, double startDegrees, Color colour )
+	{
+		var a = startDegrees * Math.PI / 180;
+		var from = new Point( centre.X + radius * Math.Cos( a ), centre.Y + radius * Math.Sin( a ) );
+		var to = new Point( centre.X - radius * Math.Cos( a ), centre.Y - radius * Math.Sin( a ) );
+		var geometry = new StreamGeometry();
+		using ( var g = geometry.Open() )
+		{
+			g.BeginFigure( from, false );
+			g.ArcTo( to, new Size( radius, radius ), 0, false, SweepDirection.Clockwise );
+			g.EndFigure( false );
+		}
+		ctx.DrawGeometry( null, new Pen( new SolidColorBrush( colour ), width ), geometry );
+	}
+
 	static void DrawGameEmblem( DrawingContext ctx, Rect rect )
 	{
 		var centre = rect.Center;
 		var radius = Math.Min( rect.Width, rect.Height ) / 2;
-		var ring = Math.Max( 1, BaseWidth * 0.0045 );
+		var ring = Math.Max( 1, BaseWidth * 0.0055 );
 		var glow = BaseWidth * 0.022;
 		var halo = new RadialGradientBrush
 		{
@@ -172,8 +188,11 @@ public sealed class CardFaceView : Control
 			},
 		};
 		ctx.DrawEllipse( halo, null, centre, radius + glow, radius + glow );
-		ctx.DrawEllipse( new SolidColorBrush( Color.FromRgb( 8, 12, 20 ) ), new Pen( new SolidColorBrush( Color.FromRgb( 230, 238, 247 ) ), ring ),
-			centre, radius - ring / 2, radius - ring / 2 );
+		ctx.DrawEllipse( new SolidColorBrush( Color.FromRgb( 8, 12, 20 ) ), null, centre, radius, radius );
+		// Yin and yang rim (Niduus 2026-12-11): half white, half black; in the game it turns slowly round the emblem.
+		var r = radius - ring / 2;
+		DrawHalfRing( ctx, centre, r, ring, 135, Colors.White );
+		DrawHalfRing( ctx, centre, r, ring, 315, Colors.Black );
 		var inner = radius * 0.88;
 		DrawContain( ctx, Images.Get( SpiritIcon ), new Rect( centre.X - inner, centre.Y - inner, inner * 2, inner * 2 ) );
 	}
