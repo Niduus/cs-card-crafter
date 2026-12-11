@@ -24,7 +24,7 @@ A free art generator that runs on your own PC and makes pictures in the Chaos Sp
 
 ## Create
 
-Describe the picture, pick a Mastery look and press **Make**. Characters named in the description (or toggled on)
+Describe the picture, pick a Mastery look and press **Make**. Characters added with **Add a character** (any number), or else named in the description,
 bring their character sheet: look, must-haves, corrections, and reference pictures.
 
 - **Mark area to fix:** drag boxes over what is wrong (6 fingers, a wrong crossguard), say what it should show, and
@@ -32,6 +32,16 @@ bring their character sheet: look, must-haves, corrections, and reference pictur
 - **Vary** makes close variations. **Finish** redraws it 1.75x bigger and sharper.
 - **Card frame** shows the card's art window (drag to move, scroll to zoom). **Use as card art** crops to it and
   sets it as the card's art in the game folder (old art and card file go to `backups`).
+
+## Settings (quality)
+
+Presets: **Fast** (no finishing), **Standard** (1.5x, one light detail pass), **High detail** (default: first
+picture 768 px, Real-ESRGAN 2x to 1536 px, one detail pass with the ControlNet Tile guide), **Maximum** (2.5x, two
+passes). Every value is explained on the tab and saved as you change it; Claude uses the same settings (`quality`
+tool). Finishing repaints the enlarged picture in overlapping tiles (768 px, 128 px overlap, blended with soft
+seams), so any final size fits in 8 GB; a single 1536 px pass needs about 9 GB and fails on an RX 580.
+
+![Settings](screenshots/art-settings.png)
 
 ## Characters
 

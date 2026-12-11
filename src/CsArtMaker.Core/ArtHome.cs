@@ -123,6 +123,8 @@ public sealed class ArtSettings
 	public string EngineTag { get; set; } = "";
 	/// <summary>Seconds one image took on this PC the last time (shown as an estimate).</summary>
 	public double LastSecondsPerImage { get; set; } = 0;
+	/// <summary>How pictures are painted and finished (Settings tab). High detail by default.</summary>
+	public QualitySettings Quality { get; set; } = QualitySettings.Preset( QualitySettings.HighDetail );
 
 	public static ArtSettings Load( ArtHome home ) => ArtHome.ReadJson<ArtSettings>( home.SettingsFile );
 	public void Save( ArtHome home ) => ArtHome.WriteJson( home.SettingsFile, this );

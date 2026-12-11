@@ -1,0 +1,123 @@
+// Copyright (c) 2026 Niduus. All rights reserved.
+using CsArtMaker.Imaging;
+
+namespace CsArtMaker;
+
+/// <summary>
+/// How pictures are painted and finished. A picture is first painted at about BaseSize px (SD 1.5's comfort
+/// zone), then finished: enlarged by Scale (with the ESRGAN upscaler when installed) and repainted tile by tile
+/// at low strength, DetailPasses times, which adds real detail (armour engraving, hair strands, sword runes)
+/// instead of just stretching pixels. Tiles keep every run inside the graphics card's memory.
+/// </summary>
+public sealed class QualitySettings
+{
+	public const string Fast = "Fast";
+	public const string Standard = "Standard";
+	public const string HighDetail = "High detail";
+	public const string Maximum = "Maximum";
+	public const string Custom = "Custom";
+	public static readonly string[] Presets = { Fast, Standard, HighDetail, Maximum, Custom };
+
+	public string Name { get; set; } = HighDetail;
+
+	// First picture
+	/// <summary>Long side of the first picture, in px. 640-832 suits SD 1.5; higher can repeat subjects.</summary>
+	public int BaseSize { get; set; } = 768;
+	public int Steps { get; set; } = 32;
+	public double Cfg { get; set; } = 7.0;
+	public string Sampler { get; set; } = "dpm++2m";
+	public string Scheduler { get; set; } = "karras";
+
+	// Finishing
+	/// <summary>Finish every new picture right away (otherwise use Finish on the ones you like).</summary>
+	public bool FinishNew { get; set; } = true;
+	/// <summary>Final size as a multiple of the first picture (2.0: 768 -> 1536 px).</summary>
+	public double Scale { get; set; } = 2.0;
+	/// <summary>"esrgan" (sharp AI enlarging, needs its download) or "smooth" (plain resize).</summary>
+	public string Upscaler { get; set; } = "esrgan";
+	/// <summary>How many times the enlarged picture is repainted for detail (0 = only enlarge).</summary>
+	public int DetailPasses { get; set; } = 1;
+	/// <summary>How much each detail pass may change: 0.25 keeps it very close, 0.5 reinvents small details.</summary>
+	public double DetailStrength { get; set; } = 0.35;
+	/// <summary>Steps for a full repaint; a detail pass runs Steps x Strength of them.</summary>
+	public int DetailSteps { get; set; } = 40;
+	public int TileSize { get; set; } = 768;
+	public int TileOverlap { get; set; } = 128;
+	/// <summary>Use the tile guide (ControlNet Tile) when installed: keeps shapes, allows stronger detail.</summary>
+	public bool TileGuide { get; set; } = true;
+	public double TileGuideStrength { get; set; } = 0.6;
+
+	// Engine
+	/// <summary>"auto", "flash" (less memory) or "off".</summary>
+	public string Attention { get; set; } = "auto";
+	/// <summary>Decode big pictures in pieces (needed above about 1 megapixel on 8 GB cards).</summary>
+	public bool TiledVae { get; set; } = true;
+
+	public static QualitySettings Preset( string name ) => name switch
+	{
+		Fast => new QualitySettings { Name = Fast, BaseSize = 704, Steps = 24, FinishNew = false, Scale = 1.5, DetailPasses = 1, DetailStrength = 0.3 },
+		Standard => new QualitySettings { Name = Standard, BaseSize = 704, Steps = 28, FinishNew = true, Scale = 1.5, DetailPasses = 1, DetailStrength = 0.3 },
+		Maximum => new QualitySettings { Name = Maximum, BaseSize = 768, Steps = 40, FinishNew = true, Scale = 2.5, DetailPasses = 2, DetailStrength = 0.4, DetailSteps = 44 },
+		_ => new QualitySettings(),
+	};
+
+	public QualitySettings Copy() => (QualitySettings)MemberwiseClone();
+
+	/// <summary>Keeps every value in a range the engine and an 8 GB card can handle.</summary>
+	public QualitySettings Clamped()
+	{
+		var q = Copy();
+		q.BaseSize = Math.Clamp( q.BaseSize / 8 * 8, 512, 1024 );
+		q.Steps = Math.Clamp( q.Steps, 8, 100 );
+		q.Cfg = Math.Clamp( q.Cfg, 1.0, 15.0 );
+		q.Scale = Math.Clamp( q.Scale, 1.0, 3.0 );
+		q.DetailPasses = Math.Clamp( q.DetailPasses, 0, 3 );
+		q.DetailStrength = Math.Clamp( q.DetailStrength, 0.1, 0.7 );
+		q.DetailSteps = Math.Clamp( q.DetailSteps, 10, 100 );
+		q.TileSize = Math.Clamp( q.TileSize / 8 * 8, 512, 1024 );
+		q.TileOverlap = Math.Clamp( q.TileOverlap / 8 * 8, 32, q.TileSize / 3 / 8 * 8 );
+		q.TileGuideStrength = Math.Clamp( q.TileGuideStrength, 0.2, 1.0 );
+		if ( string.IsNullOrWhiteSpace( q.Sampler ) ) q.Sampler = "dpm++2m";
+		if ( string.IsNullOrWhiteSpace( q.Scheduler ) ) q.Scheduler = "karras";
+		if ( q.Attention is not ("auto" or "flash" or "off") ) q.Attention = "auto";
+		if ( q.Upscaler is not ("esrgan" or "smooth") ) q.Upscaler = "esrgan";
+		return q;
+	}
+
+	/// <summary>The first picture's size for a shape, from BaseSize (long side).</summary>
+	public (int Width, int Height) SizeFor( string shape )
+	{
+		var b = Clamped().BaseSize;
+		static int R( double v ) => (int)Math.Round( v / 8 ) * 8;
+		return (shape ?? "card").ToLowerInvariant() switch
+		{
+			"square" => (R( b * 0.8 ), R( b * 0.8 )),
+			"portrait" => (R( b / 1.375 ), b),
+			"wide" => (b, R( b * 0.5625 )),
+			_ => (b, R( b / Pictures.CardArtAspect )),
+		};
+	}
+
+	/// <summary>Rough seconds for one finished picture, from the last measured speed (seconds per ~0.36 MP picture).</summary>
+	public double EstimateSeconds( double secondsPerBase, string shape = "card" )
+	{
+		if ( secondsPerBase <= 0 )
+			secondsPerBase = 65;
+		var q = Clamped();
+		var (w, h) = SizeFor( shape );
+		var perPixelStep = secondsPerBase / (704.0 * 488 * 28);
+		var total = perPixelStep * w * h * q.Steps;
+		if ( q.FinishNew )
+		{
+			var fw = w * q.Scale;
+			var fh = h * q.Scale;
+			var tiles = Tiles.Count( (int)fw, q.TileSize, q.TileOverlap ) * Tiles.Count( (int)fh, q.TileSize, q.TileOverlap );
+			var tileSide = Math.Min( q.TileSize, Math.Max( fw, fh ) );
+			for ( var pass = 0; pass < q.DetailPasses; pass++ )
+				total += tiles * perPixelStep * tileSide * tileSide * Math.Max( 1, q.DetailSteps * q.DetailStrength ) * (q.TileGuide ? 1.3 : 1.0);
+			if ( q.Upscaler == "esrgan" )
+				total += 30;
+		}
+		return total;
+	}
+}
