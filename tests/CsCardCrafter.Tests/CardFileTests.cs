@@ -914,6 +914,24 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// A Pact with The Lady of Death (Niduus 2026-12-11, game v0.8.324): the new "send from your Deck / other Deck"
+	/// block writes its one-sentence text, and the every-3-rounds wait prints only in the limit line.
+	/// </summary>
+	[Fact]
+	public void LadyOfDeathWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "A Pact with The Lady of Death" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "}\n{", "}{" ) );
+		Assert.Contains( "once every 3 of your rounds.{END}", card.Description );
+		var send = ChaosSpells.Rules.BlockRegistry.Get( "OP_SendFromAnyDeckToAbyss" );
+		Assert.NotNull( send );
+		foreach ( var key in new[] { "Amount", "From", "Unlike", "IfMastery", "Additional", "Optional" } )
+			Assert.Contains( send.Params, p => p.Key == key );
+	}
+
+	/// <summary>
 	/// The gap cards (Niduus 2026-12-09, game v0.8.316): every line is written from its blocks, the Mastery Quick Casts
 	/// lead with their gate ("If your Mastery is Ice: When ..., you can reveal this card ..."), and the new blocks are general.
 	/// </summary>
