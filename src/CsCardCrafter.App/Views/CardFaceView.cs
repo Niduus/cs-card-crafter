@@ -120,8 +120,14 @@ public sealed class CardFaceView : Control
 		}
 
 		ctx.FillRectangle( Brushes.Black, Box( 2.27, 58.9, 95.83, 0.85 ) );
+		ctx.FillRectangle( new SolidColorBrush( Color.FromArgb( 77, 255, 255, 255 ) ), Box( 2.27, 59.75, 95.45, 35.4 ) );
+		DrawEffectText( ctx, card, Box( 2.97, 59.75, 94.06, 35.4 ) );
+
+		DrawCredit( ctx, card.FooterLeft, Box( 2.27, 95.17, 39.05, 2.85 ), TextAlignment.Left );
+		DrawCredit( ctx, card.FooterRight, Box( 58.68, 95.17, 39.05, 2.85 ), TextAlignment.Right );
 		// The mid-centre row, as in the game (Niduus 2026-12-10, "a scoot system"): Fusion, Spirit points, Spirit
 		// activations, Legendary/Mythic side by side over the black rule, centred on the card however many there are.
+		// Drawn after the effect box and its text so nothing on the card covers them (Niduus 2026-12-11).
 		var mid = new List<(string Icon, string Text)>();
 		if ( !string.IsNullOrEmpty( card.FusionIcon ) )
 			mid.Add( (card.FusionIcon, null) );
@@ -142,13 +148,9 @@ public sealed class CardFaceView : Control
 			if ( mid[i].Text is { } number )
 				DrawBadgeText( ctx, number, slot, 0.09 );
 		}
-		ctx.FillRectangle( new SolidColorBrush( Color.FromArgb( 77, 255, 255, 255 ) ), Box( 2.27, 59.75, 95.45, 35.4 ) );
-		DrawEffectText( ctx, card, Box( 2.97, 59.75, 94.06, 35.4 ) );
-
-		DrawCredit( ctx, card.FooterLeft, Box( 2.27, 95.17, 39.05, 2.85 ), TextAlignment.Left );
-		DrawCredit( ctx, card.FooterRight, Box( 58.68, 95.17, 39.05, 2.85 ), TextAlignment.Right );
-		if ( !spirit )
-			DrawContain( ctx, Images.Get( SpiritIcon ), Box( 46.85, 95.32, 6.3, 4.52 ) );
+		// The game's emblem, the Spirit yin-yang, centred in the footer of every card, Spirit cards included (Niduus
+		// 2026-12-11: "the spirit icon is the icon of the game in all forms, have it front and centered").
+		DrawContain( ctx, Images.Get( SpiritIcon ), Box( 46.85, 95.32, 6.3, 4.52 ) );
 	}
 
 	/// <summary>The parchment banner over its dark ragged shadow, and the name squeezed sideways to fit it.</summary>
