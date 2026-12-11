@@ -568,6 +568,10 @@ public static class EffectWriter
 			var stays = Sentences( effect.Always );
 			return Finish( $"{OracleText.Capitalize( OracleText.Of( gate ) )}: {trigger}, you can reveal this card{pay}: {AfterColon( does )}" ) + (stays.Length > 0 ? " " + stays : "");
 		}
+		// The card's own every-N-rounds wait prints in its limit line ("..., and only once every 3 of your rounds"), not
+		// as a lead (A Pact with The Lady of Death, a Cast card with "once every 3 of your rounds", game v0.8.324).
+		if ( Spacing( card ).Length > 0 )
+			ifs.RemoveAll( op => op.Op == "OP_TurnSpacing" );
 		var conditions = ifs.Select( OracleText.Of ).Where( t => t.Length > 0 ).Select( Condition ).ToList();
 		if ( fromHand )
 			lead = lead.Length == 0 ? "While this card is in your hand" : $"While this card is in your hand, {LowerWhen( lead )}";
