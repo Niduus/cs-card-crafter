@@ -949,6 +949,29 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Name families share a name (Niduus 2026-12-11, game v0.8.326): the leading word or one-word stem several card
+	/// names start with ("Tri-", "Conver", "Tempest") counts, quoted anywhere or not; articles and Masteries don't.
+	/// </summary>
+	[Fact]
+	public void NameFamiliesShareAName()
+	{
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		var before = ChaosSpells.Rules.FusionRecipe.HostPool;
+		ChaosSpells.Rules.FusionRecipe.HostPool = () => cards;
+		try { Check(); } finally { ChaosSpells.Rules.FusionRecipe.HostPool = before; }
+		void Check()
+		{
+		CardDefinition Named( string name ) => cards.First( c => c.Name == name );
+		Assert.Contains( "Tri-", ChaosSpells.Rules.SharedNames.Families );
+		Assert.Contains( "Conver", ChaosSpells.Rules.SharedNames.Families );
+		Assert.DoesNotContain( "The", ChaosSpells.Rules.SharedNames.Families );
+		Assert.True( ChaosSpells.Rules.SharedNames.Share( Named( "Converblade" ), Named( "Converaura" ) ) );
+		Assert.True( ChaosSpells.Rules.SharedNames.Share( Named( "Tri-Fire Trap" ), Named( "Tri-Ice Blade" ) ) );
+		Assert.False( ChaosSpells.Rules.SharedNames.Share( Named( "Tri-Fire Trap" ), Named( "Converaura" ) ) );
+		}
+	}
+
+	/// <summary>
 	/// The gap cards (Niduus 2026-12-09, game v0.8.316): every line is written from its blocks, the Mastery Quick Casts
 	/// lead with their gate ("If your Mastery is Ice: When ..., you can reveal this card ..."), and the new blocks are general.
 	/// </summary>
