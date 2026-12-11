@@ -877,6 +877,29 @@ public class CardFileTests
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_GainLightOfChosen" ).Params, p => p.Key == "Temporary" );
 	}
 	/// <summary>
+	/// Selfish World and Selfless World (Niduus 2026-12-11, game v0.8.342): every Selfish World Voids itself once its negate
+	/// lands, and Selfless World negates any card, puts it on the bottom of its owner's Deck and gains half its Light cost.
+	/// </summary>
+	[Fact]
+	public void SelfishWorldsVoidThemselves()
+	{
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		foreach ( var card in cards.Where( c => c.Name.StartsWith( "Selfish World" ) || c.Name == "Selfless World" ) )
+		{
+			// The three Selfish Worlds keep their typed group words ("Elemental"); the writer still ends with the self-Void.
+			foreach ( var effect in card.Effects.Where( e => e.HasOperations && e.Section == ChaosSpells.Cards.EffectSection.Hand ) )
+				Assert.EndsWith( card.Name == "Selfless World" ? effect.Text : ": Negate that activation, and if you do, Void this card.", CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+			Assert.Contains( "and if you do, ", card.Description );
+			Assert.Contains( "Void this card", card.Description );
+		}
+		var selfless = cards.First( c => c.Name == "Selfless World" );
+		Assert.Contains( "{BEG}This card is also a \"Selfish World\" card.{END}", selfless.Description );
+		Assert.Contains( "{BEG}When an enemy activates a card, you can reveal this card: Negate that activation, and if you do, put that card on the bottom of its owner's Deck, Void this card, and you gain Light Mana equal to half of that card's listed Light Mana cost (rounded down).{END}", selfless.Description );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_NegateResponseTrigger" ).Params, p => p.Key == "Self" );
+		Assert.Contains( "Bottom of Deck", ChaosSpells.Rules.BlockRegistry.Get( "OP_NegateResponseTrigger" ).Params.First( p => p.Key == "Dispose" ).Choices );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_GainLightOfAnswered" ).Params, p => p.Key == "Percent" );
+	}
+	/// <summary>
 	/// Tyirius, the Banished Tyrant (Niduus 2026-12-07, game v0.8.281): every line is written by the writer from its blocks,
 	/// and the new blanks are in the crafter (enemy has more Damage cards, enemy Casts, Void answers, joined Choose one).
 	/// </summary>

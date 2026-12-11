@@ -558,15 +558,22 @@ public static class EffectWriter
 		// "If your Mastery is Ice: When an enemy declares Combat against you, you can reveal this card and tribute 1 of your
 		// Shields: Freeze that card for 1 round." (the Mastery Quick Casts, game v0.8.316): a Quick Cast's Mastery gate
 		// leads, and it answers by being revealed. An every-N-turns wait prints in the limit line instead.
+		// Without a Mastery gate it reads the same, minus the gate (Selfless World, game v0.8.342): "When an enemy
+		// activates a card, you can reveal this card: Negate that activation, ...". Only when the wait is a family's
+		// shared one that the limit line prints ("only once every 3 of your turns"), so other Quick Casts read as before.
+		var gateless = ifs.All( op => op.Op != "OP_IfMastery" ) && ifs.Any( op => op.Op == "OP_TurnSpacing" ) && Spacing( card ).Length == 0
+			&& card.Effects.Any( e => e.Section == EffectSection.ImportantTag && e.Text.Contains( "only once every", StringComparison.Ordinal ) );
 		if ( response && card.IsQuickCast && effect.Section == EffectSection.Hand && EffectEngine.ResponseFrom( effect ) == "Hand"
-			&& ifs.FirstOrDefault( op => op.Op == "OP_IfMastery" ) is { } gate )
+			&& (ifs.FirstOrDefault( op => op.Op == "OP_IfMastery" ) is not null || gateless) )
 		{
+			var gate = ifs.FirstOrDefault( op => op.Op == "OP_IfMastery" );
 			var others = ifs.Where( op => op != gate && op.Op != "OP_TurnSpacing" ).Select( OracleText.Of ).Where( t => t.Length > 0 ).ToList();
 			var trigger = OracleText.Capitalize( string.Join( ", ", others.Prepend( lead ).Where( t => t.Length > 0 ) ) );
 			var pay = costs.Count == 0 ? "" : " and " + string.Join( " and ", costs.Select( OracleText.Continue ).Select( c => c.Length > 0 ? char.ToLowerInvariant( c[0] ) + c[1..] : c ) );
 			var does = Chain( effect.Then, first: true ).TrimStart( ',', ' ' );
 			var stays = Sentences( effect.Always );
-			return Finish( $"{OracleText.Capitalize( OracleText.Of( gate ) )}: {trigger}, you can reveal this card{pay}: {AfterColon( does )}" ) + (stays.Length > 0 ? " " + stays : "");
+			var gateHead = gate is null ? "" : OracleText.Capitalize( OracleText.Of( gate ) ) + ": ";
+			return Finish( $"{gateHead}{trigger}, you can reveal this card{pay}: {AfterColon( does )}" ) + (stays.Length > 0 ? " " + stays : "");
 		}
 		// The card's own every-N-rounds wait prints in its limit line ("..., and only once every 3 of your rounds"), not
 		// as a lead (A Pact with The Lady of Death, a Cast card with "once every 3 of your rounds", game v0.8.324).
@@ -943,6 +950,17 @@ public static class EffectWriter
 				|| parts[i].StartsWith( "and if it is destroyed or tributed", StringComparison.Ordinal )) )
 			{
 				text += ", " + parts[i];
+				joined++;
+				continue;
+			}
+			// "Negate that activation, and if you do, put that card on the bottom of its owner's Deck, Void this card, and you
+			// gain Light Mana equal to half of that card's listed Light Mana cost" (Selfless World, game v0.8.342): what an
+			// "and if you do" negate gets reads on as one list, not after a "then".
+			if ( i > 0 && parts[i].StartsWith( "you gain Light Mana equal to", StringComparison.Ordinal ) && parts[i].Contains( "that card's listed", StringComparison.Ordinal )
+				&& text.Contains( "and if you do", StringComparison.Ordinal ) )
+			{
+				const string self = ", and Void this card";
+				text = text.EndsWith( self, StringComparison.Ordinal ) ? text[..^self.Length] + ", Void this card, and " + parts[i] : text + ", and " + parts[i];
 				joined++;
 				continue;
 			}
