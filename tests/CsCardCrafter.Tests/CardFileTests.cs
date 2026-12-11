@@ -932,6 +932,23 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Last Wishes from Beyond (Niduus 2026-12-11, game v0.8.325): the reveal COST, the shared-name draw (copies of the
+	/// revealed card left out) and the shared-name lock write the card's text, and the new blanks are in the crafter.
+	/// </summary>
+	[Fact]
+	public void LastWishesFromBeyondWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Last Wishes from Beyond" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ).Replace( "}\n{", "}{" ) );
+		Assert.Contains( "You can only activate this card once per turn, and only once every 6 of your rounds.", card.Description );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_CostRevealFromHand" ) );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_SelectAndDraw" ).Params, p => p.Key == "SharesRevealed" );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_LockToNamesThisTurn" ).Params, p => p.Key == "OfRevealed" );
+	}
+
+	/// <summary>
 	/// The gap cards (Niduus 2026-12-09, game v0.8.316): every line is written from its blocks, the Mastery Quick Casts
 	/// lead with their gate ("If your Mastery is Ice: When ..., you can reveal this card ..."), and the new blocks are general.
 	/// </summary>
