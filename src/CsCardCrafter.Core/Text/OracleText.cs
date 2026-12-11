@@ -234,6 +234,10 @@ public static class OracleText
 		// "... from your Deck that shares a Mastery with the Voided card" (Amblawhale, game v0.8.148).
 		if ( block.Value( op, "SharesVoided" ) == "true" )
 			main += " that shares a Mastery with the Voided card";
+		// "... from your Deck that shares a name with the revealed card (Excluding copies of the revealed card)" (Last Wishes
+		// from Beyond, game v0.8.325): copies of the card the COST revealed never fit.
+		if ( block.Value( op, "SharesRevealed" ) == "true" )
+			main += " that shares a name with the revealed card (Excluding copies of the revealed card)";
 		// Ymir the Unsanctioned Ruler (game v0.8.110): '; if you have none, Void this card'.
 		if ( block.Value( op, "IfNone" ) == "Void this card" )
 			main += "; if you have none, Void this card";
