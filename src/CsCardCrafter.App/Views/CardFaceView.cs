@@ -150,7 +150,32 @@ public sealed class CardFaceView : Control
 		}
 		// The game's emblem, the Spirit yin-yang, centred in the footer of every card, Spirit cards included (Niduus
 		// 2026-12-11: "the spirit icon is the icon of the game in all forms, have it front and centered").
-		DrawContain( ctx, Images.Get( SpiritIcon ), Box( 46.85, 95.32, 6.3, 4.52 ) );
+		DrawGameEmblem( ctx, Box( 46.85, 95.32, 6.3, 4.52 ) );
+	}
+
+	/// <summary>
+	/// The game's emblem in its rim, as in the game (Niduus 2026-12-11, look C): a soft Spirit-blue glow, a dark disc in a
+	/// thin silver ring, and the Spirit yin-yang inside.
+	/// </summary>
+	static void DrawGameEmblem( DrawingContext ctx, Rect rect )
+	{
+		var centre = rect.Center;
+		var radius = Math.Min( rect.Width, rect.Height ) / 2;
+		var ring = Math.Max( 1, BaseWidth * 0.0045 );
+		var glow = BaseWidth * 0.022;
+		var halo = new RadialGradientBrush
+		{
+			GradientStops =
+			{
+				new GradientStop( Color.FromArgb( 190, 150, 230, 255 ), radius / (radius + glow) ),
+				new GradientStop( Color.FromArgb( 0, 150, 230, 255 ), 1 ),
+			},
+		};
+		ctx.DrawEllipse( halo, null, centre, radius + glow, radius + glow );
+		ctx.DrawEllipse( new SolidColorBrush( Color.FromRgb( 8, 12, 20 ) ), new Pen( new SolidColorBrush( Color.FromRgb( 230, 238, 247 ) ), ring ),
+			centre, radius - ring / 2, radius - ring / 2 );
+		var inner = radius * 0.88;
+		DrawContain( ctx, Images.Get( SpiritIcon ), new Rect( centre.X - inner, centre.Y - inner, inner * 2, inner * 2 ) );
 	}
 
 	/// <summary>The parchment banner over its dark ragged shadow, and the name squeezed sideways to fit it.</summary>
