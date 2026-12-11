@@ -63,4 +63,4 @@ pictures keep them. Only one picture job runs on the graphics card at a time (`g
 - `src/CsArtMaker.App`: the window app (built in code, no XAML). `src/CsArtMaker.Mcp`: the helper exe.
 - `tests/CsArtMaker.Tests`: `dotnet test`. Engine scripts can be checked with `sd-cli -M dgl --script x.dgl --check`.
 - `tools/ArtScreenshots`: renders the app headless (`output home game` arguments).
-- Version: `src/ArtMaker.props`. Bumping it on main publishes a release (`.github/workflows/art-release.yml`).
+- Version: `src/ArtMaker.props`. Errors are written to `crash.log` in the Art Maker folder and shown in a window. Bumping it on main publishes a release (`.github/workflows/art-release.yml`).

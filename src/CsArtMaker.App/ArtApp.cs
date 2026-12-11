@@ -17,6 +17,7 @@ public sealed class ArtApp : Application
 
 	public override void OnFrameworkInitializationCompleted()
 	{
+		Crash.WatchUiThread();
 		if ( ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop )
 			desktop.MainWindow = new MainWindow( ArtHome.Open() );
 		base.OnFrameworkInitializationCompleted();

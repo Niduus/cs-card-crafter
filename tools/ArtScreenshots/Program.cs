@@ -73,3 +73,16 @@ var list = main.GetVisualDescendants().OfType<ListBox>().First(); list.SelectedI
 Save( main, "art-characters" );
 tabs.SelectedIndex = 2;
 Save( main, "art-setup" );
+
+// Regression (0.1.0 closed on "Download everything"): progress reported from a background thread must not touch
+// controls there. Press the button (downloads fail in the cloud, which is fine) and report from a worker thread.
+var status = new TextBlock();
+var report = new UiProgress<string>( s => status.Text = s );
+Task.Run( () => report.Report( "from a worker" ) ).Wait();
+Pump();
+Console.WriteLine( $"worker progress: {status.Text}" );
+var setup = main.GetVisualDescendants().OfType<SetupTab>().First();
+setup.GetVisualDescendants().OfType<Button>().First( b => (b.Content as string) == "Download everything" ).RaiseEvent( new Avalonia.Interactivity.RoutedEventArgs( Button.ClickEvent ) );
+for ( var i = 0; i < 100; i++ ) { Thread.Sleep( 100 ); Pump(); }
+Console.WriteLine( "after Download everything: " + string.Join( " | ", setup.GetVisualDescendants().OfType<TextBlock>().Select( t => t.Text ).Where( t => t is not null && (t.Contains( "fail" ) || t.Contains( "..." ) || t.Contains( "%" )) ).Take( 3 ) ) );
+Console.WriteLine( "still running" );

@@ -170,6 +170,7 @@ public sealed class SetupTab : ScrollViewer
 		{
 			_status.Text = $"{what} failed: {e.Message}";
 			Home.Log( what + ": " + e );
+			Crash.Report( what, e );
 		}
 		finally
 		{
@@ -181,7 +182,7 @@ public sealed class SetupTab : ScrollViewer
 		}
 	}
 
-	IProgress<DownloadProgress> DownloadProgress() => new Progress<DownloadProgress>( p =>
+	IProgress<DownloadProgress> DownloadProgress() => new UiProgress<DownloadProgress>( p =>
 	{
 		_progress.Value = p.Fraction;
 		_status.Text = p.ToString();
@@ -219,7 +220,7 @@ public sealed class SetupTab : ScrollViewer
 
 	async Task<string> TestSpeed( CancellationToken cancel )
 	{
-		var progress = new Progress<EngineProgress>( p =>
+		var progress = new UiProgress<EngineProgress>( p =>
 		{
 			if ( p.Steps > 0 )
 			{
