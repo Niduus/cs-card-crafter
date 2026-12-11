@@ -49,6 +49,18 @@ public sealed class GenerateJob
 	/// <summary>Output file pattern with one %03d, e.g. ".../jobs/abc/%03d.png" (written 000, 001... in seed order).</summary>
 	public string OutputPattern { get; set; } = "";
 
+	/// <summary>Detail pass: repaint each of these same-size tiles at Strength (instead of one picture per seed).</summary>
+	public List<string> TileInputs { get; set; } = new();
+	/// <summary>With TileInputs: guide each tile by itself (ControlNet Tile) so shapes hold at higher strength.</summary>
+	public bool TileGuide { get; set; }
+	public double TileGuideStrength { get; set; } = 0.6;
+
+	/// <summary>Attention kernel for the painting model: "auto", "flash" (less memory) or "off".</summary>
+	public string Attention { get; set; } = "auto";
+
+	/// <summary>How many pictures the run saves.</summary>
+	public int ImageCount => TileInputs.Count > 0 ? TileInputs.Count : Seeds.Count;
+
 	/// <summary>Brings the job into a shape the engine accepts (sizes on the 8 pixel grid, draft settings).</summary>
 	public void Normalize()
 	{
@@ -66,6 +78,8 @@ public sealed class GenerateJob
 		}
 		if ( string.IsNullOrEmpty( MaskImage ) == false && string.IsNullOrEmpty( InitImage ) )
 			throw new ArgumentException( "A mask needs a start picture to repaint." );
+		if ( TileInputs.Count > 0 && (Guide != GuideKind.None || References.Count > 0 || !string.IsNullOrEmpty( MaskImage )) )
+			throw new ArgumentException( "A detail pass takes no guide, references or mask." );
 		if ( Guide != GuideKind.None && string.IsNullOrEmpty( GuideImage ) )
 			throw new ArgumentException( "A guide needs a guide picture." );
 	}

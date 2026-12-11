@@ -16,6 +16,8 @@ public static class DglWriter
 	public static string Write( GenerateJob job, ArtHome home )
 	{
 		job.Normalize();
+		if ( job.TileInputs.Count > 0 )
+			return WriteTiles( job, home );
 		var s = new StringBuilder();
 		s.AppendLine( "# version: 0.0.0" );
 		s.AppendLine( "# Written by CS Art Maker" );
@@ -107,19 +109,7 @@ public static class DglWriter
 		s.AppendLine();
 
 		s.AppendLine( "fn main() {" );
-		s.AppendLine( "    base_unet = load_unet(weights, family = \"sd1\")" );
-		s.AppendLine( "    base_text = load_text_encoder(weights, family = \"sd1\")" );
-		s.AppendLine( "    vae = load_vae(weights, family = \"sd1\")" );
-		var unet = "base_unet";
-		var text = "base_text";
-		for ( var i = 0; i < loras.Count; i++ )
-		{
-			s.AppendLine( $"    lora_{i} = load_lora(lora_{i}_path)" );
-			s.AppendLine( $"    unet_{i} = apply_lora({unet}, lora_{i}, weight = lora_{i}_weight)" );
-			s.AppendLine( $"    text_{i} = apply_lora({text}, lora_{i}, weight = lora_{i}_weight)" );
-			unet = $"unet_{i}";
-			text = $"text_{i}";
-		}
+		var (unet, text) = LoadModels( s, job, loras );
 
 		s.AppendLine( $"    positive_0 = encode_prompt({text}, prompt, width = width, height = height)" );
 		s.AppendLine( $"    negative_0 = encode_prompt({text}, negative_prompt, width = width, height = height)" );
@@ -189,6 +179,131 @@ public static class DglWriter
 		return s.ToString();
 	}
 
+	/// <summary>Loads the painting model, text reader and VAE, and applies the LoRAs. Returns the names to use.</summary>
+	static (string Unet, string Text) LoadModels( StringBuilder s, GenerateJob job, List<LoraUse> loras )
+	{
+		var attention = job.Attention is "flash" or "off" ? $", attn_type = \"{job.Attention}\"" : "";
+		s.AppendLine( $"    base_unet = load_unet(weights, family = \"sd1\"{attention})" );
+		s.AppendLine( "    base_text = load_text_encoder(weights, family = \"sd1\")" );
+		s.AppendLine( "    vae = load_vae(weights, family = \"sd1\")" );
+		var unet = "base_unet";
+		var text = "base_text";
+		for ( var i = 0; i < loras.Count; i++ )
+		{
+			s.AppendLine( $"    lora_{i} = load_lora(lora_{i}_path)" );
+			s.AppendLine( $"    unet_{i} = apply_lora({unet}, lora_{i}, weight = lora_{i}_weight)" );
+			s.AppendLine( $"    text_{i} = apply_lora({text}, lora_{i}, weight = lora_{i}_weight)" );
+			unet = $"unet_{i}";
+			text = $"text_{i}";
+		}
+		return (unet, text);
+	}
+
+	/// <summary>
+	/// A detail pass: every tile (same size) is encoded, lightly re-noised to Strength, repainted and saved in
+	/// order (000.png, 001.png...). With TileGuide each tile also guides itself (ControlNet Tile).
+	/// </summary>
+	static string WriteTiles( GenerateJob job, ArtHome home )
+	{
+		var s = new StringBuilder();
+		s.AppendLine( "# version: 0.0.0" );
+		s.AppendLine( "# Written by CS Art Maker (detail pass)" );
+		s.AppendLine();
+		s.AppendLine( "var {" );
+		Var( s, "weights", ModelCatalog.PathOf( home, ModelCatalog.Checkpoint ) );
+		Var( s, "prompt", job.Prompt );
+		Var( s, "negative_prompt", job.NegativePrompt );
+		Var( s, "output_path", job.OutputPattern );
+		Var( s, "width", job.Width );
+		Var( s, "height", job.Height );
+		Var( s, "steps", job.Steps );
+		Var( s, "cfg_scale", job.Cfg );
+		Var( s, "method", job.Sampler );
+		Var( s, "scheduler", job.Scheduler );
+		Var( s, "strength", job.Strength );
+		Var( s, "seed", (int)(job.Seeds[0] % int.MaxValue) );
+		s.AppendLine( "    tiles = [" + string.Join( ", ", job.TileInputs.Select( t => JsonSerializer.Serialize( t ) ) ) + "]" );
+		if ( job.TileGuide )
+		{
+			Var( s, "control_path", ModelCatalog.PathOf( home, ModelCatalog.ControlTile ) );
+			Var( s, "guide_strength", job.TileGuideStrength );
+		}
+		var loras = AllLoras( job, home );
+		for ( var i = 0; i < loras.Count; i++ )
+		{
+			Var( s, $"lora_{i}_path", loras[i].Path );
+			Var( s, $"lora_{i}_weight", loras[i].Weight );
+		}
+		s.AppendLine( "}" );
+		s.AppendLine();
+		s.AppendLine( """
+			fn slice_sigmas_by_strength(sigmas, strength) {
+			    steps = tensor::numel(sigmas) - 1
+			    retained = math::min(math::floor(steps * strength) + 1, steps)
+			    return sigmas[steps - retained:]
+			}
+			""" );
+		s.AppendLine();
+		var guided = job.TileGuide;
+		s.AppendLine( guided
+			? "fn tile_one(tile_path, unet, positive, negative, control, guide_strength, cfg_scale, vae, method, scheduler, steps, strength, seed, output_path) {"
+			: "fn tile_one(tile_path, guided, vae, method, scheduler, steps, strength, seed, output_path) {" );
+		s.AppendLine( "    source = image::to_f32(image::load(tile_path, channels = 3), channels = 3)" );
+		if ( guided )
+		{
+			s.AppendLine( "    positive_c = controlnet::apply(positive, control, source, strength = guide_strength)" );
+			s.AppendLine( "    negative_c = controlnet::apply(negative, control, source, strength = guide_strength)" );
+			s.AppendLine( "    guided = cfg(predictor(unet, positive_c, prediction = \"eps\"), predictor(unet, negative_c, prediction = \"eps\"), scale = cfg_scale)" );
+		}
+		s.AppendLine( "    rng = make_rng(\"cuda\", seed = seed)" );
+		s.AppendLine( "    base = vae_to_unet_latents(vae, vae_encode(vae, source, rng = rng))" );
+		s.AppendLine( "    sigmas = slice_sigmas_by_strength(make_sigmas(guided, latent = base, scheduler = scheduler, steps = steps), strength)" );
+		s.AppendLine( "    start = add_noise(guided, base, tensor::randn_like(base, rng = rng), sigma = sigmas[0])" );
+		s.AppendLine( "    latent = sample(start, sigmas, predict = guided, method = method, rng = rng)" );
+		s.AppendLine( "    image = vae_decode(vae, unet_to_vae_latents(vae, latent))" );
+		s.AppendLine( "    return image::save(output_path, image)" );
+		s.AppendLine( "}" );
+		s.AppendLine();
+		s.AppendLine( "fn main() {" );
+		var (unet, text) = LoadModels( s, job, loras );
+		s.AppendLine( $"    positive = encode_prompt({text}, prompt, width = width, height = height)" );
+		s.AppendLine( $"    negative = encode_prompt({text}, negative_prompt, width = width, height = height)" );
+		if ( guided )
+		{
+			s.AppendLine( "    control = controlnet::load(control_path, family = \"sd1\")" );
+			s.AppendLine( $"    paths = map(tiles, process = tile_one, unet = {unet}, positive = positive, negative = negative, control = control, guide_strength = guide_strength, cfg_scale = cfg_scale, vae = vae, method = method, scheduler = scheduler, steps = steps, strength = strength, seed = seed, output_path = output_path)" );
+		}
+		else
+		{
+			s.AppendLine( $"    guided = cfg(predictor({unet}, positive, prediction = \"eps\"), predictor({unet}, negative, prediction = \"eps\"), scale = cfg_scale)" );
+			s.AppendLine( "    paths = map(tiles, process = tile_one, guided = guided, vae = vae, method = method, scheduler = scheduler, steps = steps, strength = strength, seed = seed, output_path = output_path)" );
+		}
+		s.AppendLine( "    return {output_path = paths}" );
+		s.AppendLine( "}" );
+		return s.ToString();
+	}
+
+	/// <summary>Enlarges one picture with the ESRGAN upscaler (4x), saved as 000.png.</summary>
+	public static string WriteUpscale( string input, string outputPattern, ArtHome home )
+	{
+		var s = new StringBuilder();
+		s.AppendLine( "# version: 0.0.0" );
+		s.AppendLine( "# Written by CS Art Maker (enlarge)" );
+		s.AppendLine();
+		s.AppendLine( "var {" );
+		Var( s, "input_path", input );
+		Var( s, "upscaler_path", ModelCatalog.PathOf( home, ModelCatalog.Esrgan ) );
+		Var( s, "output_path", outputPattern );
+		s.AppendLine( "}" );
+		s.AppendLine();
+		s.AppendLine( "fn main() {" );
+		s.AppendLine( "    upscaler = load_upscaler(upscaler_path)" );
+		s.AppendLine( "    enlarged = upscale(upscaler, image::load(input_path, channels = 3))" );
+		s.AppendLine( "    return {output_path = image::save(output_path, enlarged)}" );
+		s.AppendLine( "}" );
+		return s.ToString();
+	}
+
 	/// <summary>The draft mode's LCM add-on joins the job's own LoRAs.</summary>
 	static List<LoraUse> AllLoras( GenerateJob job, ArtHome home )
 	{
@@ -211,6 +326,8 @@ public static class DglWriter
 		}
 		if ( job.Guide != GuideKind.None )
 			ids.Add( ModelCatalog.ControlFor( job.Guide ) );
+		if ( job.TileInputs.Count > 0 && job.TileGuide )
+			ids.Add( ModelCatalog.ControlTile );
 		return ids.Where( id => !ModelCatalog.IsInstalled( home, id ) ).Select( ModelCatalog.Get ).ToList();
 	}
 

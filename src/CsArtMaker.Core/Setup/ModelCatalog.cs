@@ -25,6 +25,8 @@ public static class ModelCatalog
 	public const string ControlPose = "control-pose";
 	public const string ControlScribble = "control-scribble";
 	public const string ControlCanny = "control-canny";
+	public const string Esrgan = "esrgan";
+	public const string ControlTile = "control-tile";
 
 	public static readonly IReadOnlyList<ModelItem> All = new[]
 	{
@@ -50,6 +52,12 @@ public static class ModelCatalog
 		new ModelItem( ControlCanny, "Outline guide (ControlNet Canny)", "Keeps the outlines of an existing picture (redraw in a new style).",
 			"controlnet/control_v11p_sd15_canny_fp16.safetensors", 723_000_000, false,
 			"https://huggingface.co/comfyanonymous/ControlNet-v1-1_fp16_safetensors/resolve/main/control_v11p_sd15_canny_fp16.safetensors" ),
+		new ModelItem( Esrgan, "Sharp enlarger (Real-ESRGAN x4)", "Enlarges finished pictures with crisp edges before the detail pass.",
+			"upscalers/RealESRGAN_x4plus.pth", 67_000_000, false,
+			"https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth" ),
+		new ModelItem( ControlTile, "Detail guide (ControlNet Tile)", "Keeps shapes while the detail pass repaints, so it can add more detail.",
+			"controlnet/control_v11f1e_sd15_tile_fp16.safetensors", 723_000_000, false,
+			"https://huggingface.co/comfyanonymous/ControlNet-v1-1_fp16_safetensors/resolve/main/control_v11f1e_sd15_tile_fp16.safetensors" ),
 	};
 
 	public static ModelItem Get( string id ) => All.First( m => m.Id == id );

@@ -204,3 +204,57 @@ public class HelperTests
 		Assert.Contains( "Nyxara", replies[3]["result"]!.ToJsonString() );
 	}
 }
+
+public class FinishingTests
+{
+	[Fact]
+	public void TilesCoverThePictureWithEqualSizes()
+	{
+		var boxes = Tiles.Boxes( 1536, 1056, 768, 128 );
+		Assert.All( boxes, b => { Assert.Equal( 768, b.Width ); Assert.Equal( 768, b.Height ); } );
+		Assert.Contains( boxes, b => b.X + b.Width == 1536 && b.Y + b.Height == 1056 );
+		Assert.Equal( 6, boxes.Count );
+		var small = Tiles.Boxes( 704, 488, 768, 128 );
+		Assert.Single( small );
+		Assert.Equal( 704, small[0].Width );
+	}
+
+	[Fact]
+	public void BlendingUnchangedTilesKeepsThePicture()
+	{
+		using var picture = Pictures.Blank( 300, 200, new SKColor( 40, 120, 200 ) );
+		var boxes = Tiles.Boxes( 300, 200, 160, 48 );
+		var tiles = boxes.Select( b => Pictures.Crop( picture, b ) ).ToList();
+		using var result = Tiles.Blend( picture, boxes, tiles, 48 );
+		Assert.Equal( new SKColor( 40, 120, 200 ), result.GetPixel( 150, 100 ) );
+		Assert.Equal( new SKColor( 40, 120, 200 ), result.GetPixel( 0, 0 ) );
+		foreach ( var t in tiles ) t.Dispose();
+	}
+
+	[Fact]
+	public void HighDetailIsTheDefaultAndReachesCardArtSize()
+	{
+		using var t = new TempHome();
+		var q = ArtSettings.Load( t.Home ).Quality;
+		Assert.Equal( QualitySettings.HighDetail, q.Name );
+		var (w, h) = q.SizeFor( "card" );
+		Assert.Equal( 768, w );
+		Assert.True( w * q.Scale >= 1536 );
+		Assert.True( q.FinishNew );
+		Assert.True( QualitySettings.Preset( QualitySettings.Maximum ).EstimateSeconds( 60 ) > q.EstimateSeconds( 60 ) );
+	}
+
+	[Fact]
+	public void DetailPassScriptRepaintsEveryTile()
+	{
+		using var t = new TempHome();
+		var job = new GenerateJob { Prompt = "p", TileInputs = new() { "a.png", "b.png" }, TileGuide = true, Width = 768, Height = 768, Strength = 0.35, Attention = "flash" };
+		var script = DglWriter.Write( job, t.Home );
+		Assert.Contains( "tiles = [\"a.png\", \"b.png\"]", script );
+		Assert.Contains( "map(tiles", script );
+		Assert.Contains( "control_v11f1e_sd15_tile", script );
+		Assert.Contains( "attn_type = \"flash\"", script );
+		Assert.Equal( 2, job.ImageCount );
+		Assert.Contains( ModelCatalog.ControlTile, DglWriter.Missing( job, t.Home ).Select( m => m.Id ) );
+	}
+}

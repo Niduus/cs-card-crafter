@@ -61,6 +61,12 @@ var tile = create.GetVisualDescendants().OfType<Button>().FirstOrDefault( b => b
 tile?.RaiseEvent( new Avalonia.Interactivity.RoutedEventArgs( Button.ClickEvent ) );
 var description = create.GetVisualDescendants().OfType<TextBox>().First();
 description.Text = "Luminous fighting Sin in a ruined cathedral, Sin wins";
+// Add two characters with the dropdown.
+var add = create.GetVisualDescendants().OfType<ComboBox>().First( c => c.PlaceholderText == "Add a character..." );
+add.SelectedItem = "Luminous the Curious";
+Pump();
+add.SelectedItem = "Sin";
+Pump();
 Save( main, "art-create-picked" );
 var picture = create.GetVisualDescendants().OfType<PictureView>().First();
 create.GetVisualDescendants().OfType<ToggleButton>().First( t => (t.Content as string) == "Card frame" ).RaiseEvent( new Avalonia.Interactivity.RoutedEventArgs( Button.ClickEvent ) );
@@ -72,6 +78,8 @@ tabs.SelectedIndex = 1;
 var list = main.GetVisualDescendants().OfType<ListBox>().First(); list.SelectedIndex = 1;
 Save( main, "art-characters" );
 tabs.SelectedIndex = 2;
+Save( main, "art-settings" );
+tabs.SelectedIndex = 3;
 Save( main, "art-setup" );
 
 // Regression (0.1.0 closed on "Download everything"): progress reported from a background thread must not touch

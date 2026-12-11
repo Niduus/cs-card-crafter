@@ -25,12 +25,16 @@ public sealed class CreateTab : Grid
 	// What to make
 	readonly TextBox _description = Ui.Box( "Describe the picture, e.g. Luminous fighting Sin in a ruined cathedral, Sin wins", true, 110 );
 	readonly ComboBox _mastery = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+	readonly ComboBox _addCharacter = new() { PlaceholderText = "Add a character...", HorizontalAlignment = HorizontalAlignment.Stretch };
 	readonly WrapPanel _cast = new();
+	readonly List<string> _picked = new();
 	readonly TextBlock _castHint = Ui.Hint( "" );
 	readonly ComboBox _shape = new() { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = new[] { "card", "square", "portrait", "wide" }, SelectedIndex = 0 };
 	readonly NumericUpDown _count = new() { Minimum = 1, Maximum = 4, Value = 2, Increment = 1, FormatString = "0" };
 	readonly TextBox _seed = Ui.Box( "random" );
-	readonly CheckBox _draft = new() { Content = "Fast draft (needs the LCM download)" };
+	readonly CheckBox _draft = new() { Content = "Fast draft (rough, needs the LCM download)" };
+	readonly CheckBox _finish = new() { Content = "Finish (enlarge + add detail)" };
+	readonly TextBlock _qualityHint = Ui.Hint( "" );
 	readonly TextBox _avoid = Ui.Box( "Things to keep out, e.g. helmet, blue" );
 	readonly TextBlock _startFrom = Ui.Hint( "None" );
 	readonly Slider _strength = new() { Minimum = 0.2, Maximum = 0.95, Value = 0.6 };
@@ -70,6 +74,18 @@ public sealed class CreateTab : Grid
 		_mastery.ItemsSource = MasteryStyles.All.Select( m => m.Name ).ToList();
 		_mastery.SelectedIndex = 0;
 		_description.TextChanged += ( _, _ ) => ShowCastHint();
+		_addCharacter.SelectionChanged += ( _, _ ) =>
+		{
+			if ( _addCharacter.SelectedItem is string name )
+			{
+				if ( !_picked.Contains( name ) )
+					_picked.Add( name );
+				_addCharacter.SelectedItem = null;
+				ShowPicked();
+			}
+		};
+		_draft.IsCheckedChanged += ( _, _ ) => ShowQuality();
+		_finish.IsCheckedChanged += ( _, _ ) => ShowQuality();
 
 		_make = Ui.Button( "Make", () => _ = MakeNew() );
 		_make.Classes.Add( "accent" );
@@ -81,7 +97,8 @@ public sealed class CreateTab : Grid
 		left.Children.Add( _description );
 		left.Children.Add( Ui.Labelled( "Mastery look", _mastery ) );
 		left.Children.Add( Ui.Heading( "Characters" ) );
-		left.Children.Add( Ui.Hint( "Leave all off to use the ones named in the description." ) );
+		left.Children.Add( Ui.Hint( "Add everyone in the scene. With none added, the ones named in the description are used." ) );
+		left.Children.Add( _addCharacter );
 		left.Children.Add( _cast );
 		left.Children.Add( _castHint );
 		left.Children.Add( _useRefs );
@@ -90,6 +107,8 @@ public sealed class CreateTab : Grid
 		left.Children.Add( Ui.Labelled( "Pictures", _count ) );
 		left.Children.Add( Ui.Labelled( "Seed", _seed ) );
 		left.Children.Add( _draft );
+		left.Children.Add( _finish );
+		left.Children.Add( _qualityHint );
 		left.Children.Add( Ui.Labelled( "Keep out", _avoid ) );
 		left.Children.Add( Ui.Heading( "Start from a picture (optional)" ) );
 		left.Children.Add( Ui.Row( Ui.Button( "Choose...", () => _ = PickStart() ), Ui.Button( "Clear", () => SetStart( null ) ) ) );
@@ -130,7 +149,7 @@ public sealed class CreateTab : Grid
 		actions.Children.Add( fixRow );
 		actions.Children.Add( Ui.Row(
 			Ui.Button( "Vary", () => _ = Rework( "vary" ), "Same idea, a little different." ),
-			Ui.Button( "Finish (bigger, sharper)", () => _ = Rework( "finish" ), "Redraws it 1.75x bigger with more detail." ),
+			Ui.Button( "Finish (bigger, more detail)", () => _ = Rework( "finish" ), "Enlarges it and repaints it tile by tile for detail, with the Settings tab's quality." ),
 			new Border { Width = 16 },
 			_card,
 			Ui.Button( "Use as card art", UseAsCardArt, "Crops to the card frame and sets it as the card's art in the game folder. The old art is backed up." ) ) );
@@ -152,20 +171,70 @@ public sealed class CreateTab : Grid
 		Grid.SetColumn( right, 2 );
 		Children.Add( right );
 
+		_shape.SelectionChanged += ( _, _ ) => ShowQuality();
 		ReloadCharacters();
 		ReloadCards();
 		ReloadGallery();
+		ReloadQuality();
 	}
 
 	// ---------------------------------------------------------------- lists
 
 	public void ReloadCharacters()
 	{
+		var names = Studio.Characters.All().Select( c => c.Name ).ToList();
+		_addCharacter.ItemsSource = names;
+		_picked.RemoveAll( n => !names.Contains( n ) );
+		ShowPicked();
+	}
+
+	/// <summary>Picks up the Settings tab's quality (finish on/off default) and shows what a run will make.</summary>
+	public void ReloadQuality()
+	{
+		_finish.IsChecked = Studio.Quality().FinishNew;
+		ShowQuality();
+	}
+
+	void ShowQuality()
+	{
+		var q = Studio.Quality();
+		var (w, h) = q.SizeFor( _shape.SelectedItem as string ?? "card" );
+		_finish.IsEnabled = _draft.IsChecked != true;
+		if ( _draft.IsChecked == true )
+			_qualityHint.Text = $"Draft: {w} x {h}, rough and fast.";
+		else if ( _finish.IsChecked == true )
+		{
+			var check = q.Copy();
+			check.FinishNew = true;
+			var minutes = check.EstimateSeconds( ArtSettings.Load( Studio.Home ).LastSecondsPerImage, _shape.SelectedItem as string ?? "card" ) / 60;
+			_qualityHint.Text = $"{q.Name}: {w} x {h} -> {(int)(w * q.Scale / 8) * 8} x {(int)(h * q.Scale / 8) * 8}, about {minutes:0.#} min per picture (Settings tab).";
+		}
+		else
+			_qualityHint.Text = $"{w} x {h}, not finished. Press Finish on the ones you like.";
+	}
+
+	void ShowPicked()
+	{
 		_cast.Children.Clear();
-		foreach ( var sheet in Studio.Characters.All() )
-			_cast.Children.Add( new ToggleButton { Content = sheet.Name, Tag = sheet.Name, Margin = new Thickness( 0, 2, 4, 2 ), FontSize = 12 } );
-		foreach ( ToggleButton t in _cast.Children )
-			t.IsCheckedChanged += ( _, _ ) => ShowCastHint();
+		foreach ( var name in _picked )
+		{
+			var n = name;
+			var remove = new Button { Content = "✕", Padding = new Thickness( 4, 0 ), FontSize = 11, Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center };
+			ToolTip.SetTip( remove, "Remove from the scene" );
+			remove.Click += ( _, _ ) =>
+			{
+				_picked.Remove( n );
+				ShowPicked();
+			};
+			_cast.Children.Add( new Border
+			{
+				Margin = new Thickness( 0, 4, 6, 0 ),
+				Padding = new Thickness( 8, 2, 2, 2 ),
+				CornerRadius = new CornerRadius( 10 ),
+				Background = new SolidColorBrush( Color.FromArgb( 70, 120, 140, 255 ) ),
+				Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { new TextBlock { Text = n, FontSize = 12, VerticalAlignment = VerticalAlignment.Center }, remove } },
+			} );
+		}
 		ShowCastHint();
 	}
 
@@ -213,7 +282,7 @@ public sealed class CreateTab : Grid
 		var picked = Picked();
 		if ( picked is not null )
 		{
-			_castHint.Text = "Using: " + string.Join( ", ", picked );
+			_castHint.Text = picked.Count > 1 ? $"{picked.Count} characters in this scene." : "";
 			return;
 		}
 		var found = PromptBuilder.Mentioned( _description.Text ?? "", Studio.Characters.All() ).Select( c => c.Name ).ToList();
@@ -223,8 +292,7 @@ public sealed class CreateTab : Grid
 	/// <summary>The characters toggled on, or null to find them in the description.</summary>
 	List<string> Picked()
 	{
-		var on = _cast.Children.OfType<ToggleButton>().Where( t => t.IsChecked == true ).Select( t => (string)t.Tag ).ToList();
-		return on.Count > 0 ? on : null;
+		return _picked.Count > 0 ? _picked.ToList() : null;
 	}
 
 	// ---------------------------------------------------------------- inputs
@@ -298,6 +366,7 @@ public sealed class CreateTab : Grid
 			GuideImage = guide == GuideKind.None ? null : _guidePath,
 			UseReferences = _useRefs.IsChecked == true,
 			Avoid = _avoid.Text ?? "",
+			Finish = _finish.IsChecked == true,
 		};
 		await Run( "Making", ( progress, cancel ) => Studio.Create( request, progress, cancel ) );
 	}
@@ -357,14 +426,15 @@ public sealed class CreateTab : Grid
 		_status.Text = what + "...";
 		var progress = new UiProgress<EngineProgress>( p =>
 		{
-			var images = p.Images > 1 ? $" (picture {Math.Max( 1, p.Image )} of {p.Images})" : "";
+			var label = string.IsNullOrWhiteSpace( p.Stage ) || p.Stage == "Painting" ? what : p.Stage;
+			var images = p.Images > 1 ? $" ({(p.Stage?.Contains( "detail", StringComparison.OrdinalIgnoreCase ) == true ? "tile" : "picture")} {Math.Max( 1, p.Image )} of {p.Images})" : "";
 			if ( p.Steps > 0 )
 			{
 				_progress.Value = (Math.Max( 0, p.Image - 1 ) + (double)p.Step / p.Steps) / Math.Max( 1, p.Images );
-				_status.Text = $"{what}: step {p.Step}/{p.Steps}{images}";
+				_status.Text = $"{label}: step {p.Step}/{p.Steps}{images}";
 			}
 			else if ( !string.IsNullOrWhiteSpace( p.Stage ) )
-				_status.Text = $"{what}: {p.Stage}{images}";
+				_status.Text = $"{label}{images}";
 		} );
 		try
 		{

@@ -38,6 +38,8 @@ public sealed class CreateRequest
 	public List<string> ExtraReferences { get; set; } = new();
 	public string Avoid { get; set; } = "";
 	public bool HouseStyle { get; set; } = true;
+	/// <summary>Finish (enlarge + detail passes) right away. Null = the Settings default; drafts never finish.</summary>
+	public bool? Finish { get; set; }
 	public string By { get; set; } = "Niduus";
 }
 
@@ -78,7 +80,10 @@ public sealed class ReworkRequest
 	public List<string> Characters { get; set; }
 	public double Strength { get; set; } = 0.45;
 	/// <summary>Finish only: how much bigger (1.5 .. 2).</summary>
-	public double Scale { get; set; } = 1.75;
+	/// <summary>finish: final size as a multiple of the picture. Null = the Settings value.</summary>
+	public double? Scale { get; set; }
+	/// <summary>finish: detail pass strength. Null = the Settings value.</summary>
+	public double? DetailStrength { get; set; }
 	public int Count { get; set; } = 1;
 	public long? Seed { get; set; }
 	public bool Draft { get; set; }
@@ -126,7 +131,8 @@ public sealed class Studio
 		var result = new StudioResult();
 		var cast = Cast( r.Description, r.Characters, result );
 		var built = PromptBuilder.Build( r.Description, r.Mastery, cast, StyleRules.Load( Home ), r.HouseStyle );
-		var (w, h) = Pictures.SizeFor( r.Shape );
+		var q = Quality();
+		var (w, h) = q.SizeFor( r.Shape );
 		var job = new GenerateJob
 		{
 			Prompt = built.Positive,
@@ -134,8 +140,11 @@ public sealed class Studio
 			Width = w,
 			Height = h,
 			Draft = r.Draft,
-			Steps = r.Steps ?? (r.Draft ? 6 : 28),
-			Cfg = r.Cfg ?? (r.Draft ? 1.5 : 7.0),
+			Steps = r.Steps ?? (r.Draft ? 6 : q.Steps),
+			Cfg = r.Cfg ?? (r.Draft ? 1.5 : q.Cfg),
+			Sampler = q.Sampler,
+			Scheduler = q.Scheduler,
+			Attention = q.Attention,
 			Seeds = Seeds( r.Seed, r.Count ),
 		};
 		if ( !string.IsNullOrWhiteSpace( r.StartFrom ) )
@@ -152,14 +161,158 @@ public sealed class Studio
 		AddReferences( job, cast, r.UseReferences, r.ReferenceStrength, r.ExtraReferences, result );
 		AddLoras( job, cast );
 
-		await Run( job, result, progress, cancel, ( file, seed ) => new ArtRecord
+		var finish = !r.Draft && (r.Finish ?? q.FinishNew);
+		await Run( job, result, finish ? Relabel( progress, "First picture" ) : progress, cancel, ( file, seed ) => new ArtRecord
 		{
 			Kind = string.IsNullOrWhiteSpace( r.StartFrom ) ? "create" : "vary",
 			Parent = r.StartFrom ?? "",
 			By = r.By,
 			Description = r.Description,
 		}, keepCharacters: cast.Select( c => c.Name ).ToList() );
+
+		if ( finish )
+		{
+			var bases = result.Records.ToList();
+			result.Records.Clear();
+			for ( var i = 0; i < bases.Count; i++ )
+			{
+				var label = bases.Count > 1 ? $"Finishing picture {i + 1} of {bases.Count}" : "Finishing";
+				result.Records.Add( await Enhance( bases[i], bases[i].Prompt, bases[i].NegativePrompt, q, q.Scale, job.Loras, r.By, Relabel( progress, label ), cancel, result ) );
+			}
+			result.Warnings.Add( $"First pictures (before finishing): {string.Join( ", ", bases.Select( b => b.Id ) )}" );
+		}
 		return result;
+	}
+
+	/// <summary>The quality settings in use (Settings tab), kept in safe ranges.</summary>
+	public QualitySettings Quality() => (ArtSettings.Load( Home ).Quality ?? QualitySettings.Preset( QualitySettings.HighDetail )).Clamped();
+
+	// ---------------------------------------------------------------- finishing
+
+	/// <summary>
+	/// Enlarges a picture (ESRGAN when installed) and repaints it tile by tile for detail, DetailPasses times.
+	/// Tiles keep each engine run small enough for an 8 GB card at any final size.
+	/// </summary>
+	public async Task<ArtRecord> Enhance( ArtRecord parent, string prompt, string negative, QualitySettings q, double scale, List<LoraUse> loras,
+		string by, IProgress<EngineProgress> progress, CancellationToken cancel, StudioResult result )
+	{
+		q = q.Clamped();
+		var started = DateTime.UtcNow;
+		var sourcePath = Library.PngPath( parent );
+		using var source = Pictures.Load( sourcePath );
+		scale = Math.Clamp( scale, 1.0, 3.0 );
+		var tw = Math.Max( 8, (int)Math.Round( source.Width * scale / 8 ) * 8 );
+		var th = Math.Max( 8, (int)Math.Round( source.Height * scale / 8 ) * 8 );
+		var folder = Path.Combine( Home.Jobs, ArtLibrary.NewId() + "-finish" );
+		Directory.CreateDirectory( folder );
+
+		SKBitmap current = null;
+		try
+		{
+			if ( scale > 1.01 && q.Upscaler == "esrgan" )
+			{
+				if ( ModelCatalog.IsInstalled( Home, ModelCatalog.Esrgan ) )
+				{
+					var upFolder = Path.Combine( folder, "enlarge" );
+					var run = await EngineRunner.RunScript( Home, DglWriter.WriteUpscale( sourcePath, Path.Combine( upFolder, "%03d.png" ), Home ), upFolder, 1,
+						Relabel( progress, "Enlarging" ), cancel );
+					if ( run.Images.Count > 0 )
+					{
+						using var big = Pictures.Load( run.Images[0] );
+						current = Pictures.Resize( big, tw, th );
+					}
+					else
+						result.Warnings.Add( "The sharp enlarger failed, so a plain resize was used:" + Environment.NewLine + EngineRunner.Tail( run.Log, 6 ) );
+				}
+				else
+					result.Warnings.Add( "Sharp enlarger (Real-ESRGAN) not installed; used a plain resize (Setup tab)." );
+			}
+			current ??= Pictures.Resize( source, tw, th );
+
+			var guide = q.TileGuide && ModelCatalog.IsInstalled( Home, ModelCatalog.ControlTile );
+			if ( q.TileGuide && !guide )
+				result.Warnings.Add( "Detail guide (ControlNet Tile) not installed; detail passes ran without it (Setup tab)." );
+			for ( var pass = 0; pass < q.DetailPasses; pass++ )
+			{
+				var boxes = Tiles.Boxes( tw, th, q.TileSize, q.TileOverlap );
+				var passFolder = Path.Combine( folder, $"pass{pass + 1}" );
+				var inputs = new List<string>();
+				for ( var i = 0; i < boxes.Count; i++ )
+				{
+					using var tile = Pictures.Crop( current, boxes[i] );
+					var path = Path.Combine( passFolder, "in", $"tile{i:000}.png" );
+					Pictures.SavePng( tile, path );
+					inputs.Add( path );
+				}
+				var job = new GenerateJob
+				{
+					Prompt = prompt,
+					NegativePrompt = negative,
+					Width = boxes[0].Width,
+					Height = boxes[0].Height,
+					Steps = q.DetailSteps,
+					Cfg = q.Cfg,
+					Sampler = q.Sampler,
+					Scheduler = q.Scheduler,
+					Attention = q.Attention,
+					Seeds = new() { (parent.Seed + pass + 1) % int.MaxValue },
+					// Later passes refine more gently.
+					Strength = pass == 0 ? q.DetailStrength : q.DetailStrength * 0.7,
+					TileInputs = inputs,
+					TileGuide = guide,
+					TileGuideStrength = q.TileGuideStrength,
+				};
+				job.Loras.AddRange( loras ?? new() );
+				var label = q.DetailPasses > 1 ? $"Adding detail (pass {pass + 1} of {q.DetailPasses})" : "Adding detail";
+				var run = await EngineRunner.Run( Home, job, Path.Combine( passFolder, "out" ), Relabel( progress, label ), cancel );
+				if ( run.Images.Count != boxes.Count )
+					throw new InvalidOperationException( "The detail pass stopped early:" + Environment.NewLine + EngineRunner.Tail( run.Log, 15 ) );
+				var painted = run.Images.Select( Pictures.Load ).ToList();
+				try
+				{
+					var blended = Tiles.Blend( current, boxes, painted, q.TileOverlap );
+					current.Dispose();
+					current = blended;
+				}
+				finally
+				{
+					foreach ( var p in painted )
+						p.Dispose();
+				}
+			}
+
+			var record = new ArtRecord
+			{
+				Kind = "finish",
+				Parent = parent.Id,
+				By = by,
+				Description = parent.Description,
+				Mastery = parent.Mastery,
+				Characters = parent.Characters.ToList(),
+				Prompt = prompt,
+				NegativePrompt = negative,
+				Seed = parent.Seed,
+				Steps = q.DetailSteps,
+				Cfg = q.Cfg,
+				Strength = q.DetailPasses > 0 ? q.DetailStrength : 0,
+				Guide = guide && q.DetailPasses > 0 ? "Tile" : "",
+				Note = $"{q.Name}: x{scale:0.##}, {q.DetailPasses} detail pass(es)",
+				Seconds = Math.Round( (DateTime.UtcNow - started).TotalSeconds, 1 ),
+			};
+			return Library.Add( record, current );
+		}
+		finally
+		{
+			current?.Dispose();
+		}
+	}
+
+	/// <summary>Puts a label in front of the engine's own stage text (e.g. "Adding detail: step 4/14").</summary>
+	static IProgress<EngineProgress> Relabel( IProgress<EngineProgress> inner, string label ) => inner is null ? null : new Relabeled( inner, label );
+
+	sealed class Relabeled( IProgress<EngineProgress> inner, string label ) : IProgress<EngineProgress>
+	{
+		public void Report( EngineProgress p ) => inner.Report( p with { Stage = p.Steps > 0 ? label : $"{label}: {p.Stage}" } );
 	}
 
 	// ---------------------------------------------------------------- fix an area
@@ -201,8 +354,11 @@ public sealed class Studio
 			Width = pw,
 			Height = ph,
 			Draft = r.Draft,
-			Steps = r.Draft ? 6 : 30,
-			Cfg = r.Draft ? 1.5 : 7.0,
+			Steps = r.Draft ? 6 : Math.Max( 30, Quality().Steps ),
+			Cfg = r.Draft ? 1.5 : Quality().Cfg,
+			Sampler = Quality().Sampler,
+			Scheduler = Quality().Scheduler,
+			Attention = Quality().Attention,
 			Seeds = Seeds( r.Seed, r.Count ),
 			InitImage = Path.Combine( inputs, "area.png" ),
 			MaskImage = Path.Combine( inputs, "area-mask.png" ),
@@ -235,7 +391,7 @@ public sealed class Studio
 		var parent = Library.Get( r.Image );
 		using var source = Pictures.Load( sourcePath );
 		var finish = string.Equals( r.Kind, "finish", StringComparison.OrdinalIgnoreCase );
-		var scale = finish ? Math.Clamp( r.Scale, 1.0, 2.5 ) : 1.0;
+		var scale = 1.0;
 		var cast = Cast( r.Description, r.Characters ?? parent?.Characters, result );
 
 		string prompt, negative;
@@ -252,7 +408,23 @@ public sealed class Studio
 			negative = built.Negative;
 		}
 
-		// Keep the picture's own shape; SD 1.5 is happiest near 512 px per side before scaling.
+		if ( finish )
+		{
+			// A picture from outside the library becomes a record first, so the finished one can point to it.
+			parent ??= Library.Add( new ArtRecord { Kind = "import", By = r.By, Description = r.Description ?? "", Note = sourcePath }, sourcePath );
+			var q = Quality();
+			if ( r.DetailStrength is double ds )
+				q.DetailStrength = ds;
+			var loras = cast.Where( c => !string.IsNullOrWhiteSpace( c.Lora ) && File.Exists( c.Lora ) ).Select( c => new LoraUse( c.Lora, c.LoraWeight ) ).ToList();
+			var started = DateTime.UtcNow;
+			result.Prompt = prompt;
+			result.NegativePrompt = negative;
+			result.Records.Add( await Enhance( parent, prompt, negative, q, r.Scale ?? q.Scale, loras, r.By, progress, cancel, result ) );
+			result.Took = DateTime.UtcNow - started;
+			return result;
+		}
+
+		// Keep the picture's own shape.
 		var w = (int)Math.Round( source.Width * scale / 8 ) * 8;
 		var h = (int)Math.Round( source.Height * scale / 8 ) * 8;
 		var job = new GenerateJob

@@ -44,11 +44,13 @@ public sealed class ArtTools
 	public const string Instructions =
 		"CS Art Maker paints Chaos Spells card art on this PC (DreamShaper 8, SD 1.5, AMD RX 580 through Vulkan: about a minute per image, " +
 		"a two-character scene with fixes takes 5-10 minutes). Workflow: 1) art_status. 2) Read the character sheets of everyone in the scene " +
-		"(read_character) and follow them; never invent our characters' looks. 3) create a few drafts (draft=true is ~4x faster) at shape=card. " +
+		"(read_character) and follow them; never invent our characters' looks. 3) create a few drafts (draft=true is ~4x faster) or plain pictures " +
+		"with finish=false at shape=card (a finished picture takes several minutes; the person's quality settings finish new pictures by default). " +
 		"4) view each result with grid=true and check hands, faces, weapons, the sheet's Must/Never rules. 5) fix wrong areas with fix (shapes in " +
 		"picture pixels; describe what the area should show; for a character's weapon pass their 'sword up close' reference in extra_references). " +
 		"For two characters: create the scene with a pose or sketch guide (sketch_guide), then fix each character's area with only that " +
-		"character named so their own references apply. 6) rework kind=finish for the final bigger version. 7) use_as_card_art only when the person " +
+		"character named so their own references apply. 6) rework kind=finish for the final high-detail version (fix hands/faces BEFORE finishing; " +
+		"small fixes can still be done on the finished picture). 7) use_as_card_art only when the person " +
 		"asked for it. Whenever the person corrects something (\"her sword has a chain\"), save it with add_note on that character (or 'all') " +
 		"so it is never needed again. Only use our own art as references.";
 
@@ -83,7 +85,8 @@ public sealed class ArtTools
 				("guide", Str( "pose, scribble or canny" )), ("guide_image", Str( "Guide picture (from sketch_guide, or any picture for canny)" )), ("guide_strength", Num( "0.5 .. 1.0" )),
 				("use_references", Bool( "Use the characters' reference pictures (default true)" )), ("reference_strength", Num( "Override reference pull" )),
 				("extra_references", StrList( "More reference pictures (ids, files, card:<name>, ref:<character>/<n>)" )),
-				("avoid", Str( "Extra things to avoid" )), ("wait_seconds", Int( "Wait this long for the result (default 55)" )) ), "description" ),
+				("avoid", Str( "Extra things to avoid" )), ("finish", Bool( "Enlarge + add detail right away (default: the person's Settings, normally on; drafts never finish)" )),
+				("wait_seconds", Int( "Wait this long for the result (default 55)" )) ), "description" ),
 		Tool( "fix", "Repaint one area of a picture: wrong hands, a plain sword, a face. Give the area as shapes in the picture's pixels. Keeps everything outside the area.",
 			Obj( ("image", Str( "Library id or file" )),
 				("area", Arr( "Shapes: {kind: rect [x,y,w,h] | ellipse [cx,cy,rx,ry] | polygon [x1,y1,...] | line [x1,y1,...] with width}", Obj( ("kind", Str( "" )), ("points", Arr( "", Num( "" ) )), ("width", Num( "" )), ("erase", Bool( "" )) ) )),
@@ -91,9 +94,9 @@ public sealed class ArtTools
 				("mastery", Str( "" )), ("strength", Num( "0.3 touch up .. 0.75 redraw (default 0.55)" )), ("count", Int( "1-4 (default 2)" )), ("seed", Int( "" )),
 				("draft", Bool( "" )), ("use_references", Bool( "" )), ("reference_strength", Num( "" )), ("extra_references", StrList( "" )),
 				("avoid", Str( "" )), ("padding", Int( "Context pixels around the area (default 64)" )), ("wait_seconds", Int( "" )) ), "image", "area", "description" ),
-		Tool( "rework", "kind=vary: a loose redo of a picture. kind=finish: a bigger, more detailed final version (about 1.75x).",
+		Tool( "rework", "kind=vary: a loose redo of a picture. kind=finish: enlarge (Real-ESRGAN) and repaint tile by tile for detail, using the Settings quality (scale/strength override it).",
 			Obj( ("image", Str( "" )), ("kind", Str( "vary or finish" )), ("description", Str( "New description (empty keeps the old prompts)" )),
-				("strength", Num( "vary: 0.3 .. 0.7; finish: 0.2 .. 0.4" )), ("scale", Num( "finish: 1.5 .. 2" )), ("count", Int( "" )), ("seed", Int( "" )),
+				("strength", Num( "vary: 0.3 .. 0.7; finish: detail strength 0.25 .. 0.5" )), ("scale", Num( "finish: 1.0 .. 3.0 (default: Settings)" )), ("count", Int( "" )), ("seed", Int( "" )),
 				("draft", Bool( "" )), ("use_references", Bool( "" )), ("wait_seconds", Int( "" )) ), "image", "kind" ),
 		Tool( "job_status", "Check a running job; waits up to wait_seconds and returns the pictures when done.",
 			Obj( ("job", Str( "Job id" )), ("wait_seconds", Int( "Default 55" )), ("cancel", Bool( "Stop the job" )) ), "job" ),
@@ -104,6 +107,11 @@ public sealed class ArtTools
 		Tool( "use_as_card_art", "Crop a picture to the card art window and set it as a card's art in the game folder (old art is backed up). Only when the person asked.",
 			Obj( ("image", Str( "" )), ("card", Str( "Card name" )), ("focus_x", Num( "0..1, default 0.5" )), ("focus_y", Num( "0..1, default 0.5" )), ("zoom", Num( "1 = as big as fits" )) ), "image", "card" ),
 		Tool( "history", "Recent pictures with their description, characters, seed and notes.", Obj( ("limit", Int( "Default 20" )), ("character", Str( "Only pictures with this character" )) ) ),
+		Tool( "quality", "Show the quality settings (base size, steps, finishing scale, detail passes...). Give preset (Fast, Standard, High detail, Maximum) and/or fields to change them; they are the person's saved defaults, so change them only when asked.",
+			Obj( ("preset", Str( "Fast, Standard, High detail or Maximum" )), ("base_size", Int( "" )), ("steps", Int( "" )), ("cfg", Num( "" )),
+				("sampler", Str( "" )), ("scheduler", Str( "" )), ("finish_new", Bool( "" )), ("scale", Num( "" )), ("upscaler", Str( "esrgan or smooth" )),
+				("detail_passes", Int( "" )), ("detail_strength", Num( "" )), ("detail_steps", Int( "" )), ("tile_size", Int( "" )), ("tile_overlap", Int( "" )),
+				("tile_guide", Bool( "" )), ("tile_guide_strength", Num( "" )), ("attention", Str( "auto, flash or off" )), ("tiled_vae", Bool( "" )) ) ),
 		Tool( "mark", "Mark a picture: favourite, and/or a note on what is right or wrong with it.", Obj( ("image", Str( "" )), ("favourite", Bool( "" )), ("note", Str( "" )) ), "image" ),
 	};
 
@@ -132,6 +140,7 @@ public sealed class ArtTools
 				"use_as_card_art" => UseAsCardArt( a ),
 				"history" => History( a ),
 				"mark" => Mark( a ),
+				"quality" => QualityTool( a ),
 				_ => ToolReply.Error( "Unknown tool " + name ),
 			};
 		}
@@ -154,7 +163,8 @@ public sealed class ArtTools
 			r.Line( $"Model {m.Name}: {(ModelCatalog.IsInstalled( Home, m.Id ) ? "installed" : "not installed")}" );
 		var game = _studio.Game();
 		r.Line( game is null ? "Game folder: not found" : $"Game folder: {game.Folder}" );
-		r.Line( settings.LastSecondsPerImage > 0 ? $"Last speed: {settings.LastSecondsPerImage:0} s per image" : "Last speed: not measured yet" );
+		r.Line( settings.LastSecondsPerImage > 0 ? $"Last speed: {settings.LastSecondsPerImage:0} s per 704x488 28-step image" : "Last speed: not measured yet" );
+		r.Line( "Quality: " + Summary( _studio.Quality(), settings.LastSecondsPerImage ) );
 		foreach ( var j in _jobs.All.Where( j => j.State == "running" ) )
 			r.Line( $"Running {j.Id}: {j.What} ({Describe( j.Progress )})" );
 		r.Line( "" );
@@ -403,6 +413,59 @@ public sealed class ArtTools
 		return new ToolReply().Line( "Marked." );
 	}
 
+	// ------------------------------------------------------------------ quality
+
+	static string Summary( QualitySettings q, double speed )
+	{
+		var (w, h) = q.SizeFor( "card" );
+		var finish = q.FinishNew
+			? $"finished x{q.Scale:0.##} -> {(int)(w * q.Scale)}x{(int)(h * q.Scale)} ({q.Upscaler}, {q.DetailPasses} detail pass(es) at {q.DetailStrength:0.##}, tiles {q.TileSize}/{q.TileOverlap}{(q.TileGuide ? ", tile guide" : "")})"
+			: "not finished automatically";
+		return $"{q.Name}: first picture {w}x{h}, {q.Steps} steps, cfg {q.Cfg:0.#}, {q.Sampler}/{q.Scheduler}; {finish}; attention {q.Attention}; about {q.EstimateSeconds( speed ) / 60:0.#} min per picture";
+	}
+
+	ToolReply QualityTool( JsonObject a )
+	{
+		var settings = ArtSettings.Load( Home );
+		var q = (settings.Quality ?? new QualitySettings()).Copy();
+		var changed = false;
+		if ( !string.IsNullOrWhiteSpace( S( a, "preset" ) ) )
+		{
+			var name = QualitySettings.Presets.FirstOrDefault( p => p.Equals( S( a, "preset" ).Trim(), StringComparison.OrdinalIgnoreCase ) );
+			if ( name is null || name == QualitySettings.Custom )
+				return ToolReply.Error( "Presets: Fast, Standard, High detail, Maximum." );
+			q = QualitySettings.Preset( name );
+			changed = true;
+		}
+		void SetI( string key, Action<int> set ) { if ( N( a, key ) is double v ) { set( (int)v ); changed = true; q.Name = QualitySettings.Custom; } }
+		void SetN( string key, Action<double> set ) { if ( N( a, key ) is double v ) { set( v ); changed = true; q.Name = QualitySettings.Custom; } }
+		void SetB( string key, Action<bool> set ) { if ( B( a, key ) is bool v ) { set( v ); changed = true; q.Name = QualitySettings.Custom; } }
+		void SetS( string key, Action<string> set ) { if ( !string.IsNullOrWhiteSpace( S( a, key ) ) ) { set( S( a, key ).Trim() ); changed = true; q.Name = QualitySettings.Custom; } }
+		SetI( "base_size", v => q.BaseSize = v );
+		SetI( "steps", v => q.Steps = v );
+		SetN( "cfg", v => q.Cfg = v );
+		SetS( "sampler", v => q.Sampler = v );
+		SetS( "scheduler", v => q.Scheduler = v );
+		SetB( "finish_new", v => q.FinishNew = v );
+		SetN( "scale", v => q.Scale = v );
+		SetS( "upscaler", v => q.Upscaler = v.ToLowerInvariant() );
+		SetI( "detail_passes", v => q.DetailPasses = v );
+		SetN( "detail_strength", v => q.DetailStrength = v );
+		SetI( "detail_steps", v => q.DetailSteps = v );
+		SetI( "tile_size", v => q.TileSize = v );
+		SetI( "tile_overlap", v => q.TileOverlap = v );
+		SetB( "tile_guide", v => q.TileGuide = v );
+		SetN( "tile_guide_strength", v => q.TileGuideStrength = v );
+		SetS( "attention", v => q.Attention = v.ToLowerInvariant() );
+		SetB( "tiled_vae", v => q.TiledVae = v );
+		if ( changed )
+		{
+			settings.Quality = q.Clamped();
+			settings.Save( Home );
+		}
+		return new ToolReply().Line( (changed ? "Saved. " : "") + Summary( settings.Quality.Clamped(), settings.LastSecondsPerImage ) );
+	}
+
 	// ------------------------------------------------------------------ request mapping
 
 	CreateRequest CreateFrom( JsonObject a ) => new()
@@ -423,6 +486,7 @@ public sealed class ArtTools
 		ReferenceStrength = N( a, "reference_strength" ),
 		ExtraReferences = (L( a, "extra_references" ) ?? new()).Select( ResolvePicture ).ToList(),
 		Avoid = S( a, "avoid" ),
+		Finish = B( a, "finish" ),
 		By = "Claude",
 	};
 
@@ -450,8 +514,9 @@ public sealed class ArtTools
 		Image = ResolvePicture( S( a, "image" ) ),
 		Kind = S( a, "kind" ),
 		Description = S( a, "description" ),
-		Strength = N( a, "strength" ) ?? (S( a, "kind" ) == "finish" ? 0.3 : 0.45),
-		Scale = N( a, "scale" ) ?? 1.75,
+		Strength = N( a, "strength" ) ?? 0.45,
+		DetailStrength = S( a, "kind" ) == "finish" ? N( a, "strength" ) : null,
+		Scale = N( a, "scale" ),
 		Count = (int)(N( a, "count" ) ?? 1),
 		Seed = N( a, "seed" ) is double sd ? (long)sd : null,
 		Draft = B( a, "draft" ) ?? false,

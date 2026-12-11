@@ -27,11 +27,20 @@ public static partial class EngineRunner
 		var missing = DglWriter.Missing( job, home );
 		if ( missing.Count > 0 )
 			throw new InvalidOperationException( "Missing models: " + string.Join( ", ", missing.Select( m => m.Name ) ) + " (Setup tab)." );
-
 		Directory.CreateDirectory( jobFolder );
 		job.OutputPattern = Path.Combine( jobFolder, "%03d.png" );
+		var script = DglWriter.Write( job, home );
+		return await RunScript( home, script, jobFolder, job.ImageCount, progress, cancel, measure: job.TileInputs.Count == 0 && !job.Draft && string.IsNullOrEmpty( job.InitImage ) ? 704.0 * 488 * 28 / ((double)job.Width * job.Height * job.Steps) : 0 );
+	}
+
+	/// <summary>Runs a written script that saves <paramref name="images"/> numbered pictures into the job folder.</summary>
+	public static async Task<Result> RunScript( ArtHome home, string scriptText, string jobFolder, int images, IProgress<EngineProgress> progress, CancellationToken cancel, double measure = 0 )
+	{
+		if ( !EngineSetup.IsInstalled( home ) )
+			throw new InvalidOperationException( "The engine is not installed yet (Setup tab)." );
+		Directory.CreateDirectory( jobFolder );
 		var script = Path.Combine( jobFolder, "job.dgl" );
-		File.WriteAllText( script, DglWriter.Write( job, home ) );
+		File.WriteAllText( script, scriptText );
 
 		var settings = ArtSettings.Load( home );
 		var args = new List<string> { "-M", "dgl", "--script", script };
@@ -41,7 +50,6 @@ public static partial class EngineRunner
 		using var gpu = await GpuLock.Take( home, progress, cancel );
 		var started = DateTime.UtcNow;
 		var log = new StringBuilder();
-		var images = job.Seeds.Count;
 		var image = 0;
 		var lastStep = -1;
 
@@ -96,10 +104,11 @@ public static partial class EngineRunner
 		File.WriteAllText( Path.Combine( jobFolder, "engine.log" ), text );
 		var ok = process.ExitCode == 0 && made.Count == images;
 		home.Log( $"engine exit {process.ExitCode}, {made.Count}/{images} images, {took.TotalSeconds:0}s, {jobFolder}" );
-		if ( ok && images > 0 )
+		if ( ok && images > 0 && measure > 0 )
 		{
 			settings = ArtSettings.Load( home );
-			settings.LastSecondsPerImage = took.TotalSeconds / images;
+			// Stored as seconds for a 704 x 488, 28-step picture, so estimates work for any size.
+			settings.LastSecondsPerImage = Math.Round( took.TotalSeconds / images * measure, 1 );
 			settings.Save( home );
 		}
 		return new Result( ok, made, text, took );
