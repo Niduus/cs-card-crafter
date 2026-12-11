@@ -64,6 +64,9 @@ public static class CardChecks
 			Warn( $"No copy limit: the game treats it as {MaxCopiesCap}. Set 1 to {MaxCopiesCap}." );
 		if ( card.HasType( "Damage" ) && string.IsNullOrWhiteSpace( card.Combat ) )
 			Warn( "Damage cards deal damage in Combat; give it a Combat value." );
+		// RULE (Niduus 2026-12-11): every Quick Cast card wears the Quick Cast background; the game picks it by type.
+		if ( card.IsQuickCast && !card.IsToken && card.StoredBackground != CardDefinition.QuickCastBackground )
+			Warn( "Quick Cast cards use the Quick Cast background (Niduus 2026-12-11). The face already shows it; saving writes it to the card file." );
 		if ( card.Effects.Count( e => e.Section == EffectSection.Combat ) > 1 )
 			Warn( "The card has more than one Combat effect; printed cards have one Combat line." );
 
