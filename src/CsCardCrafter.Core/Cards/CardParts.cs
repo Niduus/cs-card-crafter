@@ -64,12 +64,14 @@ public static class CardParts
 
 	public static CostKind CostOf( CardCost cost ) => Costs.FirstOrDefault( k => k.Icon == cost?.Icon ) ?? Costs[0];
 
-	/// <summary>The background a card of this Mastery uses (Light is "lightbackground"); Spirit and Token cards have their own.</summary>
+	/// <summary>The background a card of this Mastery uses (Light is "lightbackground"); Spirit, Token and Quick Cast cards have their own.</summary>
 	public static string Background( string mastery, IEnumerable<string> types = null )
 	{
 		var t = types?.ToList() ?? new();
 		if ( t.Contains( "Spirit" ) ) return "ui/card/backgrounds/spiritbackground.png";
 		if ( t.Contains( "Token" ) ) return "ui/card/backgrounds/tokenbackground.png";
+		// RULE (Niduus 2026-12-11): every Quick Cast card wears the Quick Cast background, whatever its Mastery.
+		if ( t.Contains( "QuickCast" ) ) return ChaosSpells.Cards.CardDefinition.QuickCastBackground;
 		var name = ChaosSpells.Cards.Masteries.Get( mastery ).Name.ToLowerInvariant();
 		if ( name == "darkness" ) name = "shadow";
 		return $"ui/card/backgrounds/{name}background.png";

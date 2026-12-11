@@ -557,6 +557,22 @@ public class CardFileTests
 		Assert.Equal( "new_card.cscard", CardFile.FileName( "  " ) );
 	}
 
+	/// <summary>RULE (Niduus 2026-12-11): every Quick Cast card wears the Quick Cast background, picked by type.</summary>
+	[Fact]
+	public void QuickCastCardsWearTheQuickCastBackground()
+	{
+		var card = CardParts.NewCard( "Fire" );
+		card.Types = new() { "QuickCast" };
+		Assert.Equal( CardDefinition.QuickCastBackground, card.Background );
+		Assert.Contains( CardChecks.Run( card ), r => r.Message.Contains( "Quick Cast background" ) );
+		CardParts.ApplyLook( card );
+		Assert.Equal( CardDefinition.QuickCastBackground, card.StoredBackground );
+		Assert.DoesNotContain( CardChecks.Run( card ), r => r.Message.Contains( "Quick Cast background" ) );
+		Assert.NotNull( Game.Resolve( card.Background ) );
+		var wrong = Game.LoadCards().Select( c => c.Card ).Where( c => c.IsQuickCast && !c.IsToken && c.StoredBackground != CardDefinition.QuickCastBackground ).Select( c => c.Name ).ToList();
+		Assert.True( wrong.Count == 0, "Quick Casts without the Quick Cast background: " + string.Join( ", ", wrong ) );
+	}
+
 	[Fact]
 	public void NewCardHasItsLookAndPassesChecksButIdAndArt()
 	{
