@@ -355,12 +355,12 @@ public sealed class CreateTab : Grid
 		_cancel.IsEnabled = true;
 		_progress.Value = 0;
 		_status.Text = what + "...";
-		var progress = new Progress<EngineProgress>( p =>
+		var progress = new UiProgress<EngineProgress>( p =>
 		{
-			var images = p.Images > 1 ? $" (picture {p.Image + 1} of {p.Images})" : "";
+			var images = p.Images > 1 ? $" (picture {Math.Max( 1, p.Image )} of {p.Images})" : "";
 			if ( p.Steps > 0 )
 			{
-				_progress.Value = (p.Image + (double)p.Step / p.Steps) / Math.Max( 1, p.Images );
+				_progress.Value = (Math.Max( 0, p.Image - 1 ) + (double)p.Step / p.Steps) / Math.Max( 1, p.Images );
 				_status.Text = $"{what}: step {p.Step}/{p.Steps}{images}";
 			}
 			else if ( !string.IsNullOrWhiteSpace( p.Stage ) )
@@ -386,6 +386,7 @@ public sealed class CreateTab : Grid
 		{
 			_status.Text = e.Message;
 			Studio.Home.Log( what + ": " + e );
+			Crash.Report( what, e );
 		}
 		finally
 		{
