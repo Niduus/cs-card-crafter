@@ -277,6 +277,9 @@ public sealed class Studio
 		{
 			job.InitImage = Library.Resolve( r.StartFrom );
 			job.Strength = r.Strength;
+			// Keep the start picture's shape (same pixel count as the chosen shape): a portrait start painted at
+			// card shape was cropped, cutting her head off.
+			(job.Width, job.Height) = KeepShape( job.InitImage, w, h );
 		}
 		if ( r.Guide != GuideKind.None )
 		{
@@ -2086,6 +2089,19 @@ public sealed class Studio
 		count = Math.Clamp( count, 1, 4 );
 		var first = seed ?? Random.Shared.NextInt64( 1, int.MaxValue );
 		return Enumerable.Range( 0, count ).Select( i => first + i ).ToList();
+	}
+
+	/// <summary>A size with the same pixel count as w x h but the picture's own proportions, in steps of 64.</summary>
+	public static (int Width, int Height) KeepShape( string picture, int w, int h )
+	{
+		using var codec = string.IsNullOrEmpty( picture ) || !File.Exists( picture ) ? null : SKCodec.Create( picture );
+		if ( codec is null || codec.Info.Width <= 0 || codec.Info.Height <= 0 )
+			return (w, h);
+		var ratio = (double)codec.Info.Width / codec.Info.Height;
+		var area = (double)w * h;
+		var nw = Math.Max( 64, (int)Math.Round( Math.Sqrt( area * ratio ) / 64 ) * 64 );
+		var nh = Math.Max( 64, (int)Math.Round( Math.Sqrt( area / ratio ) / 64 ) * 64 );
+		return (nw, nh);
 	}
 
 	static string Join( string a, string b ) =>
