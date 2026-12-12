@@ -9,6 +9,8 @@
 		<PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.9" />
 		<!-- Background removal (ISNet) runs on the CPU, so it never competes with a painting job for graphics memory. -->
 		<PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />
+		<!-- Keeps the Google API key encrypted to this Windows user (DPAPI). -->
+		<PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
 	</ItemGroup>
 	<ItemGroup>
 		<EmbeddedResource Include="Characters\Seed\*.json" />

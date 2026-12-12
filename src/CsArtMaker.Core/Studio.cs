@@ -223,7 +223,7 @@ public sealed class StudioResult
 /// The Art Maker's actions, shared by the window and the Claude helper: create, fix an area, vary, finish,
 /// use as card art, and the reference and guide helpers. Each result is stored in the library with its record.
 /// </summary>
-public sealed class Studio
+public sealed partial class Studio
 {
 	public ArtHome Home { get; }
 	public CharacterStore Characters { get; }
@@ -248,6 +248,10 @@ public sealed class Studio
 	{
 		var result = new StudioResult();
 		var cast = Cast( r.Description, r.Characters, result );
+		if ( NanoBanana.Active( Home ) )
+			return await CreateNano( r, cast, result, progress, cancel );
+		if ( NanoBanana.ChosenWithoutKey( Home ) )
+			result.Warnings.Add( $"{NanoName} is chosen in Settings but no Google API key is saved, so this was painted on this PC." );
 		var q = Quality();
 		var sceneText = Directions.Rewrite( r.Description, cast );
 		var built = PromptBuilder.Build( sceneText, r.Mastery, cast, StyleRules.Load( Home ), r.HouseStyle, r.NoBackground ? 0 : q.Pop );
@@ -1684,6 +1688,8 @@ public sealed class Studio
 			cast = cast.Select( Directions.FaceOnly ).ToList();
 			result.Warnings.Add( "Face repaint: following the face on the sheet and its portrait reference (armour and weapon words left out)." );
 		}
+		if ( NanoBanana.Active( Home ) )
+			return await FixNano( r, sourcePath, source, mask, bounds, cast, parent, result, progress, cancel );
 		var built = PromptBuilder.Build( Directions.Rewrite( r.Description, cast ), string.IsNullOrWhiteSpace( r.Mastery ) ? parent?.Mastery : r.Mastery, cast, StyleRules.Load( Home ) );
 		var job = new GenerateJob
 		{

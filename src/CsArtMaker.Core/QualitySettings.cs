@@ -59,8 +59,13 @@ public sealed class QualitySettings
 	/// <summary>Repaint the bottom corners of each new picture with plain background (removes invented signatures).</summary>
 	public bool CleanCorners { get; set; } = true;
 
-	/// <summary>"sd15" (DreamShaper 8) or "xl" (DreamShaper XL Turbo, when downloaded).</summary>
+	/// <summary>"sd15" (DreamShaper 8), "xl" (DreamShaper XL Turbo, when downloaded) or "nano" (Nano Banana Pro,
+	/// Google's online image model, with the user's own API key).</summary>
 	public string ArtModel { get; set; } = "sd15";
+	/// <summary>Google model id used when ArtModel is "nano".</summary>
+	public string NanoModel { get; set; } = "gemini-3-pro-image";
+	/// <summary>Picture size asked of Google: 1K, 2K or 4K (long side about 1024, 2048 or 4096 px).</summary>
+	public string NanoSize { get; set; } = "2K";
 
 	/// <summary>Find the face in each new picture of one character and repaint it from their portrait reference.</summary>
 	public bool FaceFix { get; set; } = true;
