@@ -26,6 +26,7 @@ public sealed class SettingsTab : ScrollViewer
 	readonly CheckBox _finishNew = new() { Content = "Finish every new picture right away" };
 	readonly ComboBox _finalSize = new() { ItemsSource = QualitySettings.FinalSizes.Select( v => $"{v} px" ).ToList(), MinWidth = 160 };
 	readonly CheckBox _cleanCorners = new() { Content = "Clean the bottom corners (removes invented signatures and watermarks)" };
+	readonly CheckBox _faceFix = new() { Content = "Repaint each character's face from their portrait (keeps faces 1:1; about a minute per picture)" };
 	readonly CheckBox _keepResponsive = new() { Content = "Keep the PC responsive while painting" };
 	readonly NumericUpDown _reserve = Number( 0.5, 3, 0.25, "0.00" );
 	readonly ComboBox _upscaler = Choice( "esrgan", "smooth" );
@@ -77,6 +78,7 @@ public sealed class SettingsTab : ScrollViewer
 		page.Children.Add( Field( "Detail guide strength", _guideStrength, "How firmly the guide holds the shapes. Higher keeps the picture as it is; lower lets the detail pass reinvent more." ) );
 		page.Children.Add( Field( "Pop (light, glow, texture)", _pop, "Makes pictures catch the eye: rim light, glowing veins, texture, embers and particles in the prompt, plus clarity, bloom and richer colour on finished pictures. Style only; never changes a character's design. 0 = off." ) );
 		page.Children.Add( _cleanCorners );
+		page.Children.Add( _faceFix );
 
 		page.Children.Add( Ui.Heading( "3. Engine" ) );
 		page.Children.Add( Field( "Attention", _attention, "flash uses less graphics memory; try it if you get out-of-memory errors. auto lets the engine choose." ) );
@@ -106,7 +108,7 @@ public sealed class SettingsTab : ScrollViewer
 			n.ValueChanged += ( _, _ ) => Changed();
 		foreach ( var c in new[] { _sampler, _scheduler, _upscaler, _attention, _finalSize } )
 			c.SelectionChanged += ( _, _ ) => Changed();
-		foreach ( var c in new[] { _finishNew, _tileGuide, _tiledVae, _cleanCorners } )
+		foreach ( var c in new[] { _finishNew, _tileGuide, _tiledVae, _cleanCorners, _faceFix } )
 			c.IsCheckedChanged += ( _, _ ) => Changed();
 
 		Show( ArtSettings.Load( Home ).Quality ?? QualitySettings.Preset( QualitySettings.HighDetail ) );
@@ -153,6 +155,7 @@ public sealed class SettingsTab : ScrollViewer
 		var nearest = QualitySettings.FinalSizes.OrderBy( v => Math.Abs( v - size ) ).First();
 		_finalSize.SelectedIndex = Array.IndexOf( QualitySettings.FinalSizes, nearest );
 		_cleanCorners.IsChecked = q.CleanCorners;
+		_faceFix.IsChecked = q.FaceFix;
 		_pop.Value = (decimal)q.Pop;
 		_upscaler.SelectedItem = q.Upscaler;
 		_passes.Value = q.DetailPasses;
@@ -179,6 +182,7 @@ public sealed class SettingsTab : ScrollViewer
 		FinishNew = _finishNew.IsChecked == true,
 		FinalSize = _finalSize.SelectedIndex >= 0 ? QualitySettings.FinalSizes[_finalSize.SelectedIndex] : 1536,
 		CleanCorners = _cleanCorners.IsChecked == true,
+		FaceFix = _faceFix.IsChecked == true,
 		Pop = (double)(_pop.Value ?? 0.5m),
 		Upscaler = _upscaler.SelectedItem as string ?? "esrgan",
 		DetailPasses = (int)(_passes.Value ?? 1),

@@ -59,6 +59,9 @@ public sealed class QualitySettings
 	/// <summary>Repaint the bottom corners of each new picture with plain background (removes invented signatures).</summary>
 	public bool CleanCorners { get; set; } = true;
 
+	/// <summary>Find the face in each new picture of one character and repaint it from their portrait reference.</summary>
+	public bool FaceFix { get; set; } = true;
+
 	// Engine
 	/// <summary>"auto", "flash" (less memory) or "off".</summary>
 	public string Attention { get; set; } = "auto";
