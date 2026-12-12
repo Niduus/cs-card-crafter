@@ -13,6 +13,10 @@ namespace CsArtMaker.App;
 /// <summary>Folders, the engine, the free model downloads, a speed test, and connecting Claude.</summary>
 public sealed class SetupTab : ScrollViewer
 {
+	// A ScrollViewer subclass is themed by its own type, which has no theme, so it fell back to a plain content
+	// presenter that clipped the page with nothing to scroll. Use ScrollViewer's theme (scroll bars, wheel).
+	protected override Type StyleKeyOverride => typeof( ScrollViewer );
+
 	readonly MainWindow _main;
 	Studio Studio => _main.Studio;
 	ArtHome Home => _main.Studio.Home;
