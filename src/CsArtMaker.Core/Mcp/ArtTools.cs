@@ -52,7 +52,8 @@ public sealed class ArtTools
 		"character named so their own references apply. 6) rework kind=finish for the final high-detail version (fix hands/faces BEFORE finishing; " +
 		"small fixes can still be done on the finished picture). 7) use_as_card_art only when the person " +
 		"asked for it. Whenever the person corrects something (\"her sword has a chain\"), save it with add_note on that character (or 'all') " +
-		"so it is never needed again. Only use our own art as references.";
+		"so it is never needed again. Design first, bake last: settle pose, armour and look with drafts and make_sheet views (about a minute " +
+		"each) before any finished picture. For transparent art use create no_background=true or remove_background. Only use our own art as references.";
 
 	// ------------------------------------------------------------------ tool list
 
@@ -85,7 +86,8 @@ public sealed class ArtTools
 				("guide", Str( "pose, scribble or canny" )), ("guide_image", Str( "Guide picture (from sketch_guide, or any picture for canny)" )), ("guide_strength", Num( "0.5 .. 1.0" )),
 				("use_references", Bool( "Use the characters' reference pictures (default true)" )), ("reference_strength", Num( "Override reference pull" )),
 				("extra_references", StrList( "More reference pictures (ids, files, card:<name>, ref:<character>/<n>)" )),
-				("avoid", Str( "Extra things to avoid" )), ("finish", Bool( "Enlarge + add detail right away (default: the person's Settings, normally on; drafts never finish)" )),
+				("avoid", Str( "Extra things to avoid" )), ("final_size", Int( "Final long side in px when finishing (default: Settings, e.g. 1536)" )), ("finish", Bool( "Enlarge + add detail right away (default: the person's Settings, normally on; drafts never finish)" )),
+				("no_background", Bool( "Paint on a plain backdrop and cut the subject out: transparent PNG" )),
 				("wait_seconds", Int( "Wait this long for the result (default 55)" )) ), "description" ),
 		Tool( "fix", "Repaint one area of a picture: wrong hands, a plain sword, a face. Give the area as shapes in the picture's pixels. Keeps everything outside the area.",
 			Obj( ("image", Str( "Library id or file" )),
@@ -96,7 +98,7 @@ public sealed class ArtTools
 				("avoid", Str( "" )), ("padding", Int( "Context pixels around the area (default 64)" )), ("wait_seconds", Int( "" )) ), "image", "area", "description" ),
 		Tool( "rework", "kind=vary: a loose redo of a picture. kind=finish: enlarge (Real-ESRGAN) and repaint tile by tile for detail, using the Settings quality (scale/strength override it).",
 			Obj( ("image", Str( "" )), ("kind", Str( "vary or finish" )), ("description", Str( "New description (empty keeps the old prompts)" )),
-				("strength", Num( "vary: 0.3 .. 0.7; finish: detail strength 0.25 .. 0.5" )), ("scale", Num( "finish: 1.0 .. 3.0 (default: Settings)" )), ("count", Int( "" )), ("seed", Int( "" )),
+				("strength", Num( "vary: 0.3 .. 0.7; finish: detail strength 0.25 .. 0.5" )), ("scale", Num( "finish: 1.0 .. 4.0 (default: Settings)" )), ("final_size", Int( "finish: final long side in px (wins over scale)" )), ("count", Int( "" )), ("seed", Int( "" )),
 				("draft", Bool( "" )), ("use_references", Bool( "" )), ("wait_seconds", Int( "" )) ), "image", "kind" ),
 		Tool( "job_status", "Check a running job; waits up to wait_seconds and returns the pictures when done.",
 			Obj( ("job", Str( "Job id" )), ("wait_seconds", Int( "Default 55" )), ("cancel", Bool( "Stop the job" )) ), "job" ),
@@ -107,11 +109,17 @@ public sealed class ArtTools
 		Tool( "use_as_card_art", "Crop a picture to the card art window and set it as a card's art in the game folder (old art is backed up). Only when the person asked.",
 			Obj( ("image", Str( "" )), ("card", Str( "Card name" )), ("focus_x", Num( "0..1, default 0.5" )), ("focus_y", Num( "0..1, default 0.5" )), ("zoom", Num( "1 = as big as fits" )) ), "image", "card" ),
 		Tool( "history", "Recent pictures with their description, characters, seed and notes.", Obj( ("limit", Int( "Default 20" )), ("character", Str( "Only pictures with this character" )) ) ),
+		Tool( "make_sheet", "Character sheet pictures: quick plain-background views of one character (front, back, side, face, weapon, outfit), no finishing (about a minute each). Keep good ones with add_reference. Use extra for a change to try, e.g. 'spiked pauldrons'.",
+			Obj( ("character", Str( "" )), ("views", StrList( "front, back, side, face, weapon, outfit (default front, back, face)" )), ("count", Int( "Per view, 1-4 (default 1)" )),
+				("extra", Str( "Extra words for this sheet" )), ("draft", Bool( "Rough 6-step drafts, for trying a change fast" )), ("seed", Int( "" )), ("use_references", Bool( "Default true" )), ("wait_seconds", Int( "" )) ), "character" ),
 		Tool( "quality", "Show the quality settings (base size, steps, finishing scale, detail passes...). Give preset (Fast, Standard, High detail, Maximum) and/or fields to change them; they are the person's saved defaults, so change them only when asked.",
 			Obj( ("preset", Str( "Fast, Standard, High detail or Maximum" )), ("base_size", Int( "" )), ("steps", Int( "" )), ("cfg", Num( "" )),
 				("sampler", Str( "" )), ("scheduler", Str( "" )), ("finish_new", Bool( "" )), ("scale", Num( "" )), ("upscaler", Str( "esrgan or smooth" )),
 				("detail_passes", Int( "" )), ("detail_strength", Num( "" )), ("detail_steps", Int( "" )), ("tile_size", Int( "" )), ("tile_overlap", Int( "" )),
-				("tile_guide", Bool( "" )), ("tile_guide_strength", Num( "" )), ("attention", Str( "auto, flash or off" )), ("tiled_vae", Bool( "" )) ) ),
+				("tile_guide", Bool( "" )), ("tile_guide_strength", Num( "" )), ("attention", Str( "auto, flash or off" )), ("tiled_vae", Bool( "" )),
+				("final_size", Int( "Final long side px (1024-3072)" )), ("clean_corners", Bool( "Repaint bottom corners to remove invented signatures" )) ) ),
+		Tool( "remove_background", "Cut the subject out of a picture (transparent PNG, new library picture). A few seconds on the CPU; best on pictures with a plain or contrasting background.",
+			Obj( ("image", Str( "Library id or file" )) ), "image" ),
 		Tool( "mark", "Mark a picture: favourite, and/or a note on what is right or wrong with it.", Obj( ("image", Str( "" )), ("favourite", Bool( "" )), ("note", Str( "" )) ), "image" ),
 	};
 
@@ -140,7 +148,19 @@ public sealed class ArtTools
 				"use_as_card_art" => UseAsCardArt( a ),
 				"history" => History( a ),
 				"mark" => Mark( a ),
+				"remove_background" => CutOut( a ),
 				"quality" => QualityTool( a ),
+				"make_sheet" => await StartAndWait( a, "sheet: " + S( a, "character" ), ( p, c ) => _studio.MakeSheet( new SheetRequest
+				{
+					Character = S( a, "character" ),
+					Views = L( a, "views" ) ?? new() { "front", "back", "face" },
+					Count = (int)(N( a, "count" ) ?? 1),
+					Extra = S( a, "extra" ),
+					Draft = B( a, "draft" ) ?? false,
+					Seed = N( a, "seed" ) is double sd ? (long)sd : null,
+					UseReferences = B( a, "use_references" ) ?? true,
+					By = "Claude",
+				}, p, c ) ),
 				_ => ToolReply.Error( "Unknown tool " + name ),
 			};
 		}
@@ -404,6 +424,16 @@ public sealed class ArtTools
 		return r.Line( $"{list.Count} pictures." );
 	}
 
+	ToolReply CutOut( JsonObject a )
+	{
+		var record = _studio.RemoveBackground( ResolvePicture( S( a, "image" ) ), "Claude" );
+		var r = new ToolReply().Line( $"Cut out: {record.Id} ({record.Width} x {record.Height}, transparent) in {record.Seconds:0.#} s." );
+		using var pic = Pictures.Load( _studio.Library.PngPath( record ) );
+		using var fitted = Pictures.Fit( pic, 700 );
+		AddImage( r, fitted, 700 );
+		return r;
+	}
+
 	ToolReply Mark( JsonObject a )
 	{
 		var rec = _studio.Library.Get( S( a, "image" ) ) ?? throw new ArgumentException( "Not a library picture." );
@@ -458,6 +488,10 @@ public sealed class ArtTools
 		SetN( "tile_guide_strength", v => q.TileGuideStrength = v );
 		SetS( "attention", v => q.Attention = v.ToLowerInvariant() );
 		SetB( "tiled_vae", v => q.TiledVae = v );
+		SetI( "final_size", v => q.FinalSize = v );
+		SetB( "clean_corners", v => q.CleanCorners = v );
+		if ( N( a, "scale" ) is not null && N( a, "final_size" ) is null )
+			q.FinalSize = 0;
 		if ( changed )
 		{
 			settings.Quality = q.Clamped();
@@ -487,6 +521,8 @@ public sealed class ArtTools
 		ExtraReferences = (L( a, "extra_references" ) ?? new()).Select( ResolvePicture ).ToList(),
 		Avoid = S( a, "avoid" ),
 		Finish = B( a, "finish" ),
+		FinalSize = N( a, "final_size" ) is double fsz ? (int)fsz : null,
+		NoBackground = B( a, "no_background" ) ?? false,
 		By = "Claude",
 	};
 
@@ -517,6 +553,7 @@ public sealed class ArtTools
 		Strength = N( a, "strength" ) ?? 0.45,
 		DetailStrength = S( a, "kind" ) == "finish" ? N( a, "strength" ) : null,
 		Scale = N( a, "scale" ),
+		FinalSize = N( a, "final_size" ) is double fsz ? (int)fsz : null,
 		Count = (int)(N( a, "count" ) ?? 1),
 		Seed = N( a, "seed" ) is double sd ? (long)sd : null,
 		Draft = B( a, "draft" ) ?? false,
@@ -578,8 +615,7 @@ public sealed class ArtTools
 			r.Images.Add( (Pictures.EncodeJpeg( fitted ), "image/jpeg") );
 	}
 
-	static string Describe( EngineProgress p ) =>
-		p.Steps > 0 ? $"{p.Stage} image {p.Image}/{p.Images}, step {p.Step}/{p.Steps}" : string.IsNullOrEmpty( p.Stage ) ? "starting" : p.Stage;
+	static string Describe( EngineProgress p ) => ProgressText.Describe( p );
 
 	static string NullIfEmpty( string s ) => string.IsNullOrWhiteSpace( s ) ? null : s;
 

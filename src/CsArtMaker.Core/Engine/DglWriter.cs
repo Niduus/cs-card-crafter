@@ -192,9 +192,13 @@ public static class DglWriter
 		{
 			s.AppendLine( $"    lora_{i} = load_lora(lora_{i}_path)" );
 			s.AppendLine( $"    unet_{i} = apply_lora({unet}, lora_{i}, weight = lora_{i}_weight)" );
-			s.AppendLine( $"    text_{i} = apply_lora({text}, lora_{i}, weight = lora_{i}_weight)" );
 			unet = $"unet_{i}";
-			text = $"text_{i}";
+			// Only LoRAs with text-reader weights touch the text reader (the LCM one has none).
+			if ( !loras[i].UnetOnly && LoraInfo.HasTextEncoder( loras[i].Path ) )
+			{
+				s.AppendLine( $"    text_{i} = apply_lora({text}, lora_{i}, weight = lora_{i}_weight)" );
+				text = $"text_{i}";
+			}
 		}
 		return (unet, text);
 	}
@@ -309,7 +313,7 @@ public static class DglWriter
 	{
 		var all = new List<LoraUse>( job.Loras );
 		if ( job.Draft )
-			all.Insert( 0, new LoraUse( ModelCatalog.PathOf( home, ModelCatalog.Lcm ), 1.0 ) );
+			all.Insert( 0, new LoraUse( ModelCatalog.PathOf( home, ModelCatalog.Lcm ), 1.0, UnetOnly: true ) );
 		return all;
 	}
 

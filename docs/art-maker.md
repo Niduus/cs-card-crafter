@@ -24,22 +24,35 @@ A free art generator that runs on your own PC and makes pictures in the Chaos Sp
 
 ## Create
 
-Describe the picture, pick a Mastery look and press **Make**. Characters added with **Add a character** (any number), or else named in the description,
+Describe the picture, pick a Mastery look and press **Preview** (first pictures, about a minute each, no
+finishing) or **Make final** (painted and finished at the **Final size**). Design first, bake last: preview until the
+pose, armour and look are right, fix hands and faces, then press **Finish** on the one you like. Characters added with **Add a character** (any number), or else named in the description,
 bring their character sheet: look, must-haves, corrections, and reference pictures.
 
 - **Mark area to fix:** drag boxes over what is wrong (6 fingers, a wrong crossguard), say what it should show, and
   press **Fix marked area**. Only the boxes are repainted; the rest stays exactly as it was.
-- **Vary** makes close variations. **Finish** redraws it 1.75x bigger and sharper.
+- **Vary** makes close variations. **Finish** enlarges it to the Final size and repaints it tile by tile for detail.
+- **No background** paints on a plain backdrop and cuts the subject out (transparent PNG, ISNet background remover
+  from Setup, a few seconds on the CPU). **Remove background** does the same for any picture.
+- **Keep as reference** adds the picture to the character's reference pictures.
+- The live tracker under the buttons shows the stage, step, seconds per step, % of the whole job, time so far and
+  time left, and keeps ticking between engine reports.
+- Finished pictures get their bottom corners repainted automatically (Settings > Clean corners), which removes the
+  signatures and watermarks SD 1.5 sometimes invents; the negative prompt also weights them out.
 - **Card frame** shows the card's art window (drag to move, scroll to zoom). **Use as card art** crops to it and
   sets it as the card's art in the game folder (old art and card file go to `backups`).
 
 ## Settings (quality)
 
-Presets: **Fast** (no finishing), **Standard** (1.5x, one light detail pass), **High detail** (default: first
-picture 768 px, Real-ESRGAN 2x to 1536 px, one detail pass with the ControlNet Tile guide), **Maximum** (2.5x, two
-passes). Every value is explained on the tab and saved as you change it; Claude uses the same settings (`quality`
-tool). Finishing repaints the enlarged picture in overlapping tiles (768 px, 128 px overlap, blended with soft
-seams), so any final size fits in 8 GB; a single 1536 px pass needs about 9 GB and fails on an RX 580.
+Presets: **Fast** (no finishing), **Standard** (1024 px, one light detail pass), **High detail** (default: first
+picture 768 px, Real-ESRGAN to 1536 px, one detail pass with the ControlNet Tile guide), **Maximum** (2048 px, two
+passes). **Final size** picks the finished long side (1024-2304 px; the Create tab can override it per run). Every value is explained on the tab and saved as you change it; Claude uses the same settings (`quality`
+tool). Finishing repaints the enlarged picture in overlapping tiles (640 px, 96 px overlap, blended with soft
+seams), so any final size fits in 8 GB; a single 1536 px pass needs about 9 GB and fails on an RX 580, and 768 px
+tiles spill out of its graphics memory (about 5x slower, with the PC stalling).
+
+**This PC > Keep the PC responsive** (on by default) runs the engine at below-normal priority, leaves two CPU cores
+free and keeps 1 GB of graphics memory for Windows (`--max-vram -1`).
 
 ![Settings](screenshots/art-settings.png)
 
@@ -50,13 +63,20 @@ out), **Never** rules, notes from corrections, and reference pictures. Card art 
 the game folder is known. Ticked pictures are shown to the model; close-ups (a sword) work best unticked unless the
 scene is about them.
 
+**Sheet pictures** paints quick plain-background views of the character (front, back, side, face close-up, weapon
+close-up, outfit detail) without finishing, so a look or an armour change can be tried in a few minutes instead of a
+full finished scene. **Change to try** adds words for this batch only (e.g. "spiked silver pauldrons"); **Rough
+drafts** makes them in seconds with the LCM model. **Keep as reference** adds a good one to the reference pictures.
+A new character gets front, back and face pictures as soon as it is first saved.
+
 ![Characters](screenshots/art-characters.png)
 
 ## Claude helper
 
 `CSArtMakerMcp.exe` is an MCP server the Claude desktop app starts. It gives Claude the same tools as the app
 (`create`, `fix`, `rework`, `view` with a grid for marking areas, `sketch_guide` for pose/scribble layouts,
-`read_character`, `save_character`, `add_note`, `add_reference`, `use_as_card_art`, `history`, `mark`...). Claude
+`read_character`, `save_character`, `add_note`, `add_reference`, `make_sheet`, `remove_background`, `quality`,
+`use_as_card_art`, `history`, `mark`...). Claude
 reads the sheets, writes the prompt, looks at the results and fixes them; your corrections are saved as notes so later
 pictures keep them. Only one picture job runs on the graphics card at a time (`gpu.lock`), app or helper.
 

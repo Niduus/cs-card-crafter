@@ -24,12 +24,15 @@ public sealed class SettingsTab : ScrollViewer
 	readonly ComboBox _sampler = Choice( "dpm++2m", "dpm++2m_sde", "euler_a", "euler", "dpm++2s_a", "dpm2", "heun", "ipndm" );
 	readonly ComboBox _scheduler = Choice( "karras", "discrete", "exponential", "ays", "sgm_uniform", "simple" );
 	readonly CheckBox _finishNew = new() { Content = "Finish every new picture right away" };
-	readonly NumericUpDown _scale = Number( 1, 3, 0.25, "0.00" );
+	readonly ComboBox _finalSize = new() { ItemsSource = QualitySettings.FinalSizes.Select( v => $"{v} px" ).ToList(), MinWidth = 160 };
+	readonly CheckBox _cleanCorners = new() { Content = "Clean the bottom corners (removes invented signatures and watermarks)" };
+	readonly CheckBox _keepResponsive = new() { Content = "Keep the PC responsive while painting" };
+	readonly NumericUpDown _reserve = Number( 0.5, 3, 0.25, "0.00" );
 	readonly ComboBox _upscaler = Choice( "esrgan", "smooth" );
 	readonly NumericUpDown _passes = Number( 0, 3, 1 );
 	readonly NumericUpDown _strength = Number( 0.1, 0.7, 0.05, "0.00" );
 	readonly NumericUpDown _detailSteps = Number( 10, 100, 1 );
-	readonly NumericUpDown _tileSize = Number( 512, 1024, 64 );
+	readonly NumericUpDown _tileSize = Number( 384, 1024, 64 );
 	readonly NumericUpDown _overlap = Number( 32, 320, 16 );
 	readonly CheckBox _tileGuide = new() { Content = "Use the detail guide (ControlNet Tile) when it is downloaded" };
 	readonly NumericUpDown _guideStrength = Number( 0.2, 1, 0.05, "0.00" );
@@ -45,7 +48,7 @@ public sealed class SettingsTab : ScrollViewer
 		page.Children.Add( Ui.Heading( "Quality" ) );
 		page.Children.Add( Ui.Hint( "Pick a preset, or change any value below (that makes it Custom). Saved right away; Claude uses the same settings." ) );
 		page.Children.Add( Ui.Labelled( "Preset", _preset, 220 ) );
-		page.Children.Add( Ui.Hint( "Fast: no finishing (quick ideas). Standard: 1.5x with one light detail pass. High detail (default): 2x, sharp enlarger, one detail pass with the detail guide, about Nyxara's card-art size (1536 px). Maximum: 2.5x and two detail passes; slowest, most detail." ) );
+		page.Children.Add( Ui.Hint( "Fast: no finishing (quick ideas). Standard: 1024 px with one light detail pass. High detail (default): 1536 px (Nyxara's card-art size), sharp enlarger, one detail pass with the detail guide. Maximum: 2048 px and two detail passes; slowest, most detail." ) );
 		page.Children.Add( _estimate );
 
 		page.Children.Add( Ui.Heading( "1. First picture" ) );
@@ -57,20 +60,26 @@ public sealed class SettingsTab : ScrollViewer
 
 		page.Children.Add( Ui.Heading( "2. Finishing (resolution and detail)" ) );
 		page.Children.Add( _finishNew );
-		page.Children.Add( Ui.Hint( "Off: new pictures stay at the first size; press Finish on the ones you like (good for trying ideas fast)." ) );
-		page.Children.Add( Field( "Final size (x first)", _scale, "2.0 turns 768 px into 1536 px. Up to 3.0." ) );
+		page.Children.Add( Ui.Hint( "Used when Claude makes pictures. On the Create tab, Preview never finishes and Make final always does." ) );
+		page.Children.Add( Field( "Final size (long side)", _finalSize, "The finished picture's long side. 1536 matches Nyxara's card art; 2048+ is poster size and takes much longer. The Create tab can pick another size for one run." ) );
 		page.Children.Add( Field( "Enlarger", _upscaler, "esrgan: Real-ESRGAN, a sharp AI enlarger (download on Setup). smooth: a plain resize, softer." ) );
 		page.Children.Add( Field( "Detail passes", _passes, "Repaints the enlarged picture tile by tile, adding real detail: armour engraving, hair, runes, scales. 0 only enlarges." ) );
 		page.Children.Add( Field( "Detail strength", _strength, "How much a detail pass may change. 0.25 stays very close; 0.35 adds clear detail; 0.5+ can redraw small parts (faces, hands)." ) );
 		page.Children.Add( Field( "Detail steps", _detailSteps, "A pass runs about steps x strength of them (40 x 0.35 = 14)." ) );
-		page.Children.Add( Field( "Tile size (px)", _tileSize, "Each piece painted at once. 768 fits an 8 GB card; lower if you see out-of-memory errors." ) );
+		page.Children.Add( Field( "Tile size (px)", _tileSize, "Each piece painted at once. 640 suits an 8 GB card; 768 spills out of graphics memory on an RX 580 and runs 5x slower (and stalls the PC)." ) );
 		page.Children.Add( Field( "Tile overlap (px)", _overlap, "How much neighbouring tiles share, so seams blend away. 96-160." ) );
 		page.Children.Add( _tileGuide );
 		page.Children.Add( Field( "Detail guide strength", _guideStrength, "How firmly the guide holds the shapes. Higher keeps the picture as it is; lower lets the detail pass reinvent more." ) );
+		page.Children.Add( _cleanCorners );
 
 		page.Children.Add( Ui.Heading( "3. Engine" ) );
 		page.Children.Add( Field( "Attention", _attention, "flash uses less graphics memory; try it if you get out-of-memory errors. auto lets the engine choose." ) );
 		page.Children.Add( _tiledVae );
+
+		page.Children.Add( Ui.Heading( "4. This PC" ) );
+		page.Children.Add( _keepResponsive );
+		page.Children.Add( Ui.Hint( "Runs the engine at lower priority, leaves two CPU cores free and keeps some graphics memory for Windows, so the PC doesn't freeze while painting. Turn off only for a little more speed." ) );
+		page.Children.Add( Field( "Graphics memory to leave free (GB)", _reserve, "1 GB is usually enough. Raise it if the PC still stutters; lower it if you get out-of-memory errors." ) );
 		page.Children.Add( new Separator { Margin = new Thickness( 0, 8 ) } );
 		page.Children.Add( Ui.Row( Ui.Button( "Back to High detail", () => Apply( QualitySettings.Preset( QualitySettings.HighDetail ) ) ) ) );
 		Content = page;
@@ -80,11 +89,17 @@ public sealed class SettingsTab : ScrollViewer
 			if ( !_loading && _preset.SelectedItem is string name && name != QualitySettings.Custom )
 				Apply( QualitySettings.Preset( name ) );
 		};
-		foreach ( var n in new[] { _baseSize, _steps, _cfg, _scale, _passes, _strength, _detailSteps, _tileSize, _overlap, _guideStrength } )
+		var pc = ArtSettings.Load( Home );
+		_keepResponsive.IsChecked = pc.KeepResponsive;
+		_reserve.Value = (decimal)pc.ReserveVramGb;
+		_reserve.IsEnabled = pc.KeepResponsive;
+		_keepResponsive.IsCheckedChanged += ( _, _ ) => SavePc();
+		_reserve.ValueChanged += ( _, _ ) => SavePc();
+		foreach ( var n in new[] { _baseSize, _steps, _cfg, _passes, _strength, _detailSteps, _tileSize, _overlap, _guideStrength } )
 			n.ValueChanged += ( _, _ ) => Changed();
-		foreach ( var c in new[] { _sampler, _scheduler, _upscaler, _attention } )
+		foreach ( var c in new[] { _sampler, _scheduler, _upscaler, _attention, _finalSize } )
 			c.SelectionChanged += ( _, _ ) => Changed();
-		foreach ( var c in new[] { _finishNew, _tileGuide, _tiledVae } )
+		foreach ( var c in new[] { _finishNew, _tileGuide, _tiledVae, _cleanCorners } )
 			c.IsCheckedChanged += ( _, _ ) => Changed();
 
 		Show( ArtSettings.Load( Home ).Quality ?? QualitySettings.Preset( QualitySettings.HighDetail ) );
@@ -127,7 +142,10 @@ public sealed class SettingsTab : ScrollViewer
 		_sampler.SelectedItem = q.Sampler;
 		_scheduler.SelectedItem = q.Scheduler;
 		_finishNew.IsChecked = q.FinishNew;
-		_scale.Value = (decimal)q.Scale;
+		var size = q.FinalSize > 0 ? q.FinalSize : (int)Math.Round( q.BaseSize * q.Scale );
+		var nearest = QualitySettings.FinalSizes.OrderBy( v => Math.Abs( v - size ) ).First();
+		_finalSize.SelectedIndex = Array.IndexOf( QualitySettings.FinalSizes, nearest );
+		_cleanCorners.IsChecked = q.CleanCorners;
 		_upscaler.SelectedItem = q.Upscaler;
 		_passes.Value = q.DetailPasses;
 		_strength.Value = (decimal)q.DetailStrength;
@@ -151,13 +169,14 @@ public sealed class SettingsTab : ScrollViewer
 		Sampler = _sampler.SelectedItem as string ?? "dpm++2m",
 		Scheduler = _scheduler.SelectedItem as string ?? "karras",
 		FinishNew = _finishNew.IsChecked == true,
-		Scale = (double)(_scale.Value ?? 2),
+		FinalSize = _finalSize.SelectedIndex >= 0 ? QualitySettings.FinalSizes[_finalSize.SelectedIndex] : 1536,
+		CleanCorners = _cleanCorners.IsChecked == true,
 		Upscaler = _upscaler.SelectedItem as string ?? "esrgan",
 		DetailPasses = (int)(_passes.Value ?? 1),
 		DetailStrength = (double)(_strength.Value ?? 0.35m),
 		DetailSteps = (int)(_detailSteps.Value ?? 40),
-		TileSize = (int)(_tileSize.Value ?? 768),
-		TileOverlap = (int)(_overlap.Value ?? 128),
+		TileSize = (int)(_tileSize.Value ?? 640),
+		TileOverlap = (int)(_overlap.Value ?? 96),
 		TileGuide = _tileGuide.IsChecked == true,
 		TileGuideStrength = (double)(_guideStrength.Value ?? 0.6m),
 		Attention = _attention.SelectedItem as string ?? "auto",
@@ -181,6 +200,15 @@ public sealed class SettingsTab : ScrollViewer
 		_loading = true;
 		_preset.SelectedItem = q.Name;
 		_loading = false;
+	}
+
+	void SavePc()
+	{
+		var settings = ArtSettings.Load( Home );
+		settings.KeepResponsive = _keepResponsive.IsChecked == true;
+		settings.ReserveVramGb = (double)(_reserve.Value ?? 1m);
+		settings.Save( Home );
+		_reserve.IsEnabled = settings.KeepResponsive;
 	}
 
 	void Apply( QualitySettings q )

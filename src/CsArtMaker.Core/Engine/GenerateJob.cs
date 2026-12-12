@@ -7,7 +7,7 @@ namespace CsArtMaker.Engine;
 public sealed record Reference( string Image, double Strength = 0.7 );
 
 /// <summary>An add-on style model (a trained character LoRA, for example) and how strongly to use it.</summary>
-public sealed record LoraUse( string Path, double Weight = 1.0 );
+public sealed record LoraUse( string Path, double Weight = 1.0, bool UnetOnly = false );
 
 /// <summary>
 /// One run of the engine. Every option maps straight onto a step of the engine script:

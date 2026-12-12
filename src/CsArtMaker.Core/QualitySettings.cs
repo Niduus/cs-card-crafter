@@ -31,8 +31,12 @@ public sealed class QualitySettings
 	// Finishing
 	/// <summary>Finish every new picture right away (otherwise use Finish on the ones you like).</summary>
 	public bool FinishNew { get; set; } = true;
-	/// <summary>Final size as a multiple of the first picture (2.0: 768 -> 1536 px).</summary>
+	/// <summary>Final size as a multiple of the first picture (2.0: 768 -> 1536 px). Set from FinalSize when that is given.</summary>
 	public double Scale { get; set; } = 2.0;
+	/// <summary>Final long side in px (1536 = Nyxara's card art). 0 = use Scale.</summary>
+	public int FinalSize { get; set; } = 1536;
+	/// <summary>Final sizes offered in the app (long side, px).</summary>
+	public static readonly int[] FinalSizes = { 1024, 1280, 1536, 1792, 2048, 2304 };
 	/// <summary>"esrgan" (sharp AI enlarging, needs its download) or "smooth" (plain resize).</summary>
 	public string Upscaler { get; set; } = "esrgan";
 	/// <summary>How many times the enlarged picture is repainted for detail (0 = only enlarge).</summary>
@@ -41,11 +45,15 @@ public sealed class QualitySettings
 	public double DetailStrength { get; set; } = 0.35;
 	/// <summary>Steps for a full repaint; a detail pass runs Steps x Strength of them.</summary>
 	public int DetailSteps { get; set; } = 40;
-	public int TileSize { get; set; } = 768;
-	public int TileOverlap { get; set; } = 128;
+	/// <summary>640 keeps an 8 GB card out of shared memory (768 tiles ran 6x slower on an RX 580 and froze the PC).</summary>
+	public int TileSize { get; set; } = 640;
+	public int TileOverlap { get; set; } = 96;
 	/// <summary>Use the tile guide (ControlNet Tile) when installed: keeps shapes, allows stronger detail.</summary>
 	public bool TileGuide { get; set; } = true;
 	public double TileGuideStrength { get; set; } = 0.6;
+
+	/// <summary>Repaint the bottom corners of each new picture with plain background (removes invented signatures).</summary>
+	public bool CleanCorners { get; set; } = true;
 
 	// Engine
 	/// <summary>"auto", "flash" (less memory) or "off".</summary>
@@ -55,9 +63,9 @@ public sealed class QualitySettings
 
 	public static QualitySettings Preset( string name ) => name switch
 	{
-		Fast => new QualitySettings { Name = Fast, BaseSize = 704, Steps = 24, FinishNew = false, Scale = 1.5, DetailPasses = 1, DetailStrength = 0.3 },
-		Standard => new QualitySettings { Name = Standard, BaseSize = 704, Steps = 28, FinishNew = true, Scale = 1.5, DetailPasses = 1, DetailStrength = 0.3 },
-		Maximum => new QualitySettings { Name = Maximum, BaseSize = 768, Steps = 40, FinishNew = true, Scale = 2.5, DetailPasses = 2, DetailStrength = 0.4, DetailSteps = 44 },
+		Fast => new QualitySettings { Name = Fast, BaseSize = 704, Steps = 24, FinishNew = false, FinalSize = 1024, DetailPasses = 1, DetailStrength = 0.3 },
+		Standard => new QualitySettings { Name = Standard, BaseSize = 704, Steps = 28, FinishNew = true, FinalSize = 1024, DetailPasses = 1, DetailStrength = 0.3 },
+		Maximum => new QualitySettings { Name = Maximum, BaseSize = 768, Steps = 40, FinishNew = true, FinalSize = 2048, DetailPasses = 2, DetailStrength = 0.4, DetailSteps = 44 },
 		_ => new QualitySettings(),
 	};
 
@@ -70,11 +78,16 @@ public sealed class QualitySettings
 		q.BaseSize = Math.Clamp( q.BaseSize / 8 * 8, 512, 1024 );
 		q.Steps = Math.Clamp( q.Steps, 8, 100 );
 		q.Cfg = Math.Clamp( q.Cfg, 1.0, 15.0 );
-		q.Scale = Math.Clamp( q.Scale, 1.0, 3.0 );
+		if ( q.FinalSize > 0 )
+		{
+			q.FinalSize = Math.Clamp( q.FinalSize / 8 * 8, q.BaseSize, 3072 );
+			q.Scale = (double)q.FinalSize / q.BaseSize;
+		}
+		q.Scale = Math.Clamp( q.Scale, 1.0, 4.0 );
 		q.DetailPasses = Math.Clamp( q.DetailPasses, 0, 3 );
 		q.DetailStrength = Math.Clamp( q.DetailStrength, 0.1, 0.7 );
 		q.DetailSteps = Math.Clamp( q.DetailSteps, 10, 100 );
-		q.TileSize = Math.Clamp( q.TileSize / 8 * 8, 512, 1024 );
+		q.TileSize = Math.Clamp( q.TileSize / 8 * 8, 384, 1024 );
 		q.TileOverlap = Math.Clamp( q.TileOverlap / 8 * 8, 32, q.TileSize / 3 / 8 * 8 );
 		q.TileGuideStrength = Math.Clamp( q.TileGuideStrength, 0.2, 1.0 );
 		if ( string.IsNullOrWhiteSpace( q.Sampler ) ) q.Sampler = "dpm++2m";
