@@ -20,6 +20,13 @@ public static class MasteryStyles
 		"fused fingers, too many fingers, extra limbs, extra arms, extra legs, mutated, poorly drawn face, duplicate, " +
 		"cartoon, anime, 3d render, photo, plain background";
 
+	/// <summary>The house avoid list without the text words (the "No text" limit turned off).</summary>
+	public const string HouseAvoidNoText =
+		"frame, border, card frame, user interface, blurry, lowres, " +
+		"jpeg artifacts, cropped, out of frame, deformed, disfigured, bad anatomy, bad hands, extra fingers, missing fingers, " +
+		"fused fingers, too many fingers, extra limbs, extra arms, extra legs, mutated, poorly drawn face, duplicate, " +
+		"cartoon, anime, 3d render, photo, plain background";
+
 	/// <summary>Eye-catching light and texture (the "Pop" setting); weighted by its strength.</summary>
 	public static string Pop( double amount ) => amount <= 0 ? "" :
 		$"(dramatic rim lighting, glowing energy veins and cracks, intricate surface texture, floating embers and sparks, " +

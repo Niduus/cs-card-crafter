@@ -30,28 +30,71 @@ static class Ui
 	};
 
 	/// <summary>The app's built-in limits, folded away until opened (Create tab, Group scene tab).</summary>
-	public static Expander LimitsPanel( bool open = false ) => new()
+	public static Expander LimitsPanel( bool open = false )
 	{
-		Header = $"App limits ({Limits.All.Count}, always on)",
-		IsExpanded = open,
-		HorizontalAlignment = HorizontalAlignment.Stretch,
-		Margin = new Thickness( 0, 2, 0, 4 ),
-		Content = LimitsList(),
-	};
+		var panel = new Expander
+		{
+			IsExpanded = open,
+			HorizontalAlignment = HorizontalAlignment.Stretch,
+			Margin = new Thickness( 0, 2, 0, 4 ),
+		};
+		void Fill()
+		{
+			var off = Limits.All.Count( l => !Limits.IsOn( l.Id ) );
+			panel.Header = off == 0 ? $"App limits ({Limits.All.Count}, all on)" : $"App limits ({off} turned off in Settings)";
+			panel.Content = LimitsList();
+		}
+		Fill();
+		// Settings may have switched one since this tab was built.
+		panel.Expanding += ( _, _ ) => Fill();
+		panel.AttachedToVisualTree += ( _, _ ) => Fill();
+		return panel;
+	}
 
-	/// <summary>Each limit: its name, the rule, and what the app does about it.</summary>
-	public static StackPanel LimitsList()
+	/// <summary>
+	/// Each limit: its name, the rule, and what the app does about it. With a home folder, switchable limits get an
+	/// On switch that saves right away (Settings tab).
+	/// </summary>
+	public static StackPanel LimitsList( ArtHome home = null )
 	{
 		var list = new StackPanel { Spacing = 6 };
 		foreach ( var l in Limits.All )
 		{
 			var block = new StackPanel();
-			block.Children.Add( new TextBlock { Text = l.Name, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap } );
+			var on = Limits.IsOn( l.Id );
+			var title = new TextBlock { Text = l.Name + (on ? "" : " (off)"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Opacity = on ? 1 : 0.55 };
+			if ( home is not null && l.Switchable )
+			{
+				var toggle = new CheckBox { Content = title, IsChecked = on };
+				var id = l.Id;
+				toggle.IsCheckedChanged += ( _, _ ) =>
+				{
+					var settings = ArtSettings.Load( home );
+					settings.LimitsOff ??= new();
+					settings.LimitsOff.Remove( id );
+					if ( toggle.IsChecked != true )
+						settings.LimitsOff.Add( id );
+					settings.Save( home );
+					title.Text = Limits.All.First( x => x.Id == id ).Name + (toggle.IsChecked == true ? "" : " (off)");
+					title.Opacity = toggle.IsChecked == true ? 1 : 0.55;
+				};
+				block.Children.Add( toggle );
+			}
+			else
+				block.Children.Add( title );
 			block.Children.Add( new TextBlock { Text = l.Rule, FontSize = 12, TextWrapping = TextWrapping.Wrap } );
 			block.Children.Add( new TextBlock { Text = l.What, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap } );
 			list.Children.Add( block );
 		}
 		return list;
+	}
+
+	/// <summary>A page that scrolls when it is taller than the window (scroll bar always shown).</summary>
+	public static void Scrolls( ScrollViewer viewer )
+	{
+		viewer.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+		viewer.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+		viewer.AllowAutoHide = false;
 	}
 
 	public static TextBox Box( string watermark = "", bool multiline = false, double height = double.NaN ) => new()

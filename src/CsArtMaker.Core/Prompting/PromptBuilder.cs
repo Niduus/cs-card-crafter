@@ -47,7 +47,8 @@ public static class PromptBuilder
 			var trigger = !string.IsNullOrWhiteSpace( c.Lora ) && File.Exists( c.Lora ) && !string.IsNullOrWhiteSpace( c.LoraTrigger ) ? c.LoraTrigger.Trim() + " " : "";
 			if ( words.Count > 0 || trigger.Length > 0 )
 				positive.Add( $"{trigger}{c.Name}: {string.Join( ", ", words )}".TrimEnd( ':', ' ' ) );
-			negative.AddRange( c.Never.Where( m => !string.IsNullOrWhiteSpace( m ) ).Select( m => m.Trim() ) );
+			negative.AddRange( c.Never.Where( m => !string.IsNullOrWhiteSpace( m ) )
+				.Where( m => Limits.IsOn( "dragons" ) || !Limits.DragonWords.Contains( m.Trim().ToLowerInvariant() ) ).Select( m => m.Trim() ) );
 			negative.AddRange( c.Notes.Where( n => n.Active && !string.IsNullOrWhiteSpace( n.AvoidWords ) ).Select( n => n.AvoidWords.Trim() ) );
 		}
 
@@ -60,7 +61,7 @@ public static class PromptBuilder
 		if ( houseStyle )
 		{
 			positive.Add( MasteryStyles.House );
-			negative.Add( MasteryStyles.HouseAvoid );
+			negative.Add( Limits.IsOn( "text" ) ? MasteryStyles.HouseAvoid : MasteryStyles.HouseAvoidNoText );
 		}
 		if ( pop > 0 )
 			positive.Add( MasteryStyles.Pop( pop ) );

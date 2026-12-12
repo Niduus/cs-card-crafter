@@ -1163,6 +1163,8 @@ public sealed class Studio
 	/// </summary>
 	async Task CleanCorners( ArtRecord record, string mastery, JobPlan plan, string label, CancellationToken cancel, StudioResult result, bool draft = false )
 	{
+		if ( !Limits.IsOn( "text" ) )
+			return;
 		// Both bottom corners in one engine run over the whole picture (the model sees the scene, so the repaint
 		// blends in), only the corner boxes kept from it. SD 1.5 invents signatures there, in drafts too.
 		var path = Library.PngPath( record );
@@ -1234,6 +1236,9 @@ public sealed class Studio
 	/// </summary>
 	public async Task<int> ScrubText( ArtRecord record, IProgress<EngineProgress> progress, CancellationToken cancel, StudioResult result = null )
 	{
+		ArtSettings.Load( Home );
+		if ( !Limits.IsOn( "text" ) )
+			return 0;
 		var model = ModelCatalog.PathOf( Home, ModelCatalog.TextDetect );
 		if ( !ModelCatalog.IsInstalled( Home, ModelCatalog.TextDetect ) )
 		{

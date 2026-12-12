@@ -205,6 +205,8 @@ Every restriction the app applies is listed in one place (`Prompting/Limits.cs`)
 - **Settings:** the full list at the top.
 - **Claude:** `art_status` lists them, and `create` replies say which ones a request hit.
 
+Settings > App limits has a switch for each limit that can be turned off (No text, Characters 1:1, Weapons 1:1, Dragons look healthy), for example when the text finder flags something that isn't text. No nude or sexual pictures always stays on; Our characters only and Everything stays on this PC describe how the app is built and have nothing to switch.
+
 The limits: no nude or sexual pictures (nudity words become plain fitted clothes and the engine always avoids nudity), no text, characters 1:1, weapons 1:1, our characters only, everything stays on this PC, dragons look healthy.
 
 ## Design locks (every character)

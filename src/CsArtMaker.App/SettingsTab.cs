@@ -46,9 +46,9 @@ public sealed class SettingsTab : ScrollViewer
 		_main = main;
 		var page = new StackPanel { Spacing = 2, Margin = new Thickness( 12 ), MaxWidth = 980, HorizontalAlignment = HorizontalAlignment.Left };
 
-		page.Children.Add( Ui.Heading( "App limits (always on)" ) );
-		page.Children.Add( Ui.Hint( "These apply to every picture, from the app and from Claude. When a request runs into one, the Create tab says so under What to make before anything is painted." ) );
-		page.Children.Add( Ui.LimitsList() );
+		page.Children.Add( Ui.Heading( "App limits" ) );
+		page.Children.Add( Ui.Hint( "These apply to every picture, from the app and from Claude. When a request runs into one, the Create tab says so under What to make before anything is painted. Untick one to turn it off (for example the text finder if it flags something that isn't text); it saves right away. No nude or sexual pictures always stays on." ) );
+		page.Children.Add( Ui.LimitsList( main.Studio.Home ) );
 
 		page.Children.Add( Ui.Heading( "Quality" ) );
 		page.Children.Add( Ui.Hint( "Pick a preset, or change any value below (that makes it Custom). Saved right away; Claude uses the same settings." ) );
@@ -89,6 +89,7 @@ public sealed class SettingsTab : ScrollViewer
 		page.Children.Add( new Separator { Margin = new Thickness( 0, 8 ) } );
 		page.Children.Add( Ui.Row( Ui.Button( "Back to High detail", () => Apply( QualitySettings.Preset( QualitySettings.HighDetail ) ) ) ) );
 		Content = page;
+		Ui.Scrolls( this );
 
 		_preset.SelectionChanged += ( _, _ ) =>
 		{

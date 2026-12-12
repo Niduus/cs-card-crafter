@@ -26,6 +26,9 @@ public sealed class MainWindow : Window
 		MinHeight = 640;
 		_tabs = new TabControl();
 		Content = _tabs;
+		// Never taller or wider than the screen (minus the taskbar): a window running off the bottom hides the end of
+		// every page with nothing to scroll (seen on Setup at 125% display scaling).
+		Opened += ( _, _ ) => FitToScreen();
 		// Back on Create, show the quality chosen on the Settings tab.
 		_tabs.SelectionChanged += ( _, e ) =>
 		{
@@ -84,4 +87,23 @@ public sealed class MainWindow : Window
 	public void CharactersChanged() => _create?.ReloadCharacters();
 
 	public void GameChanged() => _create?.ReloadCards();
+
+	void FitToScreen()
+	{
+		var screen = Screens.ScreenFromWindow( this ) ?? Screens.Primary;
+		if ( screen is null )
+			return;
+		var area = screen.WorkingArea;
+		var scale = screen.Scaling <= 0 ? 1 : screen.Scaling;
+		var maxW = area.Width / scale;
+		var maxH = area.Height / scale;
+		MinWidth = Math.Min( MinWidth, maxW );
+		MinHeight = Math.Min( MinHeight, maxH );
+		if ( WindowState == WindowState.Normal && (Width > maxW || Height > maxH) )
+		{
+			Width = Math.Min( Width, maxW );
+			Height = Math.Min( Height, maxH - 32 );
+			Position = new Avalonia.PixelPoint( area.X + (int)((area.Width - Width * scale) / 2), area.Y );
+		}
+	}
 }

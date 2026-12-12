@@ -130,6 +130,7 @@ public sealed class CreateTab : Grid
 		left.Children.Add( Ui.Row( _preview, _make, _cancel ) );
 		left.Children.Add( _status );
 		var leftScroll = new ScrollViewer { Content = left };
+		Ui.Scrolls( leftScroll );
 		Children.Add( leftScroll );
 
 		// Middle: picture + actions.

@@ -131,6 +131,8 @@ public static class DesignLocks
 	public static List<string> WeaponBleed( CharacterSheet sheet, bool weaponShown )
 	{
 		var list = new List<string>();
+		if ( !CsArtMaker.Prompting.Limits.IsOn( "weapons" ) )
+			return list;
 		foreach ( var f in WeaponOnlyColours( sheet ) )
 		{
 			list.Add( $"{f} armor" );
@@ -154,6 +156,8 @@ public static class DesignLocks
 	/// </summary>
 	public static (List<string> Keep, string Avoid) ForPrompt( CharacterSheet sheet, IEnumerable<CharacterSheet> others, bool weaponShown = true )
 	{
+		if ( !CsArtMaker.Prompting.Limits.IsOn( "characters" ) )
+			return (new List<string>(), WeaponBleed( sheet, weaponShown ) is { Count: > 0 } b ? $"({string.Join( ", ", b )}:1.25)" : "");
 		var locks = Effective( sheet );
 		if ( !weaponShown )
 			locks = locks.Where( l => !WeaponWords.IsMatch( l.Part ) ).ToList();

@@ -77,6 +77,7 @@ public sealed class SetupTab : ScrollViewer
 		page.Children.Add( _claudeText );
 
 		Content = page;
+		Ui.Scrolls( this );
 		Refresh();
 	}
 

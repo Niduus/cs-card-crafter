@@ -848,3 +848,33 @@ public class DesignLockTests
 		Assert.Contains( "crimson red eyes:1.2", built.Positive );
 	}
 }
+
+public class LimitSwitchTests
+{
+	[Fact]
+	public void TurnedOffLimitsStopTheirRulesButNudityStays()
+	{
+		var n = new CharacterSheet { Id = "n", Name = "Nyx", Look = "crimson red eyes, black armour, broad black greatsword with violet runes", Never = new() { "skinny" } };
+		try
+		{
+			Limits.Off = new HashSet<string> { "text", "characters", "weapons", "dragons", "nudity" };
+			Assert.True( Limits.IsOn( "nudity" ) );
+			Assert.False( Limits.IsOn( "text" ) );
+			var built = PromptBuilder.Build( "Nyx holding a sign", "", new[] { n }, null, true, 0 );
+			Assert.DoesNotContain( "watermark", built.Negative );
+			Assert.DoesNotContain( "amber eyes", built.Negative );
+			Assert.DoesNotContain( "purple armor", built.Negative );
+			Assert.DoesNotContain( "skinny", built.Negative );
+			Assert.Contains( "nude", built.Negative );
+			Assert.Empty( Limits.Notices( "Nyx with a sign that says hi", new[] { n } ) );
+			Assert.Contains( "TURNED OFF", Limits.Describe() );
+		}
+		finally
+		{
+			Limits.Off = Array.Empty<string>();
+		}
+		var on = PromptBuilder.Build( "Nyx", "", new[] { n }, null, true, 0 );
+		Assert.Contains( "watermark", on.Negative );
+		Assert.Contains( "amber eyes", on.Negative );
+	}
+}
