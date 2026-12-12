@@ -1103,7 +1103,20 @@ public sealed class Studio
 			// Sheets should look like the card art, so the references pull harder than in scenes.
 			AddReferences( job, new List<CharacterSheet> { viewSheet }, r.UseReferences, Math.Max( sheet.RefStrength, 0.85 ), null, result );
 			AddLoras( job, new List<CharacterSheet> { sheet } );
-			if ( art is not null && viewRef is null )
+			// Body views: a standing stick figure fixes the anatomy (two arms, two legs, whole body, facing the
+			// right way). The card art's action pose is not used as a start for them (it carried scythes, rain and
+			// lost legs into turnarounds).
+			var body = SheetViews.IsBody( view.Id );
+			if ( body && ModelCatalog.IsInstalled( Home, ModelCatalog.ControlPose ) )
+			{
+				using var pose = Drawings.Pose( w, h, new[] { Drawings.Standing( w * 0.2, w * 0.8, h, view.Id ) } );
+				job.Guide = GuideKind.Pose;
+				job.GuideImage = SaveInput( pose, $"sheet-{sheet.Id}-{view.Id}-pose" );
+				job.GuideStrength = 0.9;
+			}
+			else if ( body )
+				result.Warnings.Add( "Body views are steadier with the Pose guide download (Setup tab)." );
+			if ( art is not null && viewRef is null && !body )
 			{
 				var (crop, strength, outline) = SheetStart( view.Id );
 				using var start = SheetCanvas( art, crop, w, h, view.Id == "face" );

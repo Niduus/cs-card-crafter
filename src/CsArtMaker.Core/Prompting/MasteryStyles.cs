@@ -17,14 +17,14 @@ public static class MasteryStyles
 	public const string HouseAvoid =
 		"(watermark, signature, artist name, text, letters, logo, username, copyright:1.4), words, frame, border, card frame, user interface, blurry, lowres, " +
 		"jpeg artifacts, cropped, out of frame, deformed, disfigured, bad anatomy, bad hands, extra fingers, missing fingers, " +
-		"fused fingers, too many fingers, extra limbs, extra arms, extra legs, mutated, poorly drawn face, duplicate, " +
+		"fused fingers, too many fingers, extra limbs, extra arms, extra legs, missing legs, missing arms, one leg, amputee, mutated, poorly drawn face, duplicate, " +
 		"cartoon, anime, 3d render, photo, plain background";
 
 	/// <summary>The house avoid list without the text words (the "No text" limit turned off).</summary>
 	public const string HouseAvoidNoText =
 		"frame, border, card frame, user interface, blurry, lowres, " +
 		"jpeg artifacts, cropped, out of frame, deformed, disfigured, bad anatomy, bad hands, extra fingers, missing fingers, " +
-		"fused fingers, too many fingers, extra limbs, extra arms, extra legs, mutated, poorly drawn face, duplicate, " +
+		"fused fingers, too many fingers, extra limbs, extra arms, extra legs, missing legs, missing arms, one leg, amputee, mutated, poorly drawn face, duplicate, " +
 		"cartoon, anime, 3d render, photo, plain background";
 
 	/// <summary>Eye-catching light and texture (the "Pop" setting); weighted by its strength.</summary>
