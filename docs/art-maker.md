@@ -240,3 +240,4 @@ Captions name only what changes between training pictures (framing, view, backgr
 - Canonical face: a reference whose "shows" says "canonical face" or "face from card art" (add_reference with a box around the card-art face).
 - Used only when the head looks the same way (difference in nose offset of 0.22 eye-widths or less). Turned heads fall back to the portrait repaint.
 - 0.1.31: the stamped face is shaded by the scene (`FaceStamp.Relight`). Her features and colours stay, while the painted picture's broad light and shadow (blurred over 0.18 eye-widths) and some of its coloured light replace the card art's lighting.
+- 0.1.32: after the stamp and relight, a 0.3-strength face-only painting pass over the head (canonical refs at 0.8) redraws the face in the picture's brushwork, so it doesn't look pasted on.
