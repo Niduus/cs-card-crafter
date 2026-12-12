@@ -123,6 +123,51 @@ public static class Drawings
 	/// A standing figure filling one column of the picture (x0..x1), facing the viewer, feet near the bottom.
 	/// Used to give each character of a group scene their own place, so they are painted as separate people.
 	/// </summary>
+	/// <summary>
+	/// A standing figure seen from the front, back or side: two arms, two legs, whole body in frame. Seen from the
+	/// back, left and right swap (the guide colours tell the model which side faces it) and the face points are
+	/// left out; from the side, the body is narrow and one leg steps forward.
+	/// </summary>
+	public static PoseFigure Standing( double x0, double x1, double height, string facing )
+	{
+		var f = Standing( x0, x1, height );
+		var cx = (x0 + x1) / 2;
+		if ( facing == "back" )
+		{
+			var swapped = new Dictionary<string, double[]>();
+			foreach ( var (name, xy) in f.Joints )
+			{
+				if ( name is "nose" or "right_eye" or "left_eye" )
+					continue;
+				var other = name.StartsWith( "left_" ) ? "right_" + name[5..] : name.StartsWith( "right_" ) ? "left_" + name[6..] : name;
+				swapped[other] = xy;
+			}
+			f.Joints = swapped;
+		}
+		else if ( facing == "side" )
+		{
+			foreach ( var name in f.Joints.Keys.ToList() )
+			{
+				var xy = f.Joints[name];
+				// Squash widths toward the centre line: a body seen side-on.
+				f.Joints[name] = new[] { cx + (xy[0] - cx) * 0.25, xy[1] };
+			}
+			f.Joints.Remove( "left_eye" );
+			f.Joints.Remove( "left_ear" );
+			f.Joints["nose"] = new[] { cx + (x1 - x0) * 0.06, f.Joints["nose"][1] };
+			// One leg a step forward, one back.
+			var stride = (x1 - x0) * 0.07;
+			// The forward leg's hip sits on the forward side, so the legs don't cross.
+			f.Joints["right_hip"] = new[] { cx + stride * 0.15, f.Joints["right_hip"][1] };
+			f.Joints["left_hip"] = new[] { cx - stride * 0.15, f.Joints["left_hip"][1] };
+			f.Joints["right_knee"] = new[] { cx + stride * 0.6, f.Joints["right_knee"][1] };
+			f.Joints["right_ankle"] = new[] { cx + stride, f.Joints["right_ankle"][1] };
+			f.Joints["left_knee"] = new[] { cx - stride * 0.4, f.Joints["left_knee"][1] };
+			f.Joints["left_ankle"] = new[] { cx - stride * 0.8, f.Joints["left_ankle"][1] };
+		}
+		return f;
+	}
+
 	public static PoseFigure Standing( double x0, double x1, double height )
 	{
 		var cx = (x0 + x1) / 2;

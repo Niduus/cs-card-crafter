@@ -48,6 +48,11 @@ public static class Directions
 	public static Dictionary<string, Changes> Read( string description, IReadOnlyList<CharacterSheet> cast )
 	{
 		var result = cast.ToDictionary( c => c.Id, _ => new Changes() );
+		// Weapons only when asked for: with no weapon or fighting word in the description, nobody holds one (and
+		// none of its colour or glow shows).
+		if ( !AsksForWeapon( description ) )
+			foreach ( var ch in result.Values )
+				ch.NoWeapon = true;
 		if ( string.IsNullOrWhiteSpace( description ) || cast.Count == 0 )
 			return result;
 		CharacterSheet last = cast.Count == 1 ? cast[0] : null;
@@ -97,6 +102,12 @@ public static class Directions
 		}
 		return result;
 	}
+
+	static readonly Regex WeaponAsk = new( @"\b(armed|wield|wields|wielding|brandish|brandishing|slash|slashes|slashing|strike|strikes|striking|swing|swings|swinging|stab|stabbing|parry|fight|fights|fighting|battle|duel|dueling|duelling|clash|clashing|attack|attacking|weapon|weapons)\b", RegexOptions.IgnoreCase );
+
+	/// <summary>True when the description names a weapon or an action that needs one.</summary>
+	public static bool AsksForWeapon( string description ) =>
+		!string.IsNullOrWhiteSpace( description ) && (DesignLocks.WeaponWords.IsMatch( description ) || WeaponAsk.IsMatch( description ));
 
 	/// <summary>What a plain outfit means when armour is only taken off (tasteful, never nude).</summary>
 	public const string PlainClothes = "wearing simple fitted black clothes, a sleeveless black top and black trousers";

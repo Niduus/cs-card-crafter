@@ -27,6 +27,7 @@ public static class SheetViews
 	public const string Avoid = "(scenery, landscape, background props, rain, smoke, mist, magic effects, action pose, dynamic pose:1.3), " +
 		"monochrome, greyscale, black and white, desaturated, busy background, multiple people, multiple characters, cropped head, cropped feet, " +
 		"blurry, lowres, deformed, bad anatomy, bad hands, extra fingers, extra limbs, poorly drawn face, duplicate, " +
+		"(missing legs, missing leg, one leg, missing arm, amputee, fused legs, extra legs, extra arms:1.35), " +
 		"(watermark, signature, text, letters, logo, username:1.4)";
 
 	/// <summary>Body turnaround views (no weapon; their design-sheet picture leads).</summary>
@@ -36,6 +37,9 @@ public static class SheetViews
 	/// The sheet as one view should use it. Body views drop the weapon (Directions, so its colours and glow go too)
 	/// and, when the character has a design-sheet picture of that view, use it as the only reference.
 	/// </summary>
+	/// <summary>True for the full-body turnaround views (front, back, side), which get a standing pose guide.</summary>
+	public static bool IsBody( string viewId ) => BodyViews.ContainsKey( viewId ?? "" );
+
 	public static CharacterSheet ForView( CharacterSheet sheet, string viewId, out CharacterRef viewRef )
 	{
 		viewRef = null;

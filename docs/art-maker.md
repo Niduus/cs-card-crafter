@@ -217,3 +217,8 @@ Each sheet has design locks (`Characters/DesignLocks.cs`): a part held exactly a
 - **Typed:** Characters > Design locks, one per line `part = how it must look | drifts`. A typed lock replaces that part's automatic one; with no drifts typed, every other colour is kept out. MCP `save_character` takes `locks`; `read_character` lists the locks in force.
 - **Weapon colours:** colours only the weapon has never bleed onto armour or trim. When the weapon is not in the picture ("without her sword", or a face close-up/portrait), its references, notes and locks are dropped and its colour, glow, lightning, runes and aura are kept out of the whole picture.
 - **Group pictures:** a drift another character in the picture really has ("blue eyes" next to a blue-eyed character) is not kept out.
+
+## Weapons only when asked, standing guides for turnarounds
+
+- A character holds their weapon only when the description names one (sword, scythe, weapon...) or an action that needs one (fighting, slashing, duel, armed...). Otherwise their weapon, its references, notes, locks, colours and glow are left out of that picture.
+- Sheet body views (front, back, side) get a standing stick-figure pose guide (two arms, two legs, whole body, facing the right way) instead of starting from the card art's action pose, plus missing-limb terms in the avoid list. Other pictures also avoid missing legs/arms.

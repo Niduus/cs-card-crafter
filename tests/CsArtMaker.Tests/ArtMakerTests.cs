@@ -677,8 +677,13 @@ public class DirectionsTests
 		Assert.Contains( "crimson red eyes", c.Look );
 		Assert.DoesNotContain( "pauldrons", c.Look );
 		Assert.DoesNotContain( c.Must, m => m.Contains( "crackle" ) );
-		Assert.Contains( c.Must, m => m.Contains( "greatsword" ) );
+		// No weapon asked for: none in the picture.
+		Assert.DoesNotContain( c.Must, m => m.Contains( "greatsword" ) );
 		Assert.Contains( "naked", c.Never );
+		var armed = Directions.Apply( n, Directions.Read( "Remove Nyxara's armor, she holds her sword", new[] { n } )["nyxara"] );
+		Assert.Contains( armed.Must, m => m.Contains( "greatsword" ) );
+		Assert.True( Directions.Read( "Nyxara standing on a cliff", new[] { n } )["nyxara"].NoWeapon );
+		Assert.False( Directions.Read( "Nyxara fighting a dragon", new[] { n } )["nyxara"].NoWeapon );
 		Assert.All( c.Refs, r => Assert.Contains( "face", r.Shows ) );
 		Assert.Contains( "armour", n.Look ); // the real sheet is untouched
 	}
@@ -918,5 +923,29 @@ public class SheetViewTests
 		var hair = DesignLocks.Effective( lum ).Single( l => l.Part == "hair" );
 		Assert.DoesNotContain( "blue hair", hair.Avoid );
 		Assert.Contains( "red hair", hair.Avoid );
+	}
+}
+
+public class StandingPoseTests
+{
+	[Fact]
+	public void EveryViewHasTwoArmsAndTwoLegs()
+	{
+		foreach ( var facing in new[] { "front", "back", "side" } )
+		{
+			var f = CsArtMaker.Imaging.Drawings.Standing( 100, 500, 1000, facing );
+			foreach ( var j in new[] { "left_hip", "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle", "left_wrist", "right_wrist" } )
+				Assert.True( f.Joints.ContainsKey( j ), $"{facing} misses {j}" );
+			Assert.True( f.Joints["left_ankle"][1] > 900 && f.Joints["neck"][1] < 300 ); // whole body in frame
+			using var pic = CsArtMaker.Imaging.Drawings.Pose( 600, 1000, new[] { f } );
+			Assert.Equal( 600, pic.Width );
+			if ( Environment.GetEnvironmentVariable( "CSART_POSE_OUT" ) is { Length: > 0 } dir )
+				CsArtMaker.Imaging.Pictures.SavePng( pic, Path.Combine( dir, facing + ".png" ) );
+		}
+		var back = CsArtMaker.Imaging.Drawings.Standing( 100, 500, 1000, "back" );
+		var front = CsArtMaker.Imaging.Drawings.Standing( 100, 500, 1000, "front" );
+		Assert.False( back.Joints.ContainsKey( "nose" ) );
+		Assert.Equal( front.Joints["right_ankle"][0], back.Joints["left_ankle"][0] );
+		Assert.True( SheetViews.IsBody( "side" ) && !SheetViews.IsBody( "face" ) );
 	}
 }
