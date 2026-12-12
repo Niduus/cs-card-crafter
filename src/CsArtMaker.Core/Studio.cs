@@ -276,7 +276,9 @@ public sealed class Studio
 		var result = new StudioResult();
 		var started = DateTime.UtcNow;
 		var sheets = names.Any( n => n.Equals( "all", StringComparison.OrdinalIgnoreCase ) )
-			? Characters.All().Where( c => string.IsNullOrWhiteSpace( c.Lora ) || !File.Exists( c.Lora ) ).ToList()
+			? Characters.All().Where( c => string.IsNullOrWhiteSpace( c.Lora ) || !File.Exists( c.Lora ) )
+				// One that was paused or cut off part-way continues first.
+				.OrderByDescending( c => File.Exists( Path.Combine( Home.Root, "training", c.Id, "resume.pt" ) ) ).ToList()
 			: names.Select( n => Characters.Find( n ) ?? throw new ArgumentException( $"No character sheet for \"{n}\"." ) ).ToList();
 		for ( var i = 0; i < sheets.Count; i++ )
 		{

@@ -81,7 +81,7 @@ def save_kohya(unet, path):
     return kohya
 
 
-def train(pipe, items, config, out_path, device, steps=None, log_every=50, checkpoints=4, resume_path=None):
+def train(pipe, items, config, out_path, device, steps=None, log_every=50, checkpoints=4, resume_path=None, save_every=25):
     """pipe: a StableDiffusionPipeline. Trains a LoRA on its UNet and saves it to out_path.
 
     checkpoints: how many times along the way (25%, 50%, 75% for 4) a usable LoRA is saved to
@@ -169,14 +169,15 @@ def train(pipe, items, config, out_path, device, steps=None, log_every=50, check
             per = (time.time() - started) / (step + 1 - start)
             print(f"step {step + 1}/{steps}  loss {sum(losses[-log_every:]) / len(losses[-log_every:]):.4f}  "
                   f"{per:.2f} s/step  about {per * (steps - step - 1) / 60:.1f} min left", flush=True)
-        if step + 1 in marks:
+        if resume_path and ((step + 1) % save_every == 0 or step + 1 in marks) and step + 1 < steps:
+            # Progress is saved every few minutes, so a stop, a crash or the PC turning off loses at most that much.
             from peft.utils import get_peft_model_state_dict
-            if resume_path:
-                tmp = resume_path + ".tmp"
-                torch.save({"step": step + 1, "steps": steps, "rank": rank, "pictures": len(items),
-                            "lora": get_peft_model_state_dict(unet), "optimizer": optimizer.state_dict(),
-                            "scheduler": scheduler.state_dict(), "random": random.getstate()}, tmp)
-                os.replace(tmp, resume_path)
+            tmp = resume_path + ".tmp"
+            torch.save({"step": step + 1, "steps": steps, "rank": rank, "pictures": len(items),
+                        "lora": get_peft_model_state_dict(unet), "optimizer": optimizer.state_dict(),
+                        "scheduler": scheduler.state_dict(), "random": random.getstate()}, tmp)
+            os.replace(tmp, resume_path)
+        if step + 1 in marks:
             check = out_path + ".checkpoint.safetensors"
             save_kohya(unet, check + ".tmp")
             os.replace(check + ".tmp", check)

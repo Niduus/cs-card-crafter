@@ -77,6 +77,22 @@ public static class LocalTrainer
 	/// Trains one character: builds their training set from their reference pictures, trains on the CPU (reporting
 	/// each step), then installs the LoRA on their sheet. Hours; cancel stops it cleanly.
 	/// </summary>
+	static void StopLeftover( string pidFile )
+	{
+		try
+		{
+			if ( !File.Exists( pidFile ) || !int.TryParse( File.ReadAllText( pidFile ).Trim(), out var pid ) )
+				return;
+			using var old = Process.GetProcessById( pid );
+			if ( old.ProcessName.Contains( "python", StringComparison.OrdinalIgnoreCase ) )
+			{
+				old.Kill( true );
+				old.WaitForExit( 10000 );
+			}
+		}
+		catch ( Exception ) { }
+	}
+
 	static readonly Regex CheckpointLine = new( @"^CHECKPOINT (\d+) (.+)$", RegexOptions.Compiled );
 
 	/// <summary>
@@ -95,6 +111,8 @@ public static class LocalTrainer
 		WriteScripts( home );
 		progress?.Report( new EngineProgress { Stage = $"Preparing {sheet.Name}'s training pictures", Overall = 0 } );
 		var setFolder = Path.Combine( home.Root, "training", sheet.Id );
+		var pidFile = Path.Combine( setFolder, "trainer.pid" );
+		StopLeftover( pidFile );
 		var resume = Path.Combine( setFolder, "resume.pt" );
 		var configFile = Path.Combine( setFolder, "config.json" );
 		TrainingConfig config = null;
@@ -111,6 +129,14 @@ public static class LocalTrainer
 			if ( File.Exists( resume ) )
 				File.Delete( resume );
 			config = await Task.Run( () => TrainingSet.Export( home, characters, sheet, setFolder ), cancel );
+		}
+		var output0 = LoraPath( home, sheet );
+		if ( File.Exists( output0 ) && !File.Exists( resume ) && config.Sources == TrainingSet.SourcesOf( sheet ) && File.Exists( configFile )
+			&& File.GetLastWriteTimeUtc( output0 ) >= File.GetLastWriteTimeUtc( configFile ) && (string.IsNullOrWhiteSpace( sheet.Lora ) || !File.Exists( sheet.Lora )) )
+		{
+			// Finished before the app could install it (stopped or switched off right at the end).
+			TrainingSet.Install( home, characters, sheet, output0, config.Class == "dragon" ? 0.85 : 0.8 );
+			return output0;
 		}
 		if ( steps is int wanted && wanted > 0 && wanted != config.Steps )
 		{
@@ -148,7 +174,9 @@ public static class LocalTrainer
 			CreateNoWindow = true,
 		};
 		info.Environment["PYTHONUNBUFFERED"] = "1";
+		// A trainer left running by an earlier session of the app (closed mid-run) is stopped first; its progress is saved.
 		using var process = Process.Start( info ) ?? throw new IOException( "The trainer could not start." );
+		try { File.WriteAllText( pidFile, process.Id.ToString() ); } catch ( Exception ) { }
 		try { process.PriorityClass = ProcessPriorityClass.BelowNormal; } catch ( Exception ) { }
 		using var writer = new StreamWriter( log, false ) { AutoFlush = true };
 		var tail = new Queue<string>();
