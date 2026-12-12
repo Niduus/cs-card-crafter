@@ -47,6 +47,28 @@ public sealed class CreateRequest
 	public string By { get; set; } = "Niduus";
 }
 
+/// <summary>A Master Duel-style cut-in video from a picture of a character.</summary>
+public sealed class CutInRequest
+{
+	/// <summary>The character picture (library id or file). Cut out automatically when it still has a background.</summary>
+	public string Image { get; set; } = "";
+	/// <summary>Scenery behind them (library id or file); null = the picture they were cut from; "none" = a Mastery void.</summary>
+	public string Background { get; set; }
+	public string Mastery { get; set; } = "";
+	public string Title { get; set; } = "";
+	public string Subtitle { get; set; } = "";
+	public double Seconds { get; set; } = 3.2;
+	/// <summary>720 or 1080 (frame height, 16:9).</summary>
+	public int Height { get; set; } = 1080;
+	public int Fps { get; set; } = 30;
+	/// <summary>left or right.</summary>
+	public string From { get; set; } = "left";
+	public double Intensity { get; set; } = 0.8;
+	/// <summary>WebM with transparency, to overlay in the game.</summary>
+	public bool Transparent { get; set; }
+	public string By { get; set; } = "Niduus";
+}
+
 /// <summary>Repaint one area of a picture (white in the mask), e.g. a hand with six fingers or a plain sword.</summary>
 public sealed class FixRequest
 {
@@ -241,6 +263,160 @@ public sealed class Studio
 
 	/// <summary>Words that ask for a plain studio backdrop (no background / sheet pictures).</summary>
 	public const string PlainBackdrop = "isolated on a plain flat light grey background, full figure, no scenery";
+
+	/// <summary>
+	/// Renders a cut-in video (2.5D: the cut-out character flies in over the blurred scenery with Mastery effects and
+	/// the name). CPU only, about 10-30 s for a 1080p clip. Saves the video plus a poster frame as a "cutin" record.
+	/// </summary>
+	public async Task<StudioResult> MakeCutIn( CutInRequest r, IProgress<EngineProgress> progress, CancellationToken cancel )
+	{
+		var result = new StudioResult();
+		var started = DateTime.UtcNow;
+		var ffmpeg = Video.FfmpegSetup.Find( Home ) ?? throw new InvalidOperationException( "Cut-in videos need the Video encoder (FFmpeg). Get it on the Setup tab." );
+		var path = Library.Resolve( r.Image );
+		if ( path is null || !File.Exists( path ) )
+			throw new FileNotFoundException( $"No picture called {r.Image}." );
+		var record = Library.Get( r.Image );
+
+		// The character, cut out (once) if the picture still has its background.
+		progress?.Report( new EngineProgress { Stage = "Preparing the character", Overall = 0.01 } );
+		using var picture = Pictures.Load( path );
+		SKBitmap subject;
+		string sourcePath = null;
+		if ( HasTransparency( picture ) )
+		{
+			subject = picture.Copy();
+			var parent = record is not null && !string.IsNullOrWhiteSpace( record.Parent ) ? Library.Resolve( record.Parent ) : null;
+			sourcePath = parent is not null && File.Exists( parent ) ? parent : null;
+		}
+		else
+		{
+			// Reuse a cut-out made from this picture before.
+			var cut = record is null ? null : Library.List( 2000 ).FirstOrDefault( c => c.Kind == "cutout" && c.Parent == record.Id && File.Exists( Library.PngPath( c ) ) );
+			if ( cut is null )
+			{
+				cut = await Task.Run( () => RemoveBackground( path, r.By ), cancel );
+				result.Warnings.Add( $"Cut out the character first: {cut.Id}" );
+			}
+			subject = Pictures.Load( Library.PngPath( cut ) );
+			sourcePath = path;
+		}
+
+		SKBitmap background = null;
+		SKBitmap hole = null;
+		if ( !string.Equals( r.Background, "none", StringComparison.OrdinalIgnoreCase ) )
+		{
+			var bgPath = string.IsNullOrWhiteSpace( r.Background ) ? sourcePath : Library.Resolve( r.Background );
+			if ( bgPath is not null && File.Exists( bgPath ) )
+			{
+				background = Pictures.Load( bgPath );
+				if ( bgPath == sourcePath && background.Width == subject.Width && background.Height == subject.Height )
+					hole = subject;
+			}
+		}
+
+		var height = r.Height >= 1080 ? 1080 : 720;
+		var width = height * 16 / 9;
+		var transparent = r.Transparent;
+		var mastery = string.IsNullOrWhiteSpace( r.Mastery ) ? record?.Mastery ?? "" : r.Mastery;
+		var spec = new Video.CutInSpec
+		{
+			Subject = subject,
+			Background = transparent ? null : background,
+			BackgroundHole = hole,
+			Mastery = mastery,
+			Title = r.Title ?? "",
+			Subtitle = r.Subtitle ?? "",
+			Width = width,
+			Height = height,
+			Fps = Math.Clamp( r.Fps, 24, 60 ),
+			Seconds = Math.Clamp( r.Seconds, 1.5, 8 ),
+			From = r.From,
+			Intensity = Math.Clamp( r.Intensity, 0, 1 ),
+			Transparent = transparent,
+			Font = TitleFont(),
+		};
+		var id = ArtLibrary.NewId();
+		var poster = new ArtRecord
+		{
+			Id = id,
+			Kind = "cutin",
+			Parent = record?.Id ?? path,
+			By = r.By,
+			Description = string.IsNullOrWhiteSpace( r.Title ) ? $"Cut-in of {record?.Description}" : $"Cut-in: {r.Title}",
+			Mastery = mastery,
+			Characters = record?.Characters.ToList() ?? new(),
+		};
+		var videoPath = Path.ChangeExtension( Library.PngPath( poster ), transparent ? ".webm" : ".mp4" );
+
+		await Task.Run( () =>
+		{
+			using var renderer = new Video.CutInRenderer( spec );
+			using var frame = new SKBitmap( width, height, SKColorType.Rgba8888, SKAlphaType.Premul );
+			using var encoder = new Video.VideoEncoder( ffmpeg, videoPath, width, height, spec.Fps, transparent );
+			var frames = renderer.FrameCount;
+			var posterAt = Math.Min( frames - 1, (int)(spec.Fps * 1.6) );
+			for ( var i = 0; i < frames; i++ )
+			{
+				cancel.ThrowIfCancellationRequested();
+				renderer.Render( i, frame );
+				encoder.Write( frame );
+				if ( i == posterAt )
+					Library.Add( poster, frame );
+				var elapsed = (DateTime.UtcNow - started).TotalSeconds;
+				progress?.Report( new EngineProgress { Stage = "Rendering the cut-in", Step = i + 1, Steps = frames, Image = 1, Images = 1, Overall = 0.05 + 0.9 * (i + 1) / frames, Elapsed = elapsed } );
+			}
+			progress?.Report( new EngineProgress { Stage = "Saving the video", Overall = 0.97, Elapsed = (DateTime.UtcNow - started).TotalSeconds } );
+			encoder.Finish();
+		}, cancel );
+
+		subject.Dispose();
+		background?.Dispose();
+		poster.Video = videoPath;
+		poster.Seconds = (DateTime.UtcNow - started).TotalSeconds;
+		poster.Note = $"{Path.GetFileName( videoPath )}, {width}x{height}, {spec.Seconds:0.#} s";
+		Library.Save( poster );
+		result.Records.Add( poster );
+		result.Took = DateTime.UtcNow - started;
+		return result;
+	}
+
+	static bool HasTransparency( SKBitmap bitmap )
+	{
+		using var rgba = bitmap.Copy( SKColorType.Rgba8888 );
+		var px = rgba.GetPixelSpan();
+		var clear = 0;
+		var total = 0;
+		for ( var i = 3; i < px.Length; i += 4 * 7 )
+		{
+			total++;
+			if ( px[i] < 200 )
+				clear++;
+		}
+		return clear > total / 50;
+	}
+
+	/// <summary>The card title font from the game folder (Sherlock Vintage) when it can be found, else a bold serif.</summary>
+	SKTypeface TitleFont()
+	{
+		try
+		{
+			var game = Game();
+			if ( game is not null && Directory.Exists( game.Assets ) )
+			{
+				var file = Directory.EnumerateFiles( game.Assets, "*.*", SearchOption.AllDirectories )
+					.Where( f => f.EndsWith( ".ttf", StringComparison.OrdinalIgnoreCase ) || f.EndsWith( ".otf", StringComparison.OrdinalIgnoreCase ) )
+					.FirstOrDefault( f => Path.GetFileName( f ).Contains( "sherlock", StringComparison.OrdinalIgnoreCase ) );
+				if ( file is not null )
+					return SKTypeface.FromFile( file );
+			}
+		}
+		catch ( Exception e )
+		{
+			Home.Log( "title font: " + e.Message );
+		}
+		return null;
+	}
 
 	/// <summary>
 	/// Cuts the subject out of a library picture (or file) and saves a transparent PNG as a new "cutout" record.

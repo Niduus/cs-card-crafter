@@ -118,6 +118,11 @@ public sealed class ArtTools
 				("detail_passes", Int( "" )), ("detail_strength", Num( "" )), ("detail_steps", Int( "" )), ("tile_size", Int( "" )), ("tile_overlap", Int( "" )),
 				("tile_guide", Bool( "" )), ("tile_guide_strength", Num( "" )), ("attention", Str( "auto, flash or off" )), ("tiled_vae", Bool( "" )),
 				("final_size", Int( "Final long side px (1024-3072)" )), ("clean_corners", Bool( "Repaint bottom corners to remove invented signatures" )) ) ),
+		Tool( "make_cutin", "Master Duel-style cut-in video (MP4, or WebM with transparency): the cut-out character flies in over the blurred scenery with Mastery speed lines, flash, shake, light sweep, particles and the name. 2.5D, renders on the CPU in under a minute; the character stays exactly as painted. Best from a finished picture.",
+			Obj( ("image", Str( "Character picture (library id or file); cut out automatically if needed" )), ("background", Str( "Scenery picture; default = the picture they were cut from; 'none' = Mastery void" )),
+				("mastery", Str( "Colours and particles (default: the picture's Mastery)" )), ("title", Str( "Big name text, e.g. the card name" )), ("subtitle", Str( "Small line under it" )),
+				("seconds", Num( "1.5-8 (default 3.2)" )), ("height", Int( "720 or 1080 (default)" )), ("from", Str( "left (default) or right" )),
+				("intensity", Num( "0 calm .. 1 strong (default 0.8)" )), ("transparent", Bool( "WebM with alpha for overlaying in the game" )), ("wait_seconds", Int( "" )) ), "image" ),
 		Tool( "remove_background", "Cut the subject out of a picture (transparent PNG, new library picture). A few seconds on the CPU; best on pictures with a plain or contrasting background.",
 			Obj( ("image", Str( "Library id or file" )) ), "image" ),
 		Tool( "mark", "Mark a picture: favourite, and/or a note on what is right or wrong with it.", Obj( ("image", Str( "" )), ("favourite", Bool( "" )), ("note", Str( "" )) ), "image" ),
@@ -149,6 +154,20 @@ public sealed class ArtTools
 				"history" => History( a ),
 				"mark" => Mark( a ),
 				"remove_background" => CutOut( a ),
+				"make_cutin" => await StartAndWait( a, "cut-in: " + S( a, "image" ), ( p, c ) => _studio.MakeCutIn( new CutInRequest
+				{
+					Image = ResolvePicture( S( a, "image" ) ),
+					Background = S( a, "background" ) is { Length: > 0 } bg ? (bg.Equals( "none", StringComparison.OrdinalIgnoreCase ) ? "none" : ResolvePicture( bg )) : null,
+					Mastery = S( a, "mastery" ),
+					Title = S( a, "title" ),
+					Subtitle = S( a, "subtitle" ),
+					Seconds = N( a, "seconds" ) ?? 3.2,
+					Height = (int)(N( a, "height" ) ?? 1080),
+					From = S( a, "from" ) is { Length: > 0 } f ? f : "left",
+					Intensity = N( a, "intensity" ) ?? 0.8,
+					Transparent = B( a, "transparent" ) ?? false,
+					By = "Claude",
+				}, p, c ) ),
 				"quality" => QualityTool( a ),
 				"make_sheet" => await StartAndWait( a, "sheet: " + S( a, "character" ), ( p, c ) => _studio.MakeSheet( new SheetRequest
 				{
@@ -370,6 +389,8 @@ public sealed class ArtTools
 		foreach ( var rec in result.Records )
 		{
 			r.Line( $"- {rec.Id} ({rec.Width}x{rec.Height}, seed {rec.Seed}, {rec.Kind}{(rec.Area.Length > 0 ? ", area " + rec.Area : "")})" );
+			if ( !string.IsNullOrWhiteSpace( rec.Video ) )
+				r.Line( $"  video: {rec.Video} (the picture below is its poster frame)" );
 			AddImage( r, Pictures.Load( _studio.Library.PngPath( rec ) ), 768 );
 		}
 		return r;

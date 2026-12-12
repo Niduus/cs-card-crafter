@@ -6,6 +6,7 @@ using Avalonia.Media;
 using CsArtMaker.Engine;
 using CsArtMaker.Game;
 using CsArtMaker.Setup;
+using CsArtMaker.Video;
 
 namespace CsArtMaker.App;
 
@@ -24,6 +25,7 @@ public sealed class SetupTab : ScrollViewer
 	readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 1, Height = 6, Margin = new Thickness( 0, 6, 0, 2 ) };
 	readonly TextBlock _status = Ui.Hint( "" );
 	readonly TextBlock _claudeText = Ui.Hint( "" );
+	readonly TextBlock _ffmpegText = Ui.Hint( "" );
 	readonly List<Button> _busyButtons = new();
 	CancellationTokenSource _running;
 
@@ -59,6 +61,10 @@ public sealed class SetupTab : ScrollViewer
 			Busy( Ui.Button( "Download what's needed", () => _ = Work( "Downloads", c => DownloadModels( true, c ) ) ) ),
 			Busy( Ui.Button( "Download everything", () => _ = Work( "Downloads", c => DownloadModels( false, c ) ) ) ) ) );
 		page.Children.Add( _models );
+		page.Children.Add( Ui.Heading( "Video encoder (for cut-ins)" ) );
+		page.Children.Add( Ui.Hint( "FFmpeg turns cut-in frames into MP4 or WebM videos. Free, about 200 MB from GitHub; only ffmpeg.exe is kept." ) );
+		page.Children.Add( Ui.Row( Busy( Ui.Button( "Get the video encoder", () => _ = Work( "Video encoder", InstallFfmpeg ) ) ) ) );
+		page.Children.Add( _ffmpegText );
 
 		page.Children.Add( Ui.Heading( "4. Test" ) );
 		page.Children.Add( Ui.Row( Busy( Ui.Button( "Make a test picture", () => _ = Work( "Test", TestSpeed ) ) ), Ui.Button( "Cancel", () => _running?.Cancel() ), Ui.Button( "Open log", () => Ui.OpenInExplorer( Home.LogFile ) ) ) );
@@ -116,6 +122,8 @@ public sealed class SetupTab : ScrollViewer
 			}
 			_models.Children.Add( row );
 		}
+		_ffmpegText.Text = FfmpegSetup.Find( Home ) is string ff ? $"Installed: {ff}" : "Not installed yet.";
+		_main.EncoderChanged();
 		_claudeText.Text = !File.Exists( HelperExe )
 			? "The helper (CSArtMakerMcp.exe) is missing next to this app."
 			: ClaudeConnect.IsConnected( HelperExe ) ? "Connected. Claude can use CS Art Maker on this PC." : "Not connected yet.";
@@ -188,6 +196,12 @@ public sealed class SetupTab : ScrollViewer
 		_status.Text = p.ToString();
 	} );
 
+	async Task<string> InstallFfmpeg( CancellationToken cancel )
+	{
+		await FfmpegSetup.Install( Home, DownloadProgress(), cancel );
+		return "Video encoder installed. Cut-ins are ready.";
+	}
+
 	async Task<string> InstallEngine( CancellationToken cancel )
 	{
 		var release = await EngineSetup.Install( Home, DownloadProgress(), cancel );
@@ -209,6 +223,11 @@ public sealed class SetupTab : ScrollViewer
 		}
 		if ( !EngineSetup.IsInstalled( Home ) )
 			await InstallEngine( cancel );
+		if ( !requiredOnly && !FfmpegSetup.IsInstalled( Home ) )
+		{
+			await FfmpegSetup.Install( Home, DownloadProgress(), cancel );
+			count++;
+		}
 		return count == 0 ? "Everything asked for is already here." : $"Downloaded {count} file(s).";
 	}
 

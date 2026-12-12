@@ -42,6 +42,21 @@ bring their character sheet: look, must-haves, corrections, and reference pictur
 - **Card frame** shows the card's art window (drag to move, scroll to zoom). **Use as card art** crops to it and
   sets it as the card's art in the game folder (old art and card file go to `backups`).
 
+## Cut-ins (videos)
+
+Master Duel-style "ace" cut-ins from a picture: press **Make cut-in video** on Create (or choose a picture on the
+**Cut-ins** tab). The character is cut out (ISNet) and flies in over the blurred scenery they were painted in, with
+Mastery-coloured speed lines, an impact flash and camera shake, a light sweep, Mastery particles (embers, snow,
+sparks, smoke, leaves, runes...) and the name on a slanted band, then fades out. It is 2.5D (layers moved by a
+camera), not AI video, so a 1080p clip renders on the CPU in well under a minute and the character stays exactly as
+painted. Options: scenery (the original picture, Mastery colours only, or another picture), Mastery, name and a
+line under it, side it flies in from, length (1.5-8 s), impact, 1080p or 720p, and **Transparent** (WebM with alpha,
+to overlay in the game). Needs the **Video encoder** (FFmpeg from BtbN/FFmpeg-Builds on GitHub, Setup tab). Claude
+can make them too (`make_cutin`). True AI video (AnimateDiff) would take 15-30 minutes per 2-second 512 px clip on an
+RX 580 and wobble, so it is not used.
+
+![Cut-ins](screenshots/art-cutins.png)
+
 ## Settings (quality)
 
 Presets: **Fast** (no finishing), **Standard** (1024 px, one light detail pass), **High detail** (default: first
@@ -75,7 +90,7 @@ A new character gets front, back and face pictures as soon as it is first saved.
 
 `CSArtMakerMcp.exe` is an MCP server the Claude desktop app starts. It gives Claude the same tools as the app
 (`create`, `fix`, `rework`, `view` with a grid for marking areas, `sketch_guide` for pose/scribble layouts,
-`read_character`, `save_character`, `add_note`, `add_reference`, `make_sheet`, `remove_background`, `quality`,
+`read_character`, `save_character`, `add_note`, `add_reference`, `make_sheet`, `remove_background`, `make_cutin`, `quality`,
 `use_as_card_art`, `history`, `mark`...). Claude
 reads the sheets, writes the prompt, looks at the results and fixes them; your corrections are saved as notes so later
 pictures keep them. Only one picture job runs on the graphics card at a time (`gpu.lock`), app or helper.
