@@ -20,6 +20,11 @@ public static class MasteryStyles
 		"fused fingers, too many fingers, extra limbs, extra arms, extra legs, mutated, poorly drawn face, duplicate, " +
 		"cartoon, anime, 3d render, photo, plain background";
 
+	/// <summary>Eye-catching light and texture (the "Pop" setting); weighted by its strength.</summary>
+	public static string Pop( double amount ) => amount <= 0 ? "" :
+		$"(dramatic rim lighting, glowing energy veins and cracks, intricate surface texture, floating embers and sparks, " +
+		$"crackling energy particles, luminous highlights, high contrast, vivid saturated colors:{1 + 0.3 * Math.Clamp( amount, 0, 1 ):0.##})";
+
 	public static readonly IReadOnlyList<MasteryStyle> All = new[]
 	{
 		new MasteryStyle( "None", "" ),

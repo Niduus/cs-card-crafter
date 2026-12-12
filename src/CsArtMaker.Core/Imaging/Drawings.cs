@@ -119,6 +119,45 @@ public static class Drawings
 		new( 0, 0, 255 ), new( 85, 0, 255 ), new( 170, 0, 255 ), new( 255, 0, 255 ), new( 255, 0, 170 ), new( 255, 0, 85 ),
 	};
 
+	/// <summary>
+	/// A standing figure filling one column of the picture (x0..x1), facing the viewer, feet near the bottom.
+	/// Used to give each character of a group scene their own place, so they are painted as separate people.
+	/// </summary>
+	public static PoseFigure Standing( double x0, double x1, double height )
+	{
+		var cx = (x0 + x1) / 2;
+		var colW = x1 - x0;
+		var top = height * 0.12;
+		var tall = height * 0.82;
+		double Y( double f ) => top + tall * f;
+		var sh = Math.Min( colW * 0.22, tall * 0.11 );
+		var hip = sh * 0.7;
+		return new PoseFigure
+		{
+			Joints = new()
+			{
+				["nose"] = new[] { cx, Y( 0.06 ) },
+				["right_eye"] = new[] { cx - sh * 0.15, Y( 0.045 ) },
+				["left_eye"] = new[] { cx + sh * 0.15, Y( 0.045 ) },
+				["right_ear"] = new[] { cx - sh * 0.3, Y( 0.055 ) },
+				["left_ear"] = new[] { cx + sh * 0.3, Y( 0.055 ) },
+				["neck"] = new[] { cx, Y( 0.15 ) },
+				["right_shoulder"] = new[] { cx - sh, Y( 0.16 ) },
+				["left_shoulder"] = new[] { cx + sh, Y( 0.16 ) },
+				["right_elbow"] = new[] { cx - sh * 1.25, Y( 0.32 ) },
+				["left_elbow"] = new[] { cx + sh * 1.25, Y( 0.32 ) },
+				["right_wrist"] = new[] { cx - sh * 1.35, Y( 0.46 ) },
+				["left_wrist"] = new[] { cx + sh * 1.35, Y( 0.46 ) },
+				["right_hip"] = new[] { cx - hip, Y( 0.5 ) },
+				["left_hip"] = new[] { cx + hip, Y( 0.5 ) },
+				["right_knee"] = new[] { cx - hip * 1.05, Y( 0.73 ) },
+				["left_knee"] = new[] { cx + hip * 1.05, Y( 0.73 ) },
+				["right_ankle"] = new[] { cx - hip * 1.1, Y( 0.96 ) },
+				["left_ankle"] = new[] { cx + hip * 1.1, Y( 0.96 ) },
+			},
+		};
+	}
+
 	/// <summary>The stick-figure picture the pose guide model was trained on (coloured limbs on black).</summary>
 	public static SKBitmap Pose( int width, int height, IEnumerable<PoseFigure> figures )
 	{
