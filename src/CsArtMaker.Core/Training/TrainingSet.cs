@@ -23,6 +23,8 @@ public sealed class TrainingConfig
 	public double LearningRate { get; set; } = 1e-4;
 	public string BaseModelUrl { get; set; } = "";
 	public string Made { get; set; } = "";
+	/// <summary>Which reference pictures the set was made from; a stopped run only continues while these are unchanged.</summary>
+	public string Sources { get; set; } = "";
 }
 
 /// <summary>
@@ -45,6 +47,9 @@ public static class TrainingSet
 		if ( look.Contains( "man" ) || look.Contains( "male" ) || look.Contains( "knight" ) ) return "man";
 		return "creature";
 	}
+
+	/// <summary>Fingerprint of the sheet's reference pictures (file names and what they show).</summary>
+	public static string SourcesOf( CharacterSheet sheet ) => string.Join( "|", sheet.Refs.Select( r => r.File + "=" + r.Shows ) );
 
 	/// <summary>True for a reference that shows a detail (sword, weapon, emblem) rather than the character.</summary>
 	public static bool IsCloseUp( string shows )
@@ -87,6 +92,15 @@ public static class TrainingSet
 			if ( cleanShows.StartsWith( "card art", StringComparison.OrdinalIgnoreCase ) )
 				cleanShows = "";
 			var what = cleanShows.Length == 0 ? "" : ", " + cleanShows;
+			var lower = cleanShows.ToLowerInvariant();
+			if ( lower.Contains( "portrait" ) || lower.Contains( "face" ) && !lower.Contains( "full" ) )
+			{
+				// Already a head-and-shoulders picture: no full-body or upper-body crops of it.
+				Save( picture, $"{trigger} {cls}{what}, {look}" );
+				using var flippedFace = Mirror( picture );
+				Save( flippedFace, $"{trigger} {cls}{what}, {look}" );
+				continue;
+			}
 			if ( IsCloseUp( cleanShows ) )
 			{
 				// A weapon or detail close-up: kept whole (and mirrored), captioned as that detail only, never cropped
@@ -125,6 +139,7 @@ public static class TrainingSet
 			Steps = Math.Clamp( n * 80, 800, 1500 ),
 			BaseModelUrl = ModelCatalog.Get( ModelCatalog.Checkpoint ).Urls[0],
 			Made = DateTime.Now.ToString( "yyyy-MM-dd HH:mm" ),
+			Sources = SourcesOf( sheet ),
 		};
 		File.WriteAllText( Path.Combine( work, "config.json" ), JsonSerializer.Serialize( config, new JsonSerializerOptions { WriteIndented = true } ) );
 		return config;
