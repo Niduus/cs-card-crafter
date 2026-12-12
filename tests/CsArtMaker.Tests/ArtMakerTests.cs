@@ -949,3 +949,46 @@ public class StandingPoseTests
 		Assert.True( SheetViews.IsBody( "side" ) && !SheetViews.IsBody( "face" ) );
 	}
 }
+
+public class TrainingCaptionTests
+{
+	[Fact]
+	public void CaptionsLeaveTheDesignToTheTriggerWord()
+	{
+		var root = Path.Combine( Path.GetTempPath(), "csart-train-" + Guid.NewGuid().ToString( "N" ) );
+		try
+		{
+			var home = new CsArtMaker.ArtHome( root );
+			var store = new CharacterStore( home );
+			var sheet = new CharacterSheet { Id = "nyxara", Name = "Nyxara", Look = "young woman knight, crimson red eyes, matte black armour with lime-green veins", Must = new() { "broad black greatsword with violet lightning" } };
+			store.Save( sheet );
+			var src = Path.Combine( root, "src.png" );
+			using ( var bmp = new SKBitmap( 200, 400 ) ) { bmp.Erase( new SKColor( 20, 20, 20 ) ); CsArtMaker.Imaging.Pictures.SavePng( bmp, src ); }
+			store.AddRef( sheet, src, null, "Nyxara full body" );
+			store.AddRef( sheet, src, null, "Nyxara portrait, face" );
+			store.AddRef( sheet, src, null, "Luminous's scythe blade up close" );
+			var work = Path.Combine( root, "set" );
+			var config = CsArtMaker.Training.TrainingSet.Export( home, store, sheet, work );
+			var captions = Directory.GetFiles( Path.Combine( work, "images" ), "*.txt" ).Select( File.ReadAllText ).ToList();
+			Assert.Equal( 4, captions.Count ); // full body x2, portrait x2; the scythe close-up is left out
+			Assert.All( captions, c => Assert.StartsWith( "csnyxara woman", c ) );
+			Assert.All( captions, c => Assert.DoesNotContain( "crimson", c ) );
+			Assert.Contains( captions, c => c.Contains( "holding a sword with purple glow" ) );
+			Assert.DoesNotContain( captions.Where( c => c.Contains( "portrait" ) ), c => c.Contains( "sword" ) );
+			Assert.StartsWith( "set3|", config.Sources );
+		}
+		finally
+		{
+			try { Directory.Delete( root, true ); } catch ( Exception ) { }
+		}
+	}
+
+	[Fact]
+	public void AskingForTheHairstyleSheAlreadyHasChangesNothing()
+	{
+		var lum = new CharacterSheet { Id = "l", Name = "Luminous", Look = "young woman, long black hair in a high bun with loose strands glowing blue" };
+		Assert.False( Directions.Read( "Luminous with black hair tied up in a high bun", new[] { lum } )["l"].Hair );
+		Assert.True( Directions.Read( "Luminous with her hair in a ponytail", new[] { lum } )["l"].Hair );
+		Assert.True( Directions.Read( "Luminous with her hair loose", new[] { lum } )["l"].Hair );
+	}
+}

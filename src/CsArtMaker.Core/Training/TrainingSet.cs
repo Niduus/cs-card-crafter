@@ -52,7 +52,7 @@ public static class TrainingSet
 	public static string SourcesOf( CharacterSheet sheet ) => $"set{SetVersion}|" + string.Join( "|", sheet.Refs.Select( r => r.File + "=" + r.Shows ) );
 
 	/// <summary>Bumped when the way training pictures are made changes, so older runs start over on the new set.</summary>
-	public const int SetVersion = 2;
+	public const int SetVersion = 3;
 
 	/// <summary>
 	/// A weapon close-up: left out of training. Weapons are stamped in 1:1 from their reference (stamp_weapon), and
@@ -61,8 +61,7 @@ public static class TrainingSet
 	public static bool IsWeapon( string shows )
 	{
 		var t = (shows ?? "").ToLowerInvariant();
-		return (t.Contains( "sword" ) || t.Contains( "blade" ) || t.Contains( "weapon" ) || t.Contains( "hilt" ) || t.Contains( "spear" ) || t.Contains( "axe" ) || t.Contains( "staff" ))
-			&& !t.StartsWith( "card art" ) && !(t.Contains( "full body" ) || t.Contains( "portrait" ));
+		return DesignLocks.WeaponWords.IsMatch( t ) && !t.StartsWith( "card art" ) && !(t.Contains( "full body" ) || t.Contains( "portrait" ));
 	}
 
 	/// <summary>True for a reference that shows a detail (sword, weapon, emblem) rather than the character.</summary>
@@ -87,11 +86,14 @@ public static class TrainingSet
 			Directory.Delete( work, true );
 		var images = Path.Combine( work, "images" );
 		Directory.CreateDirectory( images );
-		var look = ShortLook( sheet );
-		// Name the weapon in captions so the LoRA keeps it apart from the character (it is stamped in later).
-		var armed = $"{sheet.Look} {string.Join( " ", sheet.Must )}".ToLowerInvariant() is var all && (all.Contains( "sword" ) || all.Contains( "blade" ) || all.Contains( "weapon" ));
-		if ( armed )
-			look += ", holding a sword";
+		// Captions name only what changes from picture to picture (framing, view, background, the weapon), never
+		// their face, hair, eyes or armour: whatever a caption leaves out is what the trigger word learns, so their
+		// whole design binds to it and comes back every time the trigger is used.
+		var armed = DesignLocks.WeaponWords.IsMatch( $"{sheet.Look} {string.Join( " ", sheet.Must )}" );
+		// The weapon's own colours are named with it, so its glow stays on the weapon (Nyxara's violet lightning
+		// never becomes purple armour).
+		var weaponColours = DesignLocks.WeaponOnlyColours( sheet );
+		var weapon = !armed ? "" : ", holding a sword" + (weaponColours.Count > 0 ? $" with {string.Join( " and ", weaponColours )} glow" : "");
 		var n = 0;
 
 		void Save( SKBitmap picture, string caption )
@@ -114,9 +116,9 @@ public static class TrainingSet
 			if ( lower.Contains( "portrait" ) || lower.Contains( "face" ) && !lower.Contains( "full" ) )
 			{
 				// Already a head-and-shoulders picture: no full-body or upper-body crops of it.
-				Save( picture, $"{trigger} {cls}{what}, {look}" );
+				Save( picture, $"{trigger} {cls}{what}" );
 				using var flippedFace = Mirror( picture );
-				Save( flippedFace, $"{trigger} {cls}{what}, {look}" );
+				Save( flippedFace, $"{trigger} {cls}{what}" );
 				continue;
 			}
 			if ( IsWeapon( cleanShows ) )
@@ -133,9 +135,9 @@ public static class TrainingSet
 				Save( flipped, $"{trigger} {cls}{what}, close-up detail" );
 				continue;
 			}
-			Save( picture, $"{trigger} {cls}{what}, {look}" );
+			Save( picture, $"{trigger} {cls}{what}{weapon}" );
 			using ( var mirrored = Mirror( picture ) )
-				Save( mirrored, $"{trigger} {cls}{what}, {look}" );
+				Save( mirrored, $"{trigger} {cls}{what}{weapon}" );
 			if ( cutoutModel is null )
 				continue;
 			using var cut = BackgroundRemover.Remove( picture, cutoutModel );
@@ -145,11 +147,11 @@ public static class TrainingSet
 				continue;
 			var wide = trimmed.Width > trimmed.Height * 1.2;
 			using ( var full = Studio.SheetCanvas( trimmed, (0, 1), wide ? 768 : 576, wide ? 576 : 768 ) )
-				Save( full, $"{trigger} {cls}, full body, plain grey background, {look}" );
+				Save( full, $"{trigger} {cls}, full body, plain grey background{weapon}" );
 			using ( var upper = Studio.SheetCanvas( trimmed, (0, 0.6), 640, 640 ) )
-				Save( upper, $"{trigger} {cls}, upper body, plain grey background, {look}" );
+				Save( upper, $"{trigger} {cls}, upper body, plain grey background" );
 			using ( var face = Studio.SheetCanvas( trimmed, (0, 0.36), 512, 512, square: true ) )
-				Save( face, $"{trigger} {cls}, face close-up, plain grey background, {look}" );
+				Save( face, $"{trigger} {cls}, face close-up, plain grey background" );
 		}
 
 		var config = new TrainingConfig
@@ -166,13 +168,6 @@ public static class TrainingSet
 		};
 		File.WriteAllText( Path.Combine( work, "config.json" ), JsonSerializer.Serialize( config, new JsonSerializerOptions { WriteIndented = true } ) );
 		return config;
-	}
-
-	/// <summary>The first part of their look (colours and main features), short enough for a caption.</summary>
-	static string ShortLook( CharacterSheet sheet )
-	{
-		var parts = (sheet.Look ?? "").Split( ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries );
-		return string.Join( ", ", parts.Take( 6 ) );
 	}
 
 	static SKBitmap Mirror( SKBitmap source )

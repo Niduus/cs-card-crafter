@@ -222,3 +222,7 @@ Each sheet has design locks (`Characters/DesignLocks.cs`): a part held exactly a
 
 - A character holds their weapon only when the description names one (sword, scythe, weapon...) or an action that needs one (fighting, slashing, duel, armed...). Otherwise their weapon, its references, notes, locks, colours and glow are left out of that picture.
 - Sheet body views (front, back, side) get a standing stick-figure pose guide (two arms, two legs, whole body, facing the right way) instead of starting from the card art's action pose, plus missing-limb terms in the avoid list. Other pictures also avoid missing legs/arms.
+
+## Training set v3 (identity captions)
+
+Captions name only what changes between training pictures (framing, view, background, the weapon and its glow), never face, hair, eyes or armour. Whatever a caption leaves out is what the trigger word learns, so a character's whole design binds to their trigger. Weapon close-ups (any weapon word, scythes included) stay out of training. Training tests use the clean sheet style and the standing pose guide. Set version 3: older runs start over on the new set.
