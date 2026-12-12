@@ -25,10 +25,18 @@ public class NanoBananaTests
 		}
 	}
 
-	static string Png( int w, int h, SKColor colour )
+	static string Png( int w, int h, SKColor colour, bool hole = false )
 	{
-		using var bmp = new SKBitmap( w, h );
+		using var bmp = new SKBitmap( new SKImageInfo( w, h, SKColorType.Rgba8888, SKAlphaType.Unpremul ) );
 		bmp.Erase( colour );
+		if ( hole )
+		{
+			// A transparent border round an opaque figure, like a cut-out.
+			for ( var y = 0; y < h; y++ )
+				for ( var x = 0; x < w; x++ )
+					if ( x < w / 4 || x >= w * 3 / 4 || y < h / 8 )
+						bmp.SetPixel( x, y, SKColors.Transparent );
+		}
 		using var image = SKImage.FromBitmap( bmp );
 		using var data = image.Encode( SKEncodedImageFormat.Png, 100 );
 		return Convert.ToBase64String( data.ToArray() );
@@ -118,7 +126,7 @@ public class NanoBananaTests
 			Assert.Contains( result.Warnings, w => w.Contains( "Nano Banana Pro" ) );
 
 			var call = Assert.Single( fake.Calls );
-			Assert.Contains( "gemini-3-pro-image:generateContent", call.Request.RequestUri!.ToString() );
+			Assert.Contains( "gemini-nano-banana-3:generateContent", call.Request.RequestUri!.ToString() );
 			Assert.Equal( "test-key-123", call.Request.Headers.GetValues( "x-goog-api-key" ).Single() );
 			using var doc = JsonDocument.Parse( call.Body );
 			var parts = doc.RootElement.GetProperty( "contents" )[0].GetProperty( "parts" );
@@ -148,5 +156,59 @@ public class NanoBananaTests
 		Assert.Equal( "abc", NanoBanana.Key( t.Home ) );
 		NanoBanana.SaveKey( t.Home, "" );
 		Assert.False( File.Exists( Path.Combine( t.Home.Root, "google-key.dat" ) ) );
+	}
+
+	[Fact]
+	public async Task GroupScenesAreLayeredOneCharacterAtATime()
+	{
+		using var t = new TempHome();
+		var settings = ArtSettings.Load( t.Home );
+		settings.Quality.ArtModel = "nano";
+		settings.Save( t.Home );
+		NanoBanana.SaveKey( t.Home, "k" );
+		var studio = new Studio( t.Home );
+		foreach ( var name in new[] { "Alphaa", "Betaa" } )
+		{
+			var sheet = new CharacterSheet { Id = name.ToLowerInvariant(), Name = name, Look = name + " look" };
+			Directory.CreateDirectory( studio.Characters.RefsFolder( sheet.Id ) );
+			using var bmp = new SKBitmap( 32, 32 );
+			bmp.Erase( SKColors.Gray );
+			Pictures.SavePng( bmp, Path.Combine( studio.Characters.RefsFolder( sheet.Id ), "card.png" ) );
+			sheet.Refs.Add( new CharacterRef { File = "card.png", Shows = "card art, full body" } );
+			studio.Characters.Save( sheet );
+		}
+		var fake = new FakeGoogle();
+		fake.Answer = () => fake.Calls.Last().Body.Contains( "TRANSPARENT" )
+			? Answer( Png( 80, 160, SKColors.Orange, hole: true ) )
+			: Answer( Png( 240, 160, SKColors.DarkBlue ) );
+		NanoBanana.Handler = fake;
+		try
+		{
+			var result = await studio.Create( new CreateRequest { Description = "Alphaa and Betaa on a cliff at dusk", Characters = new() { "Alphaa", "Betaa" }, Count = 1 }, null, CancellationToken.None );
+			// Background, two transparent figures, one combined edge blend.
+			Assert.Equal( 4, fake.Calls.Count );
+			Assert.DoesNotContain( "TRANSPARENT", fake.Calls[0].Body );
+			Assert.DoesNotContain( "Alphaa", fake.Calls[0].Body );
+			Assert.Contains( "TRANSPARENT", fake.Calls[1].Body );
+			Assert.Contains( "Alphaa", fake.Calls[1].Body );
+			Assert.DoesNotContain( "Betaa", fake.Calls[1].Body );
+			Assert.Contains( "Betaa", fake.Calls[2].Body );
+			var final = Assert.Single( result.Records );
+			Assert.Equal( "compose", final.Kind );
+			var composed = studio.Library.List().First( x => x.Note.Contains( "-layers" ) );
+			var layers = Path.Combine( Path.GetDirectoryName( studio.Library.PngPath( composed ) )!, composed.Id + "-layers" );
+			Assert.Equal( new[] { "00-background.png", "01-alphaa.png", "02-betaa.png" }, Directory.GetFiles( layers ).Select( Path.GetFileName ).OrderBy( x => x ).ToArray() );
+		}
+		finally
+		{
+			NanoBanana.Handler = null;
+		}
+	}
+
+	[Fact]
+	public void TransparentAsksForIt()
+	{
+		Assert.Contains( "\"background\":\"TRANSPARENT\"", NanoBanana.Body( "x", Array.Empty<string>(), "3:4", "2K", true ) );
+		Assert.DoesNotContain( "background", NanoBanana.Body( "x", Array.Empty<string>(), "3:4", "2K" ) );
 	}
 }

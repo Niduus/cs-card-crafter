@@ -44,7 +44,7 @@ public sealed class SettingsTab : ScrollViewer
 	readonly CheckBox _tileGuide = new() { Content = "Use the detail guide (ControlNet Tile) when it is downloaded" };
 	readonly NumericUpDown _guideStrength = Number( 0.2, 1, 0.05, "0.00" );
 	readonly ComboBox _attention = Choice( "auto", "flash", "off" );
-	static readonly string[] ArtModels = { "DreamShaper 8 (SD 1.5)", "DreamShaper XL Turbo (SDXL)", "Nano Banana Pro (Google, online)" };
+	static readonly string[] ArtModels = { "DreamShaper 8 (SD 1.5)", "DreamShaper XL Turbo (SDXL)", "Nano Banana (Google, online)" };
 	static readonly string[] ArtModelIds = { "sd15", "xl", "nano" };
 	readonly ComboBox _artModel = new() { ItemsSource = ArtModels, MinWidth = 260 };
 	readonly ComboBox _nanoModel = new() { ItemsSource = NanoBanana.Models, MinWidth = 160 };
@@ -73,10 +73,10 @@ public sealed class SettingsTab : ScrollViewer
 
 		page.Children.Add( Ui.Heading( "1. First picture" ) );
 		page.Children.Add( Field( "Art model", _artModel, "DreamShaper XL Turbo paints smoother, more polished faces and light at about 1024 px in 8 steps (download it on Setup, about 7 GB). With it, look-alike references, pose guides and character LoRAs are left out (they are SD 1.5 only); faces come from the card-art face stamp. Nano Banana Pro paints online through Google with your own API key (below): it sees the characters' reference pictures and keeps them far closer to the card art, at 1K-4K, about 20-60 s and a few cents to about 25 cents per picture." ) );
-		page.Children.Add( Field( "Google API key", _nanoKey, "Only for Nano Banana Pro. Make one at aistudio.google.com (API keys) on a project with billing; Google charges per picture. Saved in the Art Maker folder, encrypted to your Windows account." ) );
+		page.Children.Add( Field( "Google API key", _nanoKey, "Only for the Google (Nano Banana) art model. Make one at aistudio.google.com (API keys) on a project with billing; Google charges per picture. Saved in the Art Maker folder, encrypted to your Windows account." ) );
 		page.Children.Add( Ui.Row( Ui.Button( "Save key", SaveNanoKey ), Ui.Button( "Check key", () => _ = CheckNanoKey() ), Ui.Button( "Forget key", () => { NanoBanana.SaveKey( Home, "" ); _nanoKey.Text = ""; ShowNanoStatus(); } ) ) );
 		page.Children.Add( _nanoStatus );
-		page.Children.Add( Field( "Google model", _nanoModel, "gemini-3-pro-image is Nano Banana Pro. nano-banana-pro-preview is its preview name; gemini-3.1-flash-image is cheaper and faster but less exact. Check key lists what your key can use." ) );
+		page.Children.Add( Field( "Google model", _nanoModel, "gemini-nano-banana-3 is Nano Banana 3 (default: real transparent cut-outs, strong face likeness). gemini-3-pro-image is Nano Banana Pro; gemini-3.1-flash-image is cheaper and less exact. Check key lists what your key can use; pick one of those if the default isn't there." ) );
 		page.Children.Add( Field( "Google picture size", _nanoSize, "1K, 2K or 4K long side. 2K matches card art; 4K costs more. Pictures from Google are not finished again on this PC." ) );
 		page.Children.Add( Ui.Hint( "With Nano Banana Pro, your description, the character sheets' words and up to 14 of their reference pictures (card art, design-sheet crops, the card-art face) are sent to Google for each picture. Text clean-up and background removal still run here. The other art models never send anything." ) );
 		page.Children.Add( Field( "Size (long side, px)", _baseSize, "The first painting. DreamShaper (SD 1.5) composes best at 640-832 px; bigger here tends to repeat heads or bodies. Detail comes from finishing, not from this." ) );

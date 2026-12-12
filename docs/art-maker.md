@@ -264,3 +264,15 @@ Settings > Google API key and press **Check key**, which lists the image models 
 - The key is saved as google-key.dat in the Art Maker folder, encrypted to your Windows account (DPAPI). With the
   other art models nothing is sent anywhere.
 - Model ids: gemini-3-pro-image (Nano Banana Pro), nano-banana-pro-preview (its preview name), gemini-3.1-flash-image (cheaper, less exact).
+
+### Nano Banana 3 and layered group scenes (0.1.36)
+
+- The online model defaults to **gemini-nano-banana-3** (Nano Banana 3). If Check key doesn't list it, pick one it does.
+- "No background" asks Google for a real transparent PNG (imageConfig background TRANSPARENT). A model that can't
+  is asked again for a plain backdrop, and the figure is cut out here with the Background remover.
+- Two to four characters (Create or Group scene, online): the background is painted alone with no names in it,
+  then each character alone on a transparent layer with only their own references, then they are placed side by
+  side with contact shadows and the scene's light (LightMatch), and one online pass blends only the outlines.
+  Every figure's own pixels are put back afterwards, so faces and armour are never repainted.
+- The layers stay as separate files next to the picture: outputs/<day>/<id>-layers/00-background.png,
+  01-<name>.png, ... (full-size, transparent, drawing order), for re-layering in any editor.
