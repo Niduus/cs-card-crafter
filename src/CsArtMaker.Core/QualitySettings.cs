@@ -87,7 +87,7 @@ public sealed class QualitySettings
 		q.DetailPasses = Math.Clamp( q.DetailPasses, 0, 3 );
 		q.DetailStrength = Math.Clamp( q.DetailStrength, 0.1, 0.7 );
 		q.DetailSteps = Math.Clamp( q.DetailSteps, 10, 100 );
-		q.TileSize = Math.Clamp( q.TileSize / 8 * 8, 384, 1024 );
+		q.TileSize = Math.Clamp( q.TileSize / 64 * 64, 384, 1024 );
 		q.TileOverlap = Math.Clamp( q.TileOverlap / 8 * 8, 32, q.TileSize / 3 / 8 * 8 );
 		q.TileGuideStrength = Math.Clamp( q.TileGuideStrength, 0.2, 1.0 );
 		if ( string.IsNullOrWhiteSpace( q.Sampler ) ) q.Sampler = "dpm++2m";
