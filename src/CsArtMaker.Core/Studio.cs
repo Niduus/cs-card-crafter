@@ -271,7 +271,7 @@ public sealed class Studio
 	/// Trains LoRAs for the named characters (or "all" without one), one after another, on the CPU.
 	/// Each finished one is installed on its sheet right away, so a cancelled overnight run keeps what finished.
 	/// </summary>
-	public async Task<StudioResult> TrainCharacters( List<string> names, IProgress<EngineProgress> progress, CancellationToken cancel )
+	public async Task<StudioResult> TrainCharacters( List<string> names, IProgress<EngineProgress> progress, CancellationToken cancel, int? steps = null )
 	{
 		var result = new StudioResult();
 		var started = DateTime.UtcNow;
@@ -291,7 +291,7 @@ public sealed class Studio
 			{
 				var sheet = sheets[i];
 				var path = await Training.LocalTrainer.Train( Home, Characters, sheet, each, cancel,
-					( lora, step, steps, trigger, weight ) => TestLora( sheet, lora, trigger, weight, step, steps, result, cancel ) );
+					( lora, step, total, trigger, weight ) => TestLora( sheet, lora, trigger, weight, step, total, result, cancel ), steps );
 				result.Warnings.Add( $"{sheets[i].Name}: LoRA trained and installed ({Path.GetFileName( path )})." );
 			}
 			catch ( Exception e ) when ( e is not OperationCanceledException )

@@ -85,7 +85,7 @@ public static class LocalTrainer
 	/// keeps its progress (training/&lt;id&gt;/resume.pt) and continues from the last checkpoint next time.
 	/// </summary>
 	public static async Task<string> Train( ArtHome home, CharacterStore characters, CharacterSheet sheet, IProgress<EngineProgress> progress, CancellationToken cancel,
-		Func<string, int, int, string, double, Task> onCheckpoint = null )
+		Func<string, int, int, string, double, Task> onCheckpoint = null, int? steps = null )
 	{
 		if ( !IsInstalled( home ) )
 			throw new InvalidOperationException( "Set up the trainer first (Characters > Training > Set up trainer)." );
@@ -111,6 +111,12 @@ public static class LocalTrainer
 			if ( File.Exists( resume ) )
 				File.Delete( resume );
 			config = await Task.Run( () => TrainingSet.Export( home, characters, sheet, setFolder ), cancel );
+		}
+		if ( steps is int wanted && wanted > 0 && wanted != config.Steps )
+		{
+			// A quick pilot (or a longer run): the saved progress is for another length, so it starts over.
+			config.Steps = Math.Clamp( wanted, 100, 4000 );
+			File.WriteAllText( configFile, JsonSerializer.Serialize( config, new JsonSerializerOptions { WriteIndented = true } ) );
 		}
 		var weight = config.Class == "dragon" ? 0.85 : 0.8;
 		Task tests = Task.CompletedTask;
