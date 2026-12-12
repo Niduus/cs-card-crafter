@@ -130,6 +130,19 @@ public sealed class ArtSettings
 	/// <summary>How pictures are painted and finished (Settings tab). High detail by default.</summary>
 	public QualitySettings Quality { get; set; } = QualitySettings.Preset( QualitySettings.HighDetail );
 
-	public static ArtSettings Load( ArtHome home ) => ArtHome.ReadJson<ArtSettings>( home.SettingsFile );
-	public void Save( ArtHome home ) => ArtHome.WriteJson( home.SettingsFile, this );
+	/// <summary>App limits the user turned off (Limits ids, e.g. "text" when the text finder false-flags).</summary>
+	public List<string> LimitsOff { get; set; } = new();
+
+	public static ArtSettings Load( ArtHome home )
+	{
+		var s = ArtHome.ReadJson<ArtSettings>( home.SettingsFile );
+		CsArtMaker.Prompting.Limits.Off = (s.LimitsOff ?? new()).ToHashSet();
+		return s;
+	}
+
+	public void Save( ArtHome home )
+	{
+		ArtHome.WriteJson( home.SettingsFile, this );
+		CsArtMaker.Prompting.Limits.Off = (LimitsOff ?? new()).ToHashSet();
+	}
 }

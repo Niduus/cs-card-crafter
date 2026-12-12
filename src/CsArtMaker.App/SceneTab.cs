@@ -79,7 +79,9 @@ public sealed class SceneTab : Grid
 		left.Children.Add( new Separator { Margin = new Thickness( 0, 8 ) } );
 		left.Children.Add( Ui.Row( _make, _cancel ) );
 		left.Children.Add( _tracker );
-		Children.Add( new ScrollViewer { Content = left } );
+		var leftScroll = new ScrollViewer { Content = left };
+		Ui.Scrolls( leftScroll );
+		Children.Add( leftScroll );
 
 		var middle = new Grid { RowDefinitions = new RowDefinitions( "*,Auto" ) };
 		middle.Children.Add( new Border { CornerRadius = new CornerRadius( 6 ), ClipToBounds = true, Background = new SolidColorBrush( Color.FromRgb( 12, 12, 18 ) ), Child = _view } );

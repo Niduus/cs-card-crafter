@@ -157,6 +157,7 @@ public sealed class CharactersTab : Grid
 		form.Children.Add( Ui.Row( Ui.Button( "Save", Save ), Ui.Button( "Show folder", () => { if ( _sheet is not null ) Ui.OpenInExplorer( Studio.Characters.RefsFolder( _sheet.Id ) ); } ) ) );
 		form.Children.Add( _status );
 		var scroll = new ScrollViewer { Content = form };
+		Ui.Scrolls( scroll );
 		Grid.SetColumn( scroll, 1 );
 		Children.Add( scroll );
 

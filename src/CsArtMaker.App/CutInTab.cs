@@ -93,7 +93,9 @@ public sealed class CutInTab : Grid
 		left.Children.Add( Ui.Row( _make, _cancel ) );
 		left.Children.Add( _tracker );
 		left.Children.Add( _ffmpegText );
-		Children.Add( new ScrollViewer { Content = left } );
+		var leftScroll = new ScrollViewer { Content = left };
+		Ui.Scrolls( leftScroll );
+		Children.Add( leftScroll );
 
 		var middle = new Grid { RowDefinitions = new RowDefinitions( "*,Auto" ) };
 		middle.Children.Add( new Border { CornerRadius = new CornerRadius( 6 ), ClipToBounds = true, Background = new SolidColorBrush( Color.FromRgb( 12, 12, 18 ) ), Child = _poster } );
