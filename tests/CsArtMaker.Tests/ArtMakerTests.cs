@@ -215,8 +215,23 @@ public class FinishingTests
 		Assert.Contains( boxes, b => b.X + b.Width == 1536 && b.Y + b.Height == 1056 );
 		Assert.Equal( 6, boxes.Count );
 		var small = Tiles.Boxes( 704, 488, 768, 128 );
-		Assert.Single( small );
+		Assert.Equal( 2, small.Count );
 		Assert.Equal( 704, small[0].Width );
+		Assert.Contains( small, b => b.Y + b.Height == 488 );
+	}
+
+	[Theory]
+	[InlineData( 1080, 760, 640, 96 )]
+	[InlineData( 1250, 830, 680, 96 )]
+	[InlineData( 900, 600, 640, 96 )]
+	[InlineData( 2304, 1536, 640, 96 )]
+	public void TilesAreAlwaysMultiplesOf64( int w, int h, int tile, int overlap )
+	{
+		// The engine stops with "latent shape does not match the diffusion model" otherwise.
+		var boxes = Tiles.Boxes( w, h, tile, overlap );
+		Assert.All( boxes, b => { Assert.Equal( 0, b.Width % 64 ); Assert.Equal( 0, b.Height % 64 ); } );
+		Assert.Contains( boxes, b => b.X + b.Width == w && b.Y + b.Height == h );
+		Assert.Contains( boxes, b => b.X == 0 && b.Y == 0 );
 	}
 
 	[Fact]

@@ -27,11 +27,17 @@ public static class Tiles
 		return (int)Math.Ceiling( (double)(length - overlap) / (tile - overlap) );
 	}
 
-	/// <summary>The tile boxes for a picture, row by row.</summary>
+	/// <summary>The engine's size step: SD 1.5 latents must divide by 8, so tiles are multiples of 64 px.</summary>
+	public const int Step = 64;
+
+	/// <summary>A tile side that fits inside the picture side and is a multiple of 64 px (the engine refuses anything else).</summary>
+	public static int Side( int length, int tile ) => Math.Max( Step, Math.Min( tile / Step * Step, length / Step * Step ) );
+
+	/// <summary>The tile boxes for a picture, row by row. Every tile is the same size, a multiple of 64 px.</summary>
 	public static List<Box> Boxes( int width, int height, int tile, int overlap )
 	{
-		var tw = Math.Min( tile, width / 8 * 8 );
-		var th = Math.Min( tile, height / 8 * 8 );
+		var tw = Side( width, tile );
+		var th = Side( height, tile );
 		var boxes = new List<Box>();
 		foreach ( var y in Positions( height, th, overlap ) )
 			foreach ( var x in Positions( width, tw, overlap ) )
