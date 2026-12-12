@@ -117,6 +117,19 @@ last checkpoint next time. More good reference pictures (kept sheet pictures) gi
 
 ![Characters](screenshots/art-characters.png)
 
+## Weapons stay 1:1 (weapon stamp)
+
+Every character's weapon must match its portrayal exactly, so the AI never draws it. The Claude helper's `stamp_weapon`
+cuts the real weapon out of the character's weapon reference (their "sword up close, full blade" picture, or any `ref:N`),
+turns and scales it so its hilt and tip land on two points in the picture, and draws it in pixel for pixel. Then only a
+thin seam around it is repainted so it sits in the scene's light; the weapon's own pixels are put back on top afterwards.
+
+- **Rotation:** any angle, from the hilt and tip points.
+- **Seen at an angle:** `tip_scale` narrows (pointing away) or widens (toward the viewer) the tip end in perspective.
+- **Mid-slash:** `swing` adds a fading trail of the same weapon turned back around the hilt, under the exact weapon.
+- **Hands:** `keep` boxes (fingers wrapping the grip) stay on top of the weapon.
+- **Light:** `colour_match` nudges its tint toward the scene (0 = exact reference colours, default 0.25).
+
 ## Claude helper
 
 `CSArtMakerMcp.exe` is an MCP server the Claude desktop app starts. It gives Claude the same tools as the app

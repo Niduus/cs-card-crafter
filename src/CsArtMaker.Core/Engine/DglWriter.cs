@@ -27,8 +27,9 @@ public static class DglWriter
 		Var( s, "prompt", job.Prompt );
 		Var( s, "negative_prompt", job.NegativePrompt );
 		Var( s, "output_path", job.OutputPattern );
-		Var( s, "width", job.Width );
-		Var( s, "height", job.Height );
+		// The engine needs sizes divisible by 64 (latents by 8); encoded pictures aren't aligned by it.
+		Var( s, "width", Align( job.Width ) );
+		Var( s, "height", Align( job.Height ) );
 		Var( s, "steps", job.Steps );
 		Var( s, "cfg_scale", job.Cfg );
 		Var( s, "method", job.Sampler );
@@ -218,8 +219,9 @@ public static class DglWriter
 		Var( s, "prompt", job.Prompt );
 		Var( s, "negative_prompt", job.NegativePrompt );
 		Var( s, "output_path", job.OutputPattern );
-		Var( s, "width", job.Width );
-		Var( s, "height", job.Height );
+		// The engine needs sizes divisible by 64 (latents by 8); encoded pictures aren't aligned by it.
+		Var( s, "width", Align( job.Width ) );
+		Var( s, "height", Align( job.Height ) );
 		Var( s, "steps", job.Steps );
 		Var( s, "cfg_scale", job.Cfg );
 		Var( s, "method", job.Sampler );
@@ -286,6 +288,9 @@ public static class DglWriter
 		s.AppendLine( "}" );
 		return s.ToString();
 	}
+
+	/// <summary>Nearest multiple of 64 (at least 64), the way the engine aligns its own latents.</summary>
+	public static int Align( int size ) => Math.Max( 64, (int)Math.Round( size / 64.0, MidpointRounding.AwayFromZero ) * 64 );
 
 	/// <summary>Enlarges one picture with the ESRGAN upscaler (4x), saved as 000.png.</summary>
 	public static string WriteUpscale( string input, string outputPattern, ArtHome home )
