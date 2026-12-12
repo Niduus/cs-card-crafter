@@ -732,3 +732,22 @@ public class ComposeTests
 		}
 	}
 }
+
+public class RewriteTests
+{
+	[Fact]
+	public void RemovingArmourNeverSaysArmour()
+	{
+		var n = new CharacterSheet { Id = "nyxara", Name = "Nyxara the Maledictus", Aliases = new() { "Nyxara" }, Look = "crimson red eyes, black steel armour" };
+		var text = Directions.Rewrite( "Remove Nyxara's armor", new[] { n } );
+		Assert.DoesNotContain( "armor", text, StringComparison.OrdinalIgnoreCase );
+		Assert.Contains( "sleeveless", text );
+		var dress = Directions.Rewrite( "Put Nyxara in a white dress instead of her armour", new[] { n } );
+		Assert.Contains( "white dress", dress );
+		Assert.DoesNotContain( "armour", dress );
+		var c = Directions.Apply( n, Directions.Read( "Remove Nyxara's armor", new[] { n } )["nyxara"] );
+		Assert.True( c.RefStrength <= 0.35 );
+		Assert.Contains( c.Never, x => x.Contains( "breastplate" ) );
+		Assert.Equal( "standing", Directions.Rewrite( "standing", new[] { n } ) );
+	}
+}
