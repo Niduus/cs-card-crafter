@@ -783,3 +783,59 @@ public class LimitsTests
 		Assert.True( Limits.All.Count >= 7 );
 	}
 }
+
+public class DesignLockTests
+{
+	static CharacterSheet Nyx() => new()
+	{
+		Id = "nyxara", Name = "Nyxara the Maledictus", Aliases = new() { "Nyxara" },
+		Look = "long silver-white hair, crimson red eyes, matte black armour with lime-green veins, broad black greatsword with violet runes",
+	};
+
+	[Fact]
+	public void LooksLockEveryColouredPart()
+	{
+		var locks = DesignLocks.Effective( Nyx() );
+		var eyes = locks.Single( l => l.Part == "eyes" );
+		Assert.True( eyes.Auto );
+		Assert.Contains( "amber eyes", eyes.Avoid );
+		Assert.DoesNotContain( "red eyes", eyes.Avoid );
+		var armour = locks.Single( l => l.Part == "armour" );
+		Assert.Contains( "purple armor", armour.Avoid );
+		Assert.DoesNotContain( "black armor", armour.Avoid );
+		Assert.Contains( locks, l => l.Part == "hair" );
+		Assert.Contains( "purple", DesignLocks.WeaponOnlyColours( Nyx() ) );
+	}
+
+	[Fact]
+	public void TypedLockReplacesAutoAndOthersColoursStay()
+	{
+		var n = Nyx();
+		n.Locks.Add( new DesignLock { Part = "eyes", Keep = "vivid crimson eyes with detailed irises" } );
+		var eyes = DesignLocks.Effective( n ).Single( l => l.Part == "eyes" );
+		Assert.False( eyes.Auto );
+		Assert.Contains( "blue eyes", eyes.Avoid );
+		Assert.Empty( n.Locks[0].Avoid ); // the sheet itself is not changed
+		var blueEyed = new CharacterSheet { Id = "b", Name = "B", Look = "bright blue eyes" };
+		var (_, avoid) = DesignLocks.ForPrompt( n, new[] { blueEyed } );
+		Assert.DoesNotContain( "blue eyes", avoid );
+		Assert.Contains( "amber eyes", avoid );
+	}
+
+	[Fact]
+	public void NoWeaponMeansNoWeaponColours()
+	{
+		var n = Nyx();
+		var shown = DesignLocks.ForPrompt( n, null, true ).Avoid;
+		Assert.Contains( "purple armor", shown );
+		Assert.DoesNotContain( "purple glow", shown );
+		var ch = Directions.Read( "a close-up portrait of Nyxara", new[] { n } )["nyxara"];
+		Assert.True( ch.NoWeapon );
+		var copy = Directions.Apply( n, ch );
+		Assert.True( copy.WeaponHidden );
+		var built = PromptBuilder.Build( "portrait", "", new[] { copy }, null, false, 0 );
+		Assert.Contains( "purple glow", built.Negative );
+		Assert.DoesNotContain( "greatsword", built.Positive );
+		Assert.Contains( "crimson red eyes:1.2", built.Positive );
+	}
+}

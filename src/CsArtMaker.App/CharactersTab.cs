@@ -28,6 +28,8 @@ public sealed class CharactersTab : Grid
 	readonly TextBox _look = Ui.Box( "How they look: body, clothes, colours, weapon", true, 90 );
 	readonly TextBox _must = Ui.Box( "One rule per line, e.g. black greatsword with hooked claw crossguard", true, 90 );
 	readonly TextBox _never = Ui.Box( "One per line, e.g. wings", true, 60 );
+	readonly TextBox _locks = Ui.Box( "One lock per line: part = how it must look | drifts it must never show. e.g. eyes = vivid crimson red eyes | amber eyes, orange eyes", true, 90 );
+	readonly TextBlock _autoLocks = Ui.Hint( "" );
 	readonly TextBox _lora = Ui.Box( "Optional: a trained LoRA file for this character" );
 	readonly TextBox _parts = Ui.Box( "One part per line: Name (group): note; note. Groups: armour (default), body, detail, weapon. e.g. Dome guard pauldrons: Hemispherical black dome; Maledictus curse veins", true, 140 );
 	readonly TextBox _palette = Ui.Box( "One colour per line: Name #RRGGBB, e.g. Lime-green #8FC020", true, 90 );
@@ -63,6 +65,9 @@ public sealed class CharactersTab : Grid
 		_main = main;
 		ColumnDefinitions = new ColumnDefinitions( "270,*" );
 		Margin = new Thickness( 8 );
+		_look.TextChanged += ( _, _ ) => ShowAutoLocks();
+		_must.TextChanged += ( _, _ ) => ShowAutoLocks();
+		_locks.TextChanged += ( _, _ ) => ShowAutoLocks();
 
 		var left = new DockPanel { Margin = new Thickness( 0, 0, 10, 0 ) };
 		var newButton = Ui.Button( "New character", NewSheet );
@@ -89,6 +94,10 @@ public sealed class CharactersTab : Grid
 		form.Children.Add( _must );
 		form.Children.Add( Ui.Heading( "Never" ) );
 		form.Children.Add( _never );
+		form.Children.Add( Ui.Heading( "Design locks" ) );
+		form.Children.Add( Ui.Hint( "Parts held exactly as designed in every picture. Parts with a colour in the look are locked automatically (listed below); type a lock to replace one or add more. The weapon's colours never bleed onto armour, and with no weapon in the picture none of its colour, glow or lightning shows." ) );
+		form.Children.Add( _locks );
+		form.Children.Add( _autoLocks );
 		form.Children.Add( Ui.Heading( "Design sheet" ) );
 		form.Children.Add( Ui.Hint( "Every detail of the design, in the house sheet format: front, 3/4, side and back views, portrait and eye, each armour piece with notes, the weapon, and the palette. Pictures come from the reference pictures (name what they show, e.g. \"side view\", \"gauntlets up close\"); an empty slot names what is missing." ) );
 		form.Children.Add( Ui.Labelled( "Status", _designStatus ) );
@@ -178,6 +187,8 @@ public sealed class CharactersTab : Grid
 		_look.Text = sheet.Look;
 		_must.Text = string.Join( "\n", sheet.Must );
 		_never.Text = string.Join( "\n", sheet.Never );
+		_locks.Text = string.Join( "\n", (sheet.Locks ?? new()).Select( DesignLocks.ToLine ) );
+		ShowAutoLocks();
 		_lora.Text = sheet.Lora;
 		_combines.Text = string.Join( ", ", sheet.Combines );
 		_parts.Text = DesignSheet.WriteParts( sheet.Parts );
@@ -244,6 +255,7 @@ public sealed class CharactersTab : Grid
 		_sheet.Look = _look.Text?.Trim() ?? "";
 		_sheet.Must = Ui.Lines( _must.Text );
 		_sheet.Never = Ui.Lines( _never.Text );
+		_sheet.Locks = DesignLocks.FromLines( Ui.Lines( _locks.Text ) );
 		_sheet.Lora = _lora.Text?.Trim() ?? "";
 		_sheet.Combines = Ui.Commas( _combines.Text );
 		// Keep each part's picture choice when its name stays the same.
@@ -499,5 +511,18 @@ public sealed class CharactersTab : Grid
 			Studio.Characters.Save( _sheet );
 		_status.Text = added > 0 ? $"Added {added} picture(s) from card art." : Studio.Game() is null ? "The game folder was not found (Setup tab)." : "Nothing new to add (check the Cards names).";
 		ShowRefs();
+	}
+
+	/// <summary>Lists the locks in force for this sheet, automatic ones marked, as the look and locks are typed.</summary>
+	void ShowAutoLocks()
+	{
+		if ( _sheet is null )
+			return;
+		var probe = new CharacterSheet { Look = _look.Text ?? "", Must = Ui.Lines( _must.Text ), Locks = DesignLocks.FromLines( Ui.Lines( _locks.Text ) ) };
+		var lines = DesignLocks.Effective( probe ).Select( l => (l.Auto ? "auto: " : "typed: ") + DesignLocks.ToLine( l ) ).ToList();
+		var bleed = DesignLocks.WeaponOnlyColours( probe );
+		if ( bleed.Count > 0 )
+			lines.Add( "weapon-only colours kept off the rest: " + string.Join( ", ", bleed ) );
+		_autoLocks.Text = lines.Count > 0 ? "In force:\n" + string.Join( "\n", lines ) : "No locks yet: name colours in the look (e.g. crimson red eyes) or type one above.";
 	}
 }

@@ -22,12 +22,26 @@ public static class PromptBuilder
 		if ( !string.IsNullOrWhiteSpace( scene ) )
 			positive.Add( scene.Trim().TrimEnd( '.' ) );
 
-		foreach ( var c in characters ?? Enumerable.Empty<CharacterSheet>() )
+		var everyone = (characters ?? Enumerable.Empty<CharacterSheet>()).ToList();
+		foreach ( var c in everyone )
 		{
 			names.Add( c.Name );
 			var words = new List<string>();
-			if ( !string.IsNullOrWhiteSpace( c.Look ) )
-				words.Add( c.Look.Trim() );
+			// Design locks: the locked parts weighted up, their drifts and the weapon's colour bleed kept out.
+			var (lockKeep, lockAvoid) = DesignLocks.ForPrompt( c, everyone.Where( o => o != c ), !c.WeaponHidden );
+			var look = c.Look ?? "";
+			foreach ( var k in lockKeep )
+			{
+				var plain = k[1..k.LastIndexOf( ':' )];
+				if ( look.Contains( plain, StringComparison.OrdinalIgnoreCase ) && plain.Length > 0 )
+					look = look.Replace( plain, k, StringComparison.OrdinalIgnoreCase );
+				else
+					look = look.Length > 0 ? look + ", " + k : k;
+			}
+			if ( !string.IsNullOrWhiteSpace( look ) )
+				words.Add( look.Trim() );
+			if ( lockAvoid.Length > 0 )
+				negative.Add( lockAvoid );
 			words.AddRange( c.Must.Where( m => !string.IsNullOrWhiteSpace( m ) ).Select( m => m.Trim() ) );
 			words.AddRange( c.Notes.Where( n => n.Active && !string.IsNullOrWhiteSpace( n.AddWords ) ).Select( n => n.AddWords.Trim() ) );
 			var trigger = !string.IsNullOrWhiteSpace( c.Lora ) && File.Exists( c.Lora ) && !string.IsNullOrWhiteSpace( c.LoraTrigger ) ? c.LoraTrigger.Trim() + " " : "";

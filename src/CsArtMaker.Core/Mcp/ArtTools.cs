@@ -72,6 +72,7 @@ public sealed class ArtTools
 				("parts", Arr( "Design sheet parts (replaces the list): every armour piece, body feature, detail/pattern and weapon part with short notes. group: armour, body, detail or weapon (the first weapon part names the weapon). picture: optional ref (ref:N or words from its 'shows').",
 					Obj( ("name", Str( "" )), ("group", Str( "" )), ("notes", StrList( "" )), ("picture", Str( "" )) ) )),
 				("palette", Arr( "Design sheet colour palette (replaces the list)", Obj( ("name", Str( "" )), ("hex", Str( "#RRGGBB" )) ) )),
+				("locks", Arr( "Design locks (replaces the typed list): a part (eyes, hair, armour, scales, wings, horns, cape, skin, or any part) held to 'keep', with 'avoid' drifts it must never show. Parts with a colour in the look are locked automatically; a typed lock replaces that part's automatic one. Empty avoid = every other colour.", Obj( ("part", Str( "" )), ("keep", Str( "" )), ("avoid", StrList( "" )) ) )),
 				("status", Str( "Design status: Draft or Approved" )) ), "name" ),
 		Tool( "make_design_sheet", "Draw the character's design sheet in the house format (title + status, front/3-4/side/back views, portrait, eye, every part with its notes, weapon full view + part close-ups, palette) from their reference pictures and parts. About a second, CPU. Empty slots name the missing picture. Saved to the library as a design-sheet picture.",
 			Obj( ("character", Str( "" )) ), "character" ),
@@ -290,6 +291,11 @@ public sealed class ArtTools
 		r.Line( "Never:" );
 		foreach ( var m in c.Never )
 			r.Line( "  - " + m );
+		r.Line( "Design locks (auto = from the look; type a lock for a part to replace it):" );
+		foreach ( var l in DesignLocks.Effective( c ) )
+			r.Line( $"- {(l.Auto ? "[auto] " : "")}{DesignLocks.ToLine( l )}" );
+		if ( DesignLocks.WeaponOnlyColours( c ) is { Count: > 0 } bleed )
+			r.Line( $"Weapon-only colours (kept off armour/body; out of the picture without the weapon): {string.Join( ", ", bleed )}" );
 		r.Line( "Notes (corrections, oldest first):" );
 		foreach ( var n in c.Notes.Where( n => n.Active ) )
 			r.Line( $"  - {n.When:yyyy-MM-dd} {n.From}: {n.Text}" + (n.AddWords.Length > 0 ? $" [+ {n.AddWords}]" : "") + (n.AvoidWords.Length > 0 ? $" [avoid {n.AvoidWords}]" : "") );
@@ -339,6 +345,8 @@ public sealed class ArtTools
 			c.Parts = parts.OfType<JsonObject>().Select( x => new DesignPart { Name = S( x, "name" ), Group = S( x, "group" ) is { Length: > 0 } g ? g.ToLowerInvariant() : "armour", Notes = L( x, "notes" ) ?? new(), Picture = S( x, "picture" ) } ).ToList();
 		if ( a["palette"] is JsonArray palette )
 			c.Palette = palette.OfType<JsonObject>().Select( x => new Swatch { Name = S( x, "name" ), Hex = S( x, "hex" ).Trim().ToUpperInvariant() } ).Where( x => DesignSheet.Parse( x.Hex ) is not null ).ToList();
+		if ( a["locks"] is JsonArray locks )
+			c.Locks = locks.OfType<JsonObject>().Select( x => new DesignLock { Part = S( x, "part" ), Keep = S( x, "keep" ), Avoid = L( x, "avoid" ) ?? new() } ).Where( x => x.Part.Length > 0 ).ToList();
 		if ( a["status"] is not null ) c.Status = S( a, "status" ) is { Length: > 0 } st ? st : "Draft";
 		if ( a["card_crops"] is JsonArray crops )
 			c.CardCrops = crops.OfType<JsonObject>().Select( x => new CardCrop { Card = S( x, "card" ), Box = S( x, "box" ), Shows = S( x, "shows" ), UseAsReference = B( x, "use_as_reference" ) ?? true } ).ToList();
