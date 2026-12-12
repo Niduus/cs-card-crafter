@@ -95,6 +95,48 @@ public sealed class FixRequest
 	public string By { get; set; } = "Niduus";
 }
 
+/// <summary>One character in a composed scene: painted alone (1:1 with their sheet/LoRA), cut out and placed.</summary>
+public sealed class ComposeFigure
+{
+	public string Character { get; set; } = "";
+	/// <summary>Their pose and action, e.g. "standing, sword raised, looking left". Directions work as in Create.</summary>
+	public string Description { get; set; } = "standing";
+	/// <summary>An existing picture of them to use instead of painting one (cut out automatically).</summary>
+	public string Picture { get; set; }
+	/// <summary>Centre of their feet, as a fraction of the scene (0..1).</summary>
+	public double X { get; set; } = 0.5;
+	public double Y { get; set; } = 0.95;
+	/// <summary>Their height as a fraction of the scene height.</summary>
+	public double Height { get; set; } = 0.8;
+	public bool Flip { get; set; }
+	/// <summary>Drawing order: higher is in front.</summary>
+	public int Layer { get; set; }
+	public long? Seed { get; set; }
+}
+
+/// <summary>
+/// A scene with several characters, made one by one so none of them blend into another: a background, each figure
+/// painted alone and cut out, placed, shadowed and blended (only their outlines are repainted).
+/// </summary>
+public sealed class ComposeRequest
+{
+	/// <summary>The background: a library id/file, or empty to paint one from BackgroundDescription.</summary>
+	public string Background { get; set; }
+	public string BackgroundDescription { get; set; } = "";
+	public string Mastery { get; set; } = "";
+	public string Shape { get; set; } = "card";
+	public List<ComposeFigure> Figures { get; set; } = new();
+	/// <summary>0 = exact figure colours .. 1 = fully tinted by the scene's light (default 0.3).</summary>
+	public double LightMatch { get; set; } = 0.3;
+	/// <summary>Soft contact shadows under each figure.</summary>
+	public bool Shadows { get; set; } = true;
+	/// <summary>Repaint a thin band around each figure so it sits in the scene (never the figure itself).</summary>
+	public bool BlendEdges { get; set; } = true;
+	public bool Draft { get; set; }
+	public bool? Finish { get; set; }
+	public string By { get; set; } = "Niduus";
+}
+
 /// <summary>Put a character's real weapon into a picture, unchanged (see <see cref="Studio.StampWeapon"/>).</summary>
 public sealed class StampRequest
 {
@@ -729,6 +771,198 @@ public sealed class Studio
 			result.Warnings.AddRange( blend.Warnings );
 		}
 		return result;
+	}
+
+	// ---------------------------------------------------------------- compose (several characters, one by one)
+
+	/// <summary>
+	/// Makes a scene of several characters one by one: each figure is painted ALONE with only their own sheet,
+	/// references and LoRA (so nobody blends into anyone), cut out, scaled and placed on the background, given a
+	/// soft contact shadow and a gentle tint toward the scene's light, then only a thin band around each outline is
+	/// repainted so they sit in it. Faces, outfits and weapons inside the outlines are never repainted.
+	/// </summary>
+	public async Task<StudioResult> Compose( ComposeRequest r, IProgress<EngineProgress> progress, CancellationToken cancel )
+	{
+		var result = new StudioResult();
+		var started = DateTime.UtcNow;
+		if ( r.Figures.Count == 0 )
+			throw new ArgumentException( "Add at least one character to the scene." );
+		if ( !ModelCatalog.IsInstalled( Home, ModelCatalog.Cutout ) )
+			throw new InvalidOperationException( "Composing needs the Background remover (Setup tab) to cut each character out." );
+
+		// 1. Background.
+		string backgroundId = r.Background;
+		if ( string.IsNullOrWhiteSpace( backgroundId ) )
+		{
+			progress?.Report( new EngineProgress { Stage = "Painting the background", Overall = -1 } );
+			var bg = await Create( new CreateRequest
+			{
+				Description = string.IsNullOrWhiteSpace( r.BackgroundDescription ) ? "an empty scenic landscape, no people" : r.BackgroundDescription + ", no people, empty scene",
+				Mastery = r.Mastery,
+				Characters = new(),
+				Shape = r.Shape,
+				Count = 1,
+				Draft = r.Draft,
+				Finish = false,
+				Avoid = "people, person, character, figure, crowd",
+				By = r.By,
+			}, progress, cancel );
+			result.Warnings.AddRange( bg.Warnings );
+			backgroundId = bg.Records.FirstOrDefault()?.Id ?? throw new InvalidOperationException( "The background couldn't be painted." );
+		}
+		var bgPath = Library.Resolve( backgroundId ) ?? throw new FileNotFoundException( $"No picture called {backgroundId}." );
+		using var background = Pictures.Load( bgPath );
+
+		// 2. Each figure alone, cut out.
+		var cutouts = new List<(ComposeFigure Figure, SKBitmap Cut)>();
+		try
+		{
+			foreach ( var f in r.Figures.OrderBy( f => f.Layer ) )
+			{
+				cancel.ThrowIfCancellationRequested();
+				string pictureId = f.Picture;
+				if ( string.IsNullOrWhiteSpace( pictureId ) )
+				{
+					progress?.Report( new EngineProgress { Stage = $"Painting {f.Character} alone", Overall = -1 } );
+					var made = await Create( new CreateRequest
+					{
+						Description = $"{f.Character}, {f.Description}, full body",
+						Mastery = r.Mastery,
+						Characters = new() { f.Character },
+						Shape = "portrait",
+						Count = 1,
+						Seed = f.Seed,
+						Draft = r.Draft,
+						Finish = false,
+						NoBackground = true,
+						By = r.By,
+					}, progress, cancel );
+					result.Warnings.AddRange( made.Warnings );
+					pictureId = made.Records.FirstOrDefault()?.Id ?? throw new InvalidOperationException( $"{f.Character} couldn't be painted." );
+					result.Warnings.Add( $"{f.Character}: {pictureId}" );
+				}
+				var path = Library.Resolve( pictureId ) ?? throw new FileNotFoundException( $"No picture called {pictureId}." );
+				using var pic = Pictures.Load( path );
+				var cut = HasTransparency( pic ) ? pic.Copy( SKColorType.Rgba8888 ) : CutWeapon( pic );
+				using ( cut )
+					cutouts.Add( (f, Video.CutInRenderer.Trim( cut )) );
+			}
+
+			// 3. Place, shadow, tint.
+			var w = background.Width;
+			var h = background.Height;
+			var current = background.Copy( SKColorType.Rgba8888 );
+			using var allMask = new SKBitmap( new SKImageInfo( w, h, SKColorType.Gray8, SKAlphaType.Opaque ) );
+			var masks = new List<SKBitmap>();
+			try
+			{
+				foreach ( var (f, cut) in cutouts )
+				{
+					var scale = (float)(h * Math.Clamp( f.Height, 0.05, 1.5 ) / cut.Height);
+					var feet = new SKPoint( (float)(w * f.X), (float)(h * f.Y) );
+					var m = SKMatrix.CreateScale( f.Flip ? -scale : scale, scale );
+					m = m.PostConcat( SKMatrix.CreateTranslation( feet.X - (f.Flip ? -1 : 1) * cut.Width * scale / 2, feet.Y - cut.Height * scale ) );
+					if ( r.Shadows )
+						DrawContactShadow( current, feet, cut.Width * scale * 0.55f );
+					var (placed, mask) = WeaponStamp.Place( current, cut, m, r.LightMatch );
+					current.Dispose();
+					current = placed;
+					masks.Add( mask );
+				}
+				var composed = Library.Add( new ArtRecord
+				{
+					Kind = "compose",
+					Parent = backgroundId,
+					By = r.By,
+					Description = string.Join( "; ", r.Figures.Select( f => $"{f.Character}: {f.Description}" ) ),
+					Mastery = r.Mastery,
+					Characters = r.Figures.Select( f => Characters.Find( f.Character )?.Name ?? f.Character ).Distinct().ToList(),
+					Note = "composed one by one",
+				}, current );
+
+				// 4. Blend only the outlines (each figure's thin band), never inside a figure.
+				var last = composed;
+				if ( r.BlendEdges )
+				{
+					var inputs = Path.Combine( Home.Inputs, ArtLibrary.NewId() + "-edges" );
+					Directory.CreateDirectory( inputs );
+					for ( var i = 0; i < masks.Count; i++ )
+					{
+						using var seam = WeaponStamp.Seam( masks[i], 5, 1 );
+						var file = Path.Combine( inputs, $"seam{i}.png" );
+						Pictures.SavePng( seam, file );
+						progress?.Report( new EngineProgress { Stage = $"Blending {cutouts[i].Figure.Character} into the scene", Overall = -1 } );
+						var fixedUp = await Fix( new FixRequest
+						{
+							Image = last.Id,
+							MaskFile = file,
+							Description = "soft rim light and shadow where the figure meets the scene",
+							Mastery = r.Mastery,
+							Characters = new(),
+							Strength = 0.3,
+							Count = 1,
+							UseReferences = false,
+							Padding = 16,
+							Draft = r.Draft,
+							By = r.By,
+						}, progress, cancel );
+						if ( fixedUp.Records.Count > 0 )
+							last = fixedUp.Records[0];
+					}
+					// Put every figure's exact pixels back on top (the band repaint never changes them).
+					using var blended = Pictures.Load( Library.PngPath( last ) );
+					var exact = blended.Copy( SKColorType.Rgba8888 );
+					foreach ( var mask in masks )
+					{
+						using var withFigure = KeepInside( exact, current, mask );
+						exact.Dispose();
+						exact = withFigure.Copy();
+					}
+					using ( exact )
+						Pictures.SavePng( exact, Library.PngPath( last ) );
+					last.Kind = "compose";
+					last.Note = "composed one by one, edges blended";
+					Library.Save( last );
+				}
+				result.Records.Add( last );
+				var finish = !r.Draft && (r.Finish ?? false);
+				if ( finish )
+				{
+					var q = Quality();
+					// A gentle finish: detail without redrawing faces.
+					q.DetailStrength = Math.Min( q.DetailStrength, 0.25 );
+					var plan = new JobPlan( progress, FinishWork( q, w, h ) );
+					var cast = r.Figures.Select( f => Characters.Find( f.Character ) ).Where( c => c is not null ).ToList();
+					var loras = new GenerateJob();
+					result.Records.Add( await Enhance( last, last.Prompt ?? "", last.NegativePrompt ?? "", q, q.Scale, loras.Loras, r.By, plan, "", cancel, result ) );
+				}
+			}
+			finally
+			{
+				current.Dispose();
+				foreach ( var m in masks )
+					m.Dispose();
+			}
+		}
+		finally
+		{
+			foreach ( var (_, cut) in cutouts )
+				cut.Dispose();
+		}
+		result.Took = DateTime.UtcNow - started;
+		return result;
+	}
+
+	static void DrawContactShadow( SKBitmap picture, SKPoint feet, float width )
+	{
+		using var canvas = new SKCanvas( picture );
+		using var paint = new SKPaint
+		{
+			IsAntialias = true,
+			Color = new SKColor( 0, 0, 0, 110 ),
+			MaskFilter = SKMaskFilter.CreateBlur( SKBlurStyle.Normal, Math.Max( 4, width * 0.12f ) ),
+		};
+		canvas.DrawOval( feet.X, feet.Y - width * 0.02f, width / 2, width * 0.08f, paint );
 	}
 
 	/// <summary>The weapon reference: ref:N / file / library id, else the sheet's full-weapon close-up.</summary>

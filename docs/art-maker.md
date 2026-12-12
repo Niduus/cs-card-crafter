@@ -136,6 +136,14 @@ Plain directions change a character for that picture only; everything they don't
 - Characters doing something together (giving, holding, sleeping, fighting...) are painted action-first without
   look-alike pictures (they would fuse the characters); then fix each character's area with only that character.
 
+## Group scene tab (characters one by one)
+
+For art with several characters (unification art, up to 6), use the **Group scene** tab (or the helper's
+`compose_scene`). Each character is painted ALONE with only their own sheet, references and LoRA, cut out, and placed
+where you say (Far left .. Far right, Back/Middle/Front), with a soft contact shadow and an optional tint toward the
+scene's light. Then only a thin band around each outline is repainted so they sit in the scene; the exact figure pixels
+are put back on top, so faces, outfits and weapons are never repainted. Afterwards, stamp weapons and fix small things.
+
 ## Group scenes (two or more characters)
 
 With 2-4 characters, one shared reference/LoRA pass melts them into a single hybrid. So the scene is painted first with

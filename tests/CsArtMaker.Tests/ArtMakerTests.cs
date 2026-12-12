@@ -702,3 +702,33 @@ public class DirectionsTests
 		Assert.Contains( "armour", n.Look );
 	}
 }
+
+public class ComposeTests
+{
+	[Fact]
+	public void FlippedFigureLandsOnItsSpot()
+	{
+		// A 20x40 figure: left half red, right half blue.
+		using var fig = new SKBitmap( new SKImageInfo( 20, 40, SKColorType.Rgba8888, SKAlphaType.Premul ) );
+		using ( var c = new SKCanvas( fig ) )
+		{
+			c.Clear( SKColors.Transparent );
+			c.DrawRect( 0, 0, 10, 40, new SKPaint { Color = SKColors.Red } );
+			c.DrawRect( 10, 0, 10, 40, new SKPaint { Color = SKColors.Blue } );
+		}
+		using var scene = Pictures.Blank( 200, 100, SKColors.Black );
+		const float scale = 2f;
+		var feet = new SKPoint( 100, 90 );
+		var m = SKMatrix.CreateScale( -scale, scale ).PostConcat( SKMatrix.CreateTranslation( feet.X + 20 * scale / 2, feet.Y - 40 * scale ) );
+		var (placed, mask) = WeaponStamp.Place( scene, fig, m );
+		using ( placed )
+		using ( mask )
+		{
+			// Flipped: blue now on the left of the feet, red on the right; spans 80..120, 10..90.
+			Assert.Equal( SKColors.Blue, placed.GetPixel( 85, 50 ) );
+			Assert.Equal( SKColors.Red, placed.GetPixel( 115, 50 ) );
+			Assert.Equal( SKColors.Black, placed.GetPixel( 75, 50 ) );
+			Assert.Equal( SKColors.Black, placed.GetPixel( 100, 95 ) );
+		}
+	}
+}
