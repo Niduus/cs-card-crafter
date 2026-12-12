@@ -41,6 +41,7 @@ public sealed class CharactersTab : Grid
 	readonly NumericUpDown _sheetCount = new() { Minimum = 1, Maximum = 4, Value = 1, Increment = 1, FormatString = "0" };
 	readonly TextBox _sheetExtra = Ui.Box( "Try a change, e.g. spiked silver pauldrons, longer cape" );
 	readonly CheckBox _sheetDraft = new() { Content = "Rough drafts (seconds each, needs the LCM download)" };
+	readonly CheckBox _sheetFromArt = new() { Content = "Start from their card art (keeps their real look)", IsChecked = true };
 	readonly Button _sheetMake;
 	readonly Button _sheetCancel;
 	readonly LiveTracker _sheetTracker = new();
@@ -95,6 +96,7 @@ public sealed class CharactersTab : Grid
 		form.Children.Add( viewRow );
 		form.Children.Add( Ui.Labelled( "Per view", _sheetCount ) );
 		form.Children.Add( Ui.Labelled( "Change to try", _sheetExtra ) );
+		form.Children.Add( _sheetFromArt );
 		form.Children.Add( _sheetDraft );
 		_sheetMake = Ui.Button( "Make sheet pictures", () => _ = MakeSheet() );
 		_sheetMake.Classes.Add( "accent" );
@@ -251,6 +253,7 @@ public sealed class CharactersTab : Grid
 			Count = (int)(_sheetCount.Value ?? 1),
 			Extra = _sheetExtra.Text?.Trim() ?? "",
 			Draft = _sheetDraft.IsChecked == true,
+			FromCardArt = _sheetFromArt.IsChecked == true,
 		};
 		_sheetRun = new CancellationTokenSource();
 		_sheetMake.IsEnabled = false;

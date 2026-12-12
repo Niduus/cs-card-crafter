@@ -446,7 +446,7 @@ public sealed class CutInRenderer : IDisposable
 	}
 
 	/// <summary>Crops away fully transparent borders so the character's size means their visible size.</summary>
-	static SKBitmap Trim( SKBitmap source )
+	public static SKBitmap Trim( SKBitmap source )
 	{
 		using var rgba = source.Copy( SKColorType.Rgba8888 );
 		var px = rgba.GetPixelSpan();
