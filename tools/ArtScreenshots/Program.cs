@@ -77,9 +77,19 @@ Thread.Sleep( 4000 ); Pump();
 tabs.SelectedIndex = 1;
 var list = main.GetVisualDescendants().OfType<ListBox>().First(); list.SelectedIndex = 1;
 Save( main, "art-characters" );
-tabs.SelectedIndex = 2;
-Save( main, "art-settings" );
+var cutFrom = main.Studio.Library.List( 50 ).FirstOrDefault( r => r.Kind == "cutin" ) ?? main.Studio.Library.List( 1 ).FirstOrDefault();
+if ( cutFrom is not null )
+	main.ShowCutIn( cutFrom );
+else
+	tabs.SelectedIndex = 2;
+Pump();
+var cutTab = main.GetVisualDescendants().OfType<CutInTab>().FirstOrDefault();
+var cutTile = cutTab?.GetVisualDescendants().OfType<Button>().FirstOrDefault( b => b.Content is StackPanel );
+cutTile?.RaiseEvent( new Avalonia.Interactivity.RoutedEventArgs( Button.ClickEvent ) );
+Save( main, "art-cutins" );
 tabs.SelectedIndex = 3;
+Save( main, "art-settings" );
+tabs.SelectedIndex = 4;
 Save( main, "art-setup" );
 
 // Regression (0.1.0 closed on "Download everything"): progress reported from a background thread must not touch

@@ -13,6 +13,7 @@ public sealed class MainWindow : Window
 	CharactersTab _characters;
 	SetupTab _setup;
 	SettingsTab _settings;
+	CutInTab _cutins;
 
 	public MainWindow( ArtHome home )
 	{
@@ -42,13 +43,15 @@ public sealed class MainWindow : Window
 		_characters = new CharactersTab( this );
 		_setup = new SetupTab( this );
 		_settings = new SettingsTab( this );
+		_cutins = new CutInTab( this );
 		_tabs.Items.Clear();
 		_tabs.Items.Add( new TabItem { Header = "Create", Content = _create } );
 		_tabs.Items.Add( new TabItem { Header = "Characters", Content = _characters } );
+		_tabs.Items.Add( new TabItem { Header = "Cut-ins", Content = _cutins } );
 		_tabs.Items.Add( new TabItem { Header = "Settings", Content = _settings } );
 		_tabs.Items.Add( new TabItem { Header = "Setup", Content = _setup } );
 		// First run: nothing works without the engine and the main model, so start on Setup.
-		_tabs.SelectedIndex = EngineSetup.IsInstalled( home ) && ModelCatalog.IsInstalled( home, ModelCatalog.Checkpoint ) ? 0 : 3;
+		_tabs.SelectedIndex = EngineSetup.IsInstalled( home ) && ModelCatalog.IsInstalled( home, ModelCatalog.Checkpoint ) ? 0 : 4;
 		_ = Task.Run( () =>
 		{
 			try
@@ -65,6 +68,15 @@ public sealed class MainWindow : Window
 	}
 
 	public void ShowCreate() => _tabs.SelectedIndex = 0;
+
+	/// <summary>Opens the Cut-ins tab with this picture as the character.</summary>
+	public void ShowCutIn( Library.ArtRecord record )
+	{
+		_cutins.Use( record );
+		_tabs.SelectedIndex = 2;
+	}
+
+	public void EncoderChanged() => _cutins?.ShowEncoder();
 
 	public void CharactersChanged() => _create?.ReloadCharacters();
 

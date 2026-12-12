@@ -37,6 +37,8 @@ public sealed class ArtRecord
 	public bool Favourite { get; set; }
 	/// <summary>Free notes, e.g. what is wrong with it.</summary>
 	public string Note { get; set; } = "";
+	/// <summary>For a cut-in: the video file (the .png is its poster frame).</summary>
+	public string Video { get; set; } = "";
 	/// <summary>Card names this picture was set as art for.</summary>
 	public List<string> UsedOn { get; set; } = new();
 }

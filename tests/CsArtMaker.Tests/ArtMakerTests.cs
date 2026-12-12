@@ -348,3 +348,46 @@ public class ReleaseThreeTests
 		public void Report( EngineProgress value ) => report( value );
 	}
 }
+
+public class CutInTests
+{
+	static SKBitmap Figure()
+	{
+		var bmp = new SKBitmap( 200, 400, SKColorType.Rgba8888, SKAlphaType.Premul );
+		using var canvas = new SKCanvas( bmp );
+		canvas.Clear( SKColors.Transparent );
+		using var paint = new SKPaint { Color = SKColors.Red };
+		canvas.DrawOval( 100, 200, 60, 180, paint );
+		return bmp;
+	}
+
+	[Fact]
+	public void RendersEveryFrameWithTheCharacterLanded()
+	{
+		using var renderer = new CsArtMaker.Video.CutInRenderer( new CsArtMaker.Video.CutInSpec { Subject = Figure(), Mastery = "Fire", Title = "Test", Width = 320, Height = 180, Fps = 10, Seconds = 2 } );
+		Assert.Equal( 20, renderer.FrameCount );
+		using var frame = new SKBitmap( 320, 180, SKColorType.Rgba8888, SKAlphaType.Premul );
+		renderer.Render( 12, frame );
+		// Landed character (red) near 38% across, and an opaque frame.
+		var px = frame.GetPixel( (int)(320 * 0.38), 120 );
+		Assert.True( px.Red > 150 && px.Green < 120, $"got {px}" );
+		Assert.Equal( 255, frame.GetPixel( 5, 90 ).Alpha );
+	}
+
+	[Fact]
+	public void TransparentClipsLeaveTheBackgroundClear()
+	{
+		using var renderer = new CsArtMaker.Video.CutInRenderer( new CsArtMaker.Video.CutInSpec { Subject = Figure(), Mastery = "Ice", Width = 320, Height = 180, Fps = 10, Seconds = 2, Transparent = true, Intensity = 0 } );
+		using var frame = new SKBitmap( 320, 180, SKColorType.Rgba8888, SKAlphaType.Premul );
+		renderer.Render( 15, frame );
+		Assert.True( frame.GetPixel( 318, 2 ).Alpha < 40 );
+	}
+
+	[Fact]
+	public void EveryMasteryHasItsOwnLook()
+	{
+		var names = new[] { "Ice", "Fire", "Storm", "Myth", "Life", "Death", "Balance", "Shadow", "Embraced", "Spectre", "Crimson", "Light", "Darkness", "Masterless" };
+		Assert.Equal( names.Length, names.Select( n => CsArtMaker.Video.CutInRenderer.LookFor( n ).Main ).Distinct().Count() );
+		Assert.Equal( CsArtMaker.Video.CutInRenderer.LookFor( "Light" ), CsArtMaker.Video.CutInRenderer.LookFor( "Sun" ) );
+	}
+}

@@ -154,6 +154,7 @@ public sealed class CreateTab : Grid
 			Ui.Button( "Vary", () => _ = Rework( "vary" ), "Same idea, a little different." ),
 			Ui.Button( "Finish (bigger, more detail)", () => _ = Rework( "finish" ), "Enlarges it to the Final size and repaints it tile by tile for detail, with the Settings tab's quality." ),
 			Ui.Button( "Remove background", () => _ = CutOut(), "Cuts the subject out (transparent PNG). Works best on plain or contrasting backgrounds." ),
+			Ui.Button( "Make cut-in video", () => { if ( _chosen is not null ) _main.ShowCutIn( _chosen ); }, "A Master Duel-style cut-in: this character flies in with Mastery effects and their name (Cut-ins tab)." ),
 			Ui.Button( "Keep as reference", KeepAsReference, "Adds this picture to the character's reference pictures (the first character in it, or the first one added on the left)." ) ) );
 		actions.Children.Add( Ui.Row(
 			_card,
