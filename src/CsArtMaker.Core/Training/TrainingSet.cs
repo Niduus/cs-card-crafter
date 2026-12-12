@@ -46,6 +46,14 @@ public static class TrainingSet
 		return "creature";
 	}
 
+	/// <summary>True for a reference that shows a detail (sword, weapon, emblem) rather than the character.</summary>
+	public static bool IsCloseUp( string shows )
+	{
+		var t = (shows ?? "").ToLowerInvariant();
+		return t.Contains( "up close" ) || t.Contains( "close-up" ) || t.Contains( "closeup" ) || t.Contains( "detail" )
+			|| (!t.Contains( "full" ) && (t.Contains( "sword" ) || t.Contains( "blade" ) || t.Contains( "weapon" ) || t.Contains( "emblem" )));
+	}
+
 	/// <summary>Writes the training set (images/ with captions, config.json) into <paramref name="work"/>.</summary>
 	public static TrainingConfig Export( ArtHome home, CharacterStore characters, CharacterSheet sheet, string work, IProgress<string> progress = null )
 	{
@@ -79,6 +87,15 @@ public static class TrainingSet
 			if ( cleanShows.StartsWith( "card art", StringComparison.OrdinalIgnoreCase ) )
 				cleanShows = "";
 			var what = cleanShows.Length == 0 ? "" : ", " + cleanShows;
+			if ( IsCloseUp( cleanShows ) )
+			{
+				// A weapon or detail close-up: kept whole (and mirrored), captioned as that detail only, never cropped
+				// into "face" or "full body" pictures, so the LoRA doesn't learn a sword as their face.
+				Save( picture, $"{trigger} {cls}{what}, close-up detail" );
+				using var flipped = Mirror( picture );
+				Save( flipped, $"{trigger} {cls}{what}, close-up detail" );
+				continue;
+			}
 			Save( picture, $"{trigger} {cls}{what}, {look}" );
 			using ( var mirrored = Mirror( picture ) )
 				Save( mirrored, $"{trigger} {cls}{what}, {look}" );

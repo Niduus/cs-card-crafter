@@ -424,6 +424,15 @@ public class SheetFromArtTests
 public class TrainingTests
 {
 	[Fact]
+	public void SwordCloseUpsAreNotCroppedIntoFaces()
+	{
+		Assert.True( CsArtMaker.Training.TrainingSet.IsCloseUp( "Nyxara's sword up close" ) );
+		Assert.True( CsArtMaker.Training.TrainingSet.IsCloseUp( "Yharim's blade" ) );
+		Assert.False( CsArtMaker.Training.TrainingSet.IsCloseUp( "Nyxara full body" ) );
+		Assert.False( CsArtMaker.Training.TrainingSet.IsCloseUp( "" ) );
+	}
+
+	[Fact]
 	public void TriggerAndClassComeFromTheSheet()
 	{
 		var nyx = new CharacterSheet { Id = "nyxara", Name = "Nyxara the Maledictus", Look = "young woman knight, long silver-white hair" };
