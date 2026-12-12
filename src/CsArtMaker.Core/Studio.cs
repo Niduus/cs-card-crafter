@@ -471,19 +471,23 @@ public sealed class Studio
 		if ( r.Draft && !draft )
 			result.Warnings.Add( "Rough drafts need the Fast drafts (LCM) download; painted normally." );
 		var steps = draft ? 6 : q.Steps;
-		var plan = new JobPlan( progress, views.Sum( v => { var (vw, vh) = q.SizeFor( v.Shape ); return JobPlan.Work( vw, vh, steps ) * count; } ) );
+		var clean = !draft && q.CleanCorners;
+		var plan = new JobPlan( progress, views.Sum( v => { var (vw, vh) = q.SizeFor( v.Shape ); return JobPlan.Work( vw, vh, steps ) * count; } )
+			+ (clean ? views.Count * count * CornerWork( q ) : 0) );
 		var seed = r.Seed ?? Random.Shared.NextInt64( 1, int.MaxValue );
 		var started = DateTime.UtcNow;
 		for ( var i = 0; i < views.Count; i++ )
 		{
 			var view = views[i];
 			var scene = $"{sheet.Name}, {view.Words}, {SheetViews.Backdrop}" + (string.IsNullOrWhiteSpace( r.Extra ) ? "" : ", " + r.Extra.Trim());
-			var built = PromptBuilder.Build( scene, sheet.Mastery, new[] { sheet }, StyleRules.Load( Home ) );
+			// No Mastery mood on sheets: the character's own colours matter here (Masterless's black-and-white mood
+			// turned Yharon's opal scales grey).
+			var built = PromptBuilder.Build( scene, "None", new[] { sheet }, StyleRules.Load( Home ) );
 			var (w, h) = q.SizeFor( view.Shape );
 			var job = new GenerateJob
 			{
 				Prompt = built.Positive,
-				NegativePrompt = Join( built.Negative, "scenery, landscape, busy background, multiple people, cropped head, cropped feet" ),
+				NegativePrompt = Join( built.Negative, "monochrome, greyscale, black and white, desaturated, scenery, landscape, busy background, multiple people, multiple characters, cropped head, cropped feet" ),
 				Width = w,
 				Height = h,
 				Draft = draft,
@@ -494,8 +498,10 @@ public sealed class Studio
 				Attention = q.Attention,
 				Seeds = Seeds( seed + i * 10, count ),
 			};
-			AddReferences( job, new List<CharacterSheet> { sheet }, r.UseReferences, null, null, result );
+			// Sheets should look like the card art, so the references pull harder than in scenes.
+			AddReferences( job, new List<CharacterSheet> { sheet }, r.UseReferences, Math.Max( sheet.RefStrength, 0.85 ), null, result );
 			AddLoras( job, new List<CharacterSheet> { sheet } );
+			var before = result.Records.Count;
 			var stage = plan.Stage( $"Sheet: {view.Name}" + (views.Count > 1 ? $" ({i + 1} of {views.Count})" : ""), JobPlan.Work( w, h, steps ) * count );
 			await Run( job, result, stage, cancel, ( file, s2 ) => new ArtRecord
 			{
@@ -505,6 +511,9 @@ public sealed class Studio
 				Mastery = sheet.Mastery,
 				Note = view.Id,
 			}, keepCharacters: new List<string> { sheet.Name } );
+			if ( clean )
+				for ( var n = before; n < result.Records.Count; n++ )
+					await CleanCorners( result.Records[n], "None", plan, $" ({view.Name})", cancel, result );
 		}
 		result.Took = DateTime.UtcNow - started;
 		return result;

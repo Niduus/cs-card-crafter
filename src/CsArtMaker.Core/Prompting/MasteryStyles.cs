@@ -36,7 +36,7 @@ public static class MasteryStyles
 		new MasteryStyle( "Crimson", "blood red palette, crimson mist, blood magic, dark red glow, gothic, vampiric" ),
 		new MasteryStyle( "Light", "radiant holy light, golden and white palette, sun rays, divine glow, celestial" ),
 		new MasteryStyle( "Darkness", "abyssal darkness, black void, faint violet glow, dread, shadows swallowing the light" ),
-		new MasteryStyle( "Masterless", "monochrome black and white, high contrast, stark ink shading, silver highlights", "colorful" ),
+		new MasteryStyle( "Masterless", "neutral balanced palette, silver and pearl highlights, soft contrast" ),
 	};
 
 	/// <summary>The style by name; card data spells Light "Sun".</summary>

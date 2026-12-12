@@ -82,7 +82,9 @@ scene is about them.
 close-up, outfit detail) without finishing, so a look or an armour change can be tried in a few minutes instead of a
 full finished scene. **Change to try** adds words for this batch only (e.g. "spiked silver pauldrons"); **Rough
 drafts** makes them in seconds with the LCM model. **Keep as reference** adds a good one to the reference pictures.
-A new character gets front, back and face pictures as soon as it is first saved.
+A new character gets front, back and face pictures as soon as it is first saved. Sheet pictures use no Mastery mood (only the character's own colours), pull
+harder on the reference pictures (at least 0.85) so they follow the card art, and get the same corner clean-up as
+finished pictures.
 
 ![Characters](screenshots/art-characters.png)
 
