@@ -117,6 +117,25 @@ last checkpoint next time. More good reference pictures (kept sheet pictures) gi
 
 ![Characters](screenshots/art-characters.png)
 
+## No text, ever (text finder)
+
+Every new, fixed, reworked, finished and sheet picture is read by a text finder (PP-OCRv4 detector, 5 MB, downloaded
+once from PyPI inside RapidOCR's package; runs on the CPU in 1-4 s). It reads big pictures in full-size pieces so small
+signatures aren't missed, keeps only line-shaped boxes (writing, not armour detail), paints each patch out with the
+surrounding scenery, and reads again (up to three rounds). The corner clean-up still runs too.
+
+## Group scenes (two or more characters)
+
+With 2-4 characters, one shared reference/LoRA pass melts them into a single hybrid. So the scene is painted first with
+a place for each character (left, middle, right) and, when the pose guide is installed, a standing figure for each,
+with no references; then each character's column is repainted with only their own sheet, references and LoRA.
+For other layouts, use a pose or sketch guide and fix each character's area.
+
+## Pop (Settings)
+
+"Pop" (0 off .. 1 strong, default 0.5) adds rim light, glowing veins, texture, embers and particles to the prompt and
+grades finished pictures with clarity, bloom and vibrance. Style only: it never changes a character's design.
+
 ## Weapons stay 1:1 (weapon stamp)
 
 Every character's weapon must match its portrayal exactly, so the AI never draws it. The Claude helper's `stamp_weapon`
@@ -129,6 +148,9 @@ thin seam around it is repainted so it sits in the scene's light; the weapon's o
 - **Mid-slash:** `swing` adds a fading trail of the same weapon turned back around the hilt, under the exact weapon.
 - **Hands:** `keep` boxes (fingers wrapping the grip) stay on top of the weapon.
 - **Light:** `colour_match` nudges its tint toward the scene (0 = exact reference colours, default 0.25).
+
+Weapon close-up references are left out of LoRA training (set version 2): the LoRA learns the character, the stamp
+supplies the weapon. Captions of armed characters say "holding a sword" so the weapon stays separate.
 
 ## Claude helper
 

@@ -52,6 +52,10 @@ public sealed class QualitySettings
 	public bool TileGuide { get; set; } = true;
 	public double TileGuideStrength { get; set; } = 0.6;
 
+	/// <summary>"Pop" (0 off .. 1 strong): lighting/glow/texture/particle words in the prompt plus a finishing grade
+	/// (clarity, bloom, vibrance) on finished pictures. Style only; never changes a character's design.</summary>
+	public double Pop { get; set; } = 0.5;
+
 	/// <summary>Repaint the bottom corners of each new picture with plain background (removes invented signatures).</summary>
 	public bool CleanCorners { get; set; } = true;
 
@@ -90,6 +94,7 @@ public sealed class QualitySettings
 		q.TileSize = Math.Clamp( q.TileSize / 64 * 64, 384, 1024 );
 		q.TileOverlap = Math.Clamp( q.TileOverlap / 8 * 8, 32, q.TileSize / 3 / 8 * 8 );
 		q.TileGuideStrength = Math.Clamp( q.TileGuideStrength, 0.2, 1.0 );
+		q.Pop = Math.Clamp( q.Pop, 0, 1 );
 		if ( string.IsNullOrWhiteSpace( q.Sampler ) ) q.Sampler = "dpm++2m";
 		if ( string.IsNullOrWhiteSpace( q.Scheduler ) ) q.Scheduler = "karras";
 		if ( q.Attention is not ("auto" or "flash" or "off") ) q.Attention = "auto";

@@ -205,8 +205,8 @@ public sealed class Studio
 	{
 		var result = new StudioResult();
 		var cast = Cast( r.Description, r.Characters, result );
-		var built = PromptBuilder.Build( r.Description, r.Mastery, cast, StyleRules.Load( Home ), r.HouseStyle );
 		var q = Quality();
+		var built = PromptBuilder.Build( r.Description, r.Mastery, cast, StyleRules.Load( Home ), r.HouseStyle, r.NoBackground ? 0 : q.Pop );
 		var (w, h) = q.SizeFor( r.Shape );
 		var cutout = r.NoBackground;
 		if ( cutout && !ModelCatalog.IsInstalled( Home, ModelCatalog.Cutout ) )
@@ -240,8 +240,44 @@ public sealed class Studio
 			job.GuideImage = Library.Resolve( r.GuideImage );
 			job.GuideStrength = r.GuideStrength;
 		}
-		AddReferences( job, cast, r.UseReferences, r.ReferenceStrength, r.ExtraReferences, result );
-		AddLoras( job, cast );
+		// Two or more characters: one shared look-alike/LoRA pass melts them into one hybrid. Instead the scene is
+		// painted first with a place (and, when installed, a standing pose) for each of them and no references,
+		// then each character's column is repainted with only their own sheet, references and LoRA.
+		var group = cast.Count >= 2 && cast.Count <= 4 && r.Guide == GuideKind.None && string.IsNullOrWhiteSpace( r.StartFrom );
+		var columns = new List<Box>();
+		if ( group )
+		{
+			var scene = PromptBuilder.Build( r.Description, r.Mastery, Array.Empty<CharacterSheet>(), StyleRules.Load( Home ), r.HouseStyle, r.NoBackground ? 0 : q.Pop );
+			var places = cast.Count == 2 ? new[] { "on the left", "on the right" }
+				: cast.Count == 3 ? new[] { "on the left", "in the middle", "on the right" } : new[] { "far left", "left of centre", "right of centre", "far right" };
+			var who = cast.Select( ( c, i ) => $"{places[i]}: {ShortLook( c )}" );
+			var numbers = new[] { "", "", "two", "three", "four" };
+			job.Prompt = $"{numbers[cast.Count]} separate characters standing side by side, {string.Join( "; ", who )}, {scene.Positive}" + (cutout ? $", {PlainBackdrop}" : "");
+			job.NegativePrompt = Join( Join( built.Negative, "(merged characters, fused bodies, one person, single character, hybrid:1.4)" ), r.Avoid );
+			var colW = w / (double)cast.Count;
+			for ( var i = 0; i < cast.Count; i++ )
+			{
+				var x0 = (int)Math.Max( 0, i * colW - colW * 0.08 );
+				var x1 = (int)Math.Min( w, (i + 1) * colW + colW * 0.08 );
+				columns.Add( new Box( x0, 0, x1 - x0, h ) );
+			}
+			if ( ModelCatalog.IsInstalled( Home, ModelCatalog.ControlPose ) )
+			{
+				var guideFolder = Path.Combine( Home.Inputs, ArtLibrary.NewId() + "-group" );
+				Directory.CreateDirectory( guideFolder );
+				using var pose = Drawings.Pose( w, h, Enumerable.Range( 0, cast.Count ).Select( i => Drawings.Standing( i * colW, (i + 1) * colW, h ) ) );
+				var posePath = Path.Combine( guideFolder, "pose.png" );
+				Pictures.SavePng( pose, posePath );
+				job.Guide = GuideKind.Pose;
+				job.GuideImage = posePath;
+				job.GuideStrength = 0.8;
+			}
+		}
+		else
+		{
+			AddReferences( job, cast, r.UseReferences, r.ReferenceStrength, r.ExtraReferences, result );
+			AddLoras( job, cast );
+		}
 
 		var finish = !r.Draft && (r.Finish ?? q.FinishNew);
 		var clean = q.CleanCorners && !cutout;
@@ -252,6 +288,7 @@ public sealed class Studio
 		}
 		var count = job.Seeds.Count;
 		var plan = new JobPlan( progress, JobPlan.Work( w, h, job.Steps ) * count
+			+ (group ? count * cast.Count * JobPlan.Work( 640, 640, job.Steps ) : 0)
 			+ (clean ? count * CornerWork( q ) : 0)
 			+ (finish ? count * FinishWork( q, w, h ) : 0) );
 		await Run( job, result, plan.Stage( count > 1 ? "Painting" : "Painting", JobPlan.Work( w, h, job.Steps ) * count ), cancel, ( file, seed ) => new ArtRecord
@@ -263,6 +300,42 @@ public sealed class Studio
 		}, keepCharacters: cast.Select( c => c.Name ).ToList() );
 
 		var bases = result.Records.ToList();
+		if ( group )
+		{
+			// Each character gets their own repaint, with only their sheet, references and LoRA.
+			for ( var b = 0; b < bases.Count; b++ )
+			{
+				var current = bases[b];
+				for ( var i = 0; i < cast.Count; i++ )
+				{
+					var col = columns[i];
+					var fixedUp = await Fix( new FixRequest
+					{
+						Image = current.Id,
+						Area = new() { new Shape { Kind = "rect", Points = new() { col.X, col.Y, col.Width, col.Height } } },
+						Description = $"{cast[i].Name}, {r.Description}".TrimEnd( ',', ' ' ),
+						Mastery = r.Mastery,
+						Characters = new() { cast[i].Name },
+						Strength = r.Draft ? 0.7 : 0.62,
+						Count = 1,
+						Seed = current.Seed + i + 1,
+						Draft = r.Draft,
+						UseReferences = r.UseReferences,
+						ReferenceStrength = r.ReferenceStrength,
+						Avoid = Join( r.Avoid, string.Join( ", ", cast.Where( ( _, k ) => k != i ).Select( o => o.Name ) ) ),
+						Padding = 32,
+						By = r.By,
+					}, plan.Stage( $"Painting {cast[i].Name}" + (bases.Count > 1 ? $" (picture {b + 1})" : ""), JobPlan.Work( 640, 640, job.Steps ) ), cancel );
+					result.Warnings.AddRange( fixedUp.Warnings );
+					if ( fixedUp.Records.Count > 0 )
+						current = fixedUp.Records[0];
+				}
+				bases[b] = current;
+			}
+			result.Records.Clear();
+			result.Records.AddRange( bases );
+			result.Warnings.Add( "Group scene: painted with a place for each character, then each one repainted with only their own sheet and references." );
+		}
 		if ( clean )
 		{
 			for ( var i = 0; i < bases.Count; i++ )
@@ -278,6 +351,7 @@ public sealed class Studio
 			}
 			result.Warnings.Add( $"First pictures (before finishing): {string.Join( ", ", bases.Select( b => b.Id ) )}" );
 		}
+		await ScrubAll( result, progress, cancel );
 		if ( cutout )
 		{
 			var painted = result.Records.ToList();
@@ -353,7 +427,7 @@ public sealed class Studio
 			var job = new GenerateJob
 			{
 				Prompt = built.Positive,
-				NegativePrompt = built.Negative,
+				NegativePrompt = Join( built.Negative, "(extra swords, sword pillars, posts, poles, scenery, buildings:1.3)" ),
 				Width = w,
 				Height = h,
 				Steps = q.Steps,
@@ -806,6 +880,7 @@ public sealed class Studio
 				for ( var n = before; n < result.Records.Count; n++ )
 					await CleanCorners( result.Records[n], "None", plan, $" ({view.Name})", cancel, result, draft );
 		}
+		await ScrubAll( result, progress, cancel );
 		result.Took = DateTime.UtcNow - started;
 		return result;
 	}
@@ -897,6 +972,81 @@ public sealed class Studio
 		record.Note = string.IsNullOrWhiteSpace( record.Note ) ? "corners cleaned" : record.Note + "; corners cleaned";
 		Library.Save( record );
 	}
+
+	// ---------------------------------------------------------------- text / signature removal
+
+	/// <summary>Finds and paints out any text (signatures, "branding", logos, letters) in every picture of a result.</summary>
+	async Task ScrubAll( StudioResult result, IProgress<EngineProgress> progress, CancellationToken cancel )
+	{
+		foreach ( var record in result.Records.ToList() )
+			await ScrubText( record, progress, cancel, result );
+	}
+
+	/// <summary>
+	/// Reads the whole picture with the text finder (in full-size pieces, so small signatures aren't missed),
+	/// repaints each patch of writing with the surrounding scenery, then reads it again; up to three rounds.
+	/// The picture is changed in place. Returns how many patches were painted out.
+	/// </summary>
+	public async Task<int> ScrubText( ArtRecord record, IProgress<EngineProgress> progress, CancellationToken cancel, StudioResult result = null )
+	{
+		var model = ModelCatalog.PathOf( Home, ModelCatalog.TextDetect );
+		if ( !ModelCatalog.IsInstalled( Home, ModelCatalog.TextDetect ) )
+		{
+			try
+			{
+				progress?.Report( new EngineProgress { Stage = "Getting the text finder (5 MB, once)", Overall = -1 } );
+				await ModelCatalog.Download( Home, ModelCatalog.Get( ModelCatalog.TextDetect ), null, cancel );
+			}
+			catch ( Exception e ) when ( e is not OperationCanceledException )
+			{
+				result?.Warnings.Add( "Text clean-up skipped: the text finder couldn't be downloaded (Setup tab). " + e.Message );
+				return 0;
+			}
+		}
+		var path = Library.PngPath( record );
+		if ( !File.Exists( path ) )
+			return 0;
+		var removed = 0;
+		for ( var round = 0; round < 3; round++ )
+		{
+			using var picture = Pictures.Load( path );
+			var found = await Task.Run( () => TextDetector.Find( picture, model ), cancel );
+			if ( found.Count == 0 )
+				break;
+			var groups = TextDetector.Groups( found, 48, 420 );
+			var style = MasteryStyles.Get( record.Mastery );
+			var prompt = "seamless continuation of the surrounding scenery and texture, nothing written, " + (style.Words.Length > 0 ? style.Words + ", " : "") + MasteryStyles.House;
+			var negative = "(text, letters, words, writing, signature, watermark, logo, branding, username, calligraphy:1.5), " + MasteryStyles.HouseAvoid;
+			SKBitmap current = picture.Copy();
+			try
+			{
+				for ( var g = 0; g < groups.Count; g++ )
+				{
+					progress?.Report( new EngineProgress { Stage = $"Removing text ({g + 1} of {groups.Count})", Overall = -1 } );
+					var area = Grow( groups[g], 6 ).Clamp( current.Width, current.Height );
+					var painted = await RepaintArea( current, area, prompt, negative, round == 0 ? 0.9 : 1.0, record.Seed + 31 * (round + 1) + g, null, cancel );
+					if ( painted is null )
+						continue;
+					current.Dispose();
+					current = painted;
+					removed++;
+				}
+				Pictures.SavePng( current, path );
+			}
+			finally
+			{
+				current.Dispose();
+			}
+		}
+		if ( removed > 0 )
+		{
+			record.Note = string.IsNullOrWhiteSpace( record.Note ) ? $"text removed ({removed})" : record.Note + $"; text removed ({removed})";
+			Library.Save( record );
+		}
+		return removed;
+	}
+
+	static Box Grow( Box b, int by ) => new( b.X - by, b.Y - by, b.Width + by * 2, b.Height + by * 2 );
 
 	/// <summary>Repaints one box of a picture (soft edges) at about 640 px and returns the whole picture, or null.</summary>
 	async Task<SKBitmap> RepaintArea( SKBitmap source, Box area, string prompt, string negative, double strength, long seed, IProgress<EngineProgress> progress, CancellationToken cancel )
@@ -1041,6 +1191,13 @@ public sealed class Studio
 				}
 			}
 
+			if ( q.Pop > 0 )
+			{
+				var graded = Polish.Apply( current, q.Pop );
+				current.Dispose();
+				current = graded;
+			}
+
 			var record = new ArtRecord
 			{
 				Kind = "finish",
@@ -1056,10 +1213,12 @@ public sealed class Studio
 				Cfg = q.Cfg,
 				Strength = q.DetailPasses > 0 ? q.DetailStrength : 0,
 				Guide = guide && q.DetailPasses > 0 ? "Tile" : "",
-				Note = $"{q.Name}: x{scale:0.##}, {q.DetailPasses} detail pass(es)",
+				Note = $"{q.Name}: x{scale:0.##}, {q.DetailPasses} detail pass(es){(q.Pop > 0 ? $", pop {q.Pop:0.#}" : "")}",
 				Seconds = Math.Round( (DateTime.UtcNow - started).TotalSeconds, 1 ),
 			};
-			return Library.Add( record, current );
+			var added = Library.Add( record, current );
+			await ScrubText( added, null, cancel, result );
+			return added;
 		}
 		finally
 		{
@@ -1131,6 +1290,7 @@ public sealed class Studio
 			Pictures.SavePng( whole, file );
 			return new ArtRecord { Kind = "fix", Parent = parent?.Id ?? sourcePath, By = r.By, Description = r.Description, Area = bounds.ToString() };
 		}, keepCharacters: Names( cast, parent ) );
+		await ScrubAll( result, progress, cancel );
 		return result;
 	}
 
@@ -1183,6 +1343,7 @@ public sealed class Studio
 			if ( cleanFirst )
 				await CleanCorners( parent, r.Mastery, plan, "", cancel, result );
 			result.Records.Add( await Enhance( parent, prompt, negative, q, finishScale, loras, r.By, plan, "", cancel, result ) );
+			await ScrubAll( result, progress, cancel );
 			result.Took = DateTime.UtcNow - started;
 			return result;
 		}
@@ -1216,7 +1377,16 @@ public sealed class Studio
 		if ( Quality().CleanCorners && w * h <= 1100 * 800 )
 			foreach ( var made in result.Records.ToList() )
 				await CleanCorners( made, r.Mastery, null, "", cancel, result, r.Draft );
+		await ScrubAll( result, progress, cancel );
 		return result;
+	}
+
+	/// <summary>A character's look cut to its first part (body, colours), enough to place them in a group scene.</summary>
+	static string ShortLook( CharacterSheet c )
+	{
+		var look = (c.Look ?? "").Trim();
+		var words = look.Split( ',' ).Select( x => x.Trim() ).Where( x => x.Length > 0 ).Take( 4 );
+		return words.Any() ? string.Join( ", ", words ) : c.Name;
 	}
 
 	static List<string> Names( List<CharacterSheet> cast, ArtRecord parent ) =>

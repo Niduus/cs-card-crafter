@@ -28,6 +28,14 @@ public static class ModelCatalog
 	public const string Esrgan = "esrgan";
 	public const string ControlTile = "control-tile";
 	public const string Cutout = "cutout";
+	public const string TextDetect = "text-detect";
+
+	/// <summary>Items that come inside an archive: the file to take out of it (the rest is thrown away).</summary>
+	public static readonly IReadOnlyDictionary<string, string> ArchiveEntries = new Dictionary<string, string>
+	{
+		// The detector ships inside RapidOCR's Python package (a zip) on PyPI.
+		[TextDetect] = "rapidocr_onnxruntime/models/ch_PP-OCRv4_det_infer.onnx",
+	};
 
 	public static readonly IReadOnlyList<ModelItem> All = new[]
 	{
@@ -62,7 +70,30 @@ public static class ModelCatalog
 		new ModelItem( Cutout, "Background remover (ISNet)", "Cuts characters out of their background for transparent art.",
 			"removers/isnet-general-use.onnx", 178_000_000, false,
 			"https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx" ),
+		new ModelItem( TextDetect, "Text finder (PP-OCRv4)", "Finds invented signatures, logos and letters anywhere in a picture so they are painted out.",
+			"removers/ch_PP-OCRv4_det_infer.onnx", 4_700_000, false,
+			"https://files.pythonhosted.org/packages/ba/12/1e5497183bdbe782dbb91bad1d0d2297dba4d2831b2652657f7517bfc6df/rapidocr_onnxruntime-1.4.4-py3-none-any.whl" ),
 	};
+
+	/// <summary>Downloads one item (taking its file out of the archive when it comes in one).</summary>
+	public static async Task Download( ArtHome home, ModelItem item, IProgress<DownloadProgress> progress, CancellationToken cancel )
+	{
+		var target = home.ModelPath( item.File );
+		if ( !ArchiveEntries.TryGetValue( item.Id, out var entry ) )
+		{
+			await Downloader.Download( item.Urls, target, item.Name, progress, cancel );
+			return;
+		}
+		var zip = target + ".zip";
+		await Downloader.Download( item.Urls, zip, item.Name, progress, cancel );
+		using ( var archive = System.IO.Compression.ZipFile.OpenRead( zip ) )
+		{
+			var e = archive.GetEntry( entry ) ?? throw new InvalidDataException( $"{item.Name}: {entry} is missing from the download." );
+			Directory.CreateDirectory( Path.GetDirectoryName( target )! );
+			System.IO.Compression.ZipFileExtensions.ExtractToFile( e, target, true );
+		}
+		File.Delete( zip );
+	}
 
 	public static ModelItem Get( string id ) => All.First( m => m.Id == id );
 

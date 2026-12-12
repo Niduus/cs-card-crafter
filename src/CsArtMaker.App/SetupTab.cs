@@ -233,7 +233,7 @@ public sealed class SetupTab : ScrollViewer
 
 	async Task<string> DownloadOne( ModelItem item, CancellationToken cancel )
 	{
-		await Downloader.Download( item.Urls, Home.ModelPath( item.File ), item.Name, DownloadProgress(), cancel );
+		await ModelCatalog.Download( Home, item, DownloadProgress(), cancel );
 		return $"{item.Name} downloaded.";
 	}
 

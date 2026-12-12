@@ -14,7 +14,7 @@ public sealed record BuiltPrompt( string Positive, string Negative, List<string>
 /// </summary>
 public static class PromptBuilder
 {
-	public static BuiltPrompt Build( string scene, string mastery, IEnumerable<CharacterSheet> characters, StyleRules rules, bool houseStyle = true )
+	public static BuiltPrompt Build( string scene, string mastery, IEnumerable<CharacterSheet> characters, StyleRules rules, bool houseStyle = true, double pop = 0 )
 	{
 		var positive = new List<string>();
 		var negative = new List<string>();
@@ -48,6 +48,8 @@ public static class PromptBuilder
 			positive.Add( MasteryStyles.House );
 			negative.Add( MasteryStyles.HouseAvoid );
 		}
+		if ( pop > 0 )
+			positive.Add( MasteryStyles.Pop( pop ) );
 		foreach ( var note in rules?.Notes.Where( n => n.Active ) ?? Enumerable.Empty<Note>() )
 		{
 			if ( !string.IsNullOrWhiteSpace( note.AddWords ) )

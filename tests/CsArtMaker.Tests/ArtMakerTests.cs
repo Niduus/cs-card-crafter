@@ -587,3 +587,53 @@ public class WeaponStampTests
 	[InlineData( 424, 448 )]
 	public void EngineSizesAlignTo64( int size, int expected ) => Assert.Equal( expected, CsArtMaker.Engine.DglWriter.Align( size ) );
 }
+
+public class CleanUpAndGroupTests
+{
+	[Fact]
+	public void WeaponCloseUpsAreLeftOutOfTraining()
+	{
+		Assert.True( CsArtMaker.Training.TrainingSet.IsWeapon( "Nyxara's sword up close, full blade" ) );
+		Assert.True( CsArtMaker.Training.TrainingSet.IsWeapon( "Nyxara's sword hilt up close" ) );
+		Assert.False( CsArtMaker.Training.TrainingSet.IsWeapon( "card art: Nyxara the Maledictus" ) );
+		Assert.False( CsArtMaker.Training.TrainingSet.IsWeapon( "Nyxara full body, front view, design sheet" ) );
+		Assert.False( CsArtMaker.Training.TrainingSet.IsWeapon( "dome guard pauldron up close" ) );
+	}
+
+	[Fact]
+	public void TextBoxesAreFoundGroupedAndLineShaped()
+	{
+		// A 100x40 map with one bright "word" strip.
+		var prob = new float[100 * 40];
+		for ( var y = 18; y < 24; y++ )
+			for ( var x = 20; x < 70; x++ )
+				prob[y * 100 + x] = 0.9f;
+		var boxes = TextDetector.Boxes( prob, 100, 40, 0.3f, 0.6f );
+		Assert.Single( boxes );
+		Assert.True( boxes[0].X < 20 && boxes[0].Right > 70 );
+		Assert.True( TextDetector.LineShaped( new Box( 0, 0, 160, 25 ), 1536, 1024 ) );
+		Assert.False( TextDetector.LineShaped( new Box( 0, 0, 311, 281 ), 1536, 1024 ) );
+		Assert.False( TextDetector.LineShaped( new Box( 0, 0, 36, 19 ), 1536, 1024 ) );
+		var groups = TextDetector.Groups( new List<Box> { new( 10, 10, 50, 20 ), new( 70, 12, 40, 20 ), new( 900, 900, 60, 20 ) }, 48, 420 );
+		Assert.Equal( 2, groups.Count );
+	}
+
+	[Fact]
+	public void PopKeepsSizeAndDesign()
+	{
+		using var pic = Pictures.Blank( 200, 120, new SKColor( 80, 60, 120 ) );
+		using var popped = Polish.Apply( pic, 0.5 );
+		Assert.Equal( 200, popped.Width );
+		Assert.Equal( 120, popped.Height );
+		var c = popped.GetPixel( 100, 60 );
+		Assert.InRange( c.Red, 60, 110 );
+	}
+
+	[Fact]
+	public void GroupScenesGetOneStandingFigureEach()
+	{
+		var f = Drawings.Standing( 0, 384, 528 );
+		Assert.InRange( f.Joints["nose"][0], 150, 234 );
+		Assert.True( f.Joints["left_ankle"][1] > f.Joints["left_knee"][1] );
+	}
+}

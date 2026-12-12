@@ -49,7 +49,21 @@ public static class TrainingSet
 	}
 
 	/// <summary>Fingerprint of the sheet's reference pictures (file names and what they show).</summary>
-	public static string SourcesOf( CharacterSheet sheet ) => string.Join( "|", sheet.Refs.Select( r => r.File + "=" + r.Shows ) );
+	public static string SourcesOf( CharacterSheet sheet ) => $"set{SetVersion}|" + string.Join( "|", sheet.Refs.Select( r => r.File + "=" + r.Shows ) );
+
+	/// <summary>Bumped when the way training pictures are made changes, so older runs start over on the new set.</summary>
+	public const int SetVersion = 2;
+
+	/// <summary>
+	/// A weapon close-up: left out of training. Weapons are stamped in 1:1 from their reference (stamp_weapon), and
+	/// a LoRA that half-learns a blade paints warped swords and sword-like pillars everywhere.
+	/// </summary>
+	public static bool IsWeapon( string shows )
+	{
+		var t = (shows ?? "").ToLowerInvariant();
+		return (t.Contains( "sword" ) || t.Contains( "blade" ) || t.Contains( "weapon" ) || t.Contains( "hilt" ) || t.Contains( "spear" ) || t.Contains( "axe" ) || t.Contains( "staff" ))
+			&& !t.StartsWith( "card art" ) && !(t.Contains( "full body" ) || t.Contains( "portrait" ));
+	}
 
 	/// <summary>True for a reference that shows a detail (sword, weapon, emblem) rather than the character.</summary>
 	public static bool IsCloseUp( string shows )
@@ -74,6 +88,10 @@ public static class TrainingSet
 		var images = Path.Combine( work, "images" );
 		Directory.CreateDirectory( images );
 		var look = ShortLook( sheet );
+		// Name the weapon in captions so the LoRA keeps it apart from the character (it is stamped in later).
+		var armed = $"{sheet.Look} {string.Join( " ", sheet.Must )}".ToLowerInvariant() is var all && (all.Contains( "sword" ) || all.Contains( "blade" ) || all.Contains( "weapon" ));
+		if ( armed )
+			look += ", holding a sword";
 		var n = 0;
 
 		void Save( SKBitmap picture, string caption )
@@ -99,6 +117,11 @@ public static class TrainingSet
 				Save( picture, $"{trigger} {cls}{what}, {look}" );
 				using var flippedFace = Mirror( picture );
 				Save( flippedFace, $"{trigger} {cls}{what}, {look}" );
+				continue;
+			}
+			if ( IsWeapon( cleanShows ) )
+			{
+				progress?.Report( $"Leaving out {Path.GetFileName( path )} (weapons are stamped in exactly, not learned)" );
 				continue;
 			}
 			if ( IsCloseUp( cleanShows ) )

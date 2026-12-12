@@ -30,6 +30,7 @@ public sealed class SettingsTab : ScrollViewer
 	readonly NumericUpDown _reserve = Number( 0.5, 3, 0.25, "0.00" );
 	readonly ComboBox _upscaler = Choice( "esrgan", "smooth" );
 	readonly NumericUpDown _passes = Number( 0, 3, 1 );
+	readonly NumericUpDown _pop = Number( 0, 1, 0.1, "0.0" );
 	readonly NumericUpDown _strength = Number( 0.1, 0.7, 0.05, "0.00" );
 	readonly NumericUpDown _detailSteps = Number( 10, 100, 1 );
 	readonly NumericUpDown _tileSize = Number( 384, 1024, 64 );
@@ -70,6 +71,7 @@ public sealed class SettingsTab : ScrollViewer
 		page.Children.Add( Field( "Tile overlap (px)", _overlap, "How much neighbouring tiles share, so seams blend away. 96-160." ) );
 		page.Children.Add( _tileGuide );
 		page.Children.Add( Field( "Detail guide strength", _guideStrength, "How firmly the guide holds the shapes. Higher keeps the picture as it is; lower lets the detail pass reinvent more." ) );
+		page.Children.Add( Field( "Pop (light, glow, texture)", _pop, "Makes pictures catch the eye: rim light, glowing veins, texture, embers and particles in the prompt, plus clarity, bloom and richer colour on finished pictures. Style only; never changes a character's design. 0 = off." ) );
 		page.Children.Add( _cleanCorners );
 
 		page.Children.Add( Ui.Heading( "3. Engine" ) );
@@ -95,7 +97,7 @@ public sealed class SettingsTab : ScrollViewer
 		_reserve.IsEnabled = pc.KeepResponsive;
 		_keepResponsive.IsCheckedChanged += ( _, _ ) => SavePc();
 		_reserve.ValueChanged += ( _, _ ) => SavePc();
-		foreach ( var n in new[] { _baseSize, _steps, _cfg, _passes, _strength, _detailSteps, _tileSize, _overlap, _guideStrength } )
+		foreach ( var n in new[] { _baseSize, _steps, _cfg, _passes, _pop, _strength, _detailSteps, _tileSize, _overlap, _guideStrength } )
 			n.ValueChanged += ( _, _ ) => Changed();
 		foreach ( var c in new[] { _sampler, _scheduler, _upscaler, _attention, _finalSize } )
 			c.SelectionChanged += ( _, _ ) => Changed();
@@ -146,6 +148,7 @@ public sealed class SettingsTab : ScrollViewer
 		var nearest = QualitySettings.FinalSizes.OrderBy( v => Math.Abs( v - size ) ).First();
 		_finalSize.SelectedIndex = Array.IndexOf( QualitySettings.FinalSizes, nearest );
 		_cleanCorners.IsChecked = q.CleanCorners;
+		_pop.Value = (decimal)q.Pop;
 		_upscaler.SelectedItem = q.Upscaler;
 		_passes.Value = q.DetailPasses;
 		_strength.Value = (decimal)q.DetailStrength;
@@ -171,6 +174,7 @@ public sealed class SettingsTab : ScrollViewer
 		FinishNew = _finishNew.IsChecked == true,
 		FinalSize = _finalSize.SelectedIndex >= 0 ? QualitySettings.FinalSizes[_finalSize.SelectedIndex] : 1536,
 		CleanCorners = _cleanCorners.IsChecked == true,
+		Pop = (double)(_pop.Value ?? 0.5m),
 		Upscaler = _upscaler.SelectedItem as string ?? "esrgan",
 		DetailPasses = (int)(_passes.Value ?? 1),
 		DetailStrength = (double)(_strength.Value ?? 0.35m),
