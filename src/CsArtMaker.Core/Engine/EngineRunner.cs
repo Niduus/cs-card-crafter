@@ -41,6 +41,7 @@ public static partial class EngineRunner
 	{
 		if ( !EngineSetup.IsInstalled( home ) )
 			throw new InvalidOperationException( "The engine is not installed yet (Setup tab)." );
+		XlModel.Adapt( job, home );
 		var missing = DglWriter.Missing( job, home );
 		if ( missing.Count > 0 )
 			throw new InvalidOperationException( "Missing models: " + string.Join( ", ", missing.Select( m => m.Name ) ) + " (Setup tab)." );

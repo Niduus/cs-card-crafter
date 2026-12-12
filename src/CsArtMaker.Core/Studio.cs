@@ -2095,7 +2095,10 @@ public sealed class Studio
 		Func<string, long, ArtRecord> makeRecord, List<string> keepCharacters = null )
 	{
 		var folder = Path.Combine( Home.Jobs, ArtLibrary.NewId() );
+		var hadAddOns = job.References.Count > 0 || job.Guide != GuideKind.None || job.Loras.Count > 0;
 		var run = await EngineRunner.Run( Home, job, folder, progress, cancel );
+		if ( job.Xl && hadAddOns && !result.Warnings.Any( w => w.StartsWith( "Painted with DreamShaper XL" ) ) )
+			result.Warnings.Add( "Painted with DreamShaper XL Turbo: look-alike references, guides and LoRAs are SD 1.5 only and were left out." );
 		result.Prompt = job.Prompt;
 		result.NegativePrompt = job.NegativePrompt;
 		result.Took = run.Took;

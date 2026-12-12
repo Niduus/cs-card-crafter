@@ -28,6 +28,8 @@ public sealed class GenerateJob
 
 	/// <summary>Fast draft: the LCM add-on with 6 steps (about 4x quicker, rougher).</summary>
 	public bool Draft { get; set; }
+	/// <summary>Painted with the SDXL art model (set by <see cref="XlModel.Adapt"/>).</summary>
+	public bool Xl { get; set; }
 
 	/// <summary>Start from this picture instead of noise. Strength 0 keeps it, 1 ignores it.</summary>
 	public string InitImage { get; set; }
