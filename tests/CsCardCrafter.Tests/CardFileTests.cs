@@ -938,6 +938,33 @@ public class CardFileTests
 		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_Choice" ).Params, p => p.Key == "Joined" );
 	}
 	/// <summary>
+	/// The Albetta series (Niduus 2026-12-12, game v0.8.380): every line is written from its blocks, "During your Main
+	/// Stage" reads on in lower case after the Battlefield lead, and 2 materials of one name read as a count.
+	/// </summary>
+	[Theory]
+	[InlineData( "Albetta, the Hollow Page" )]
+	[InlineData( "Albetta, the Ink Widow" )]
+	[InlineData( "Albetta, the Final Hour" )]
+	[InlineData( "Albetta, the Umbral Saint" )]
+	[InlineData( "Albetta, Mother of Shades" )]
+	public void AlbettaWritesItsText( string name )
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == name );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "}\n{", "}{" ) );
+		if ( card.Deck == ChaosSpells.Cards.DeckKind.Main )
+			Assert.Contains( "While this card is on the Battlefield, during your Main Stage, you can ", card.Description );
+		foreach ( var op in new[] { "OP_DuringYourMainStage", "OP_GainManaOfListedCost", "OP_NoManaGainThisTurn" } )
+			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( op ) );
+	}
+
+	[Fact]
+	public void MotherOfShadesCountsHerMaterials() =>
+		Assert.Contains( "using 2 \"Albetta\" cards from your hand and/or field as materials",
+			Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Albetta, Mother of Shades" ).Description );
+
+	/// <summary>
 	/// Stolen Stars (Niduus 2026-12-09, game v0.8.308): the new Steal Mana block writes "Steal 4 Light Mana from target
 	/// enemy." and has its amount, Mana type and who blanks in the crafter.
 	/// </summary>

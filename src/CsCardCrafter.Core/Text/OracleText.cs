@@ -276,6 +276,13 @@ public static class OracleText
 			|| (block.Number( op, "Count" ) > 0 && op.Params.ContainsKey( "MaterialsFrom" ) && block.Value( op, "Named" ).Trim().Length == 0
 				&& block.Number( op, "MinLight" ) == 0 && block.Value( op, "AllHand" ) != "true") )
 			return BlendedMaterials( block, op, names );
+		// 'using 2 "Albetta" cards from your hand and/or field as materials' (Albetta, Mother of Shades, game v0.8.380): the
+		// same name twice reads as a count.
+		if ( names.Count > 1 && names.Distinct( StringComparer.OrdinalIgnoreCase ).Count() == 1 && block.Value( op, "Masteries" ).Trim().Length == 0 )
+		{
+			var where = block.Value( op, "MaterialsFrom" ) == "Hand or Field" ? "your hand and/or field" : "your hand";
+			return $"Fusion Cast this card from {from}, using {names.Count} {Block.QuotedNames( names[0] )} cards from {where} as materials";
+		}
 		if ( names.Count > 0 || block.Value( op, "MaterialsFrom" ) == "Hand or Field" )
 		{
 			// Names before Masteries: 'using 1 "Dragon" and 1 Ice card' (Frostbrood Wyrm, game v0.8.169).

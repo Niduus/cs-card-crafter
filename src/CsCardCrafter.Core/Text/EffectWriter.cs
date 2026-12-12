@@ -626,7 +626,7 @@ public static class EffectWriter
 			lead = lead.Length == 0 ? where : $"{where}, {LowerWhen( lead )}";
 		}
 		if ( conditions.Count > 0 )
-			lead = Join( lead, lead.Length == 0 ? OracleText.Capitalize( string.Join( ", ", conditions ) ) : string.Join( ", ", conditions ) );
+			lead = Join( lead, lead.Length == 0 ? OracleText.Capitalize( string.Join( ", ", conditions ) ) : LowerDuring( string.Join( ", ", conditions ) ) );
 
 		// Costs are optional when you choose to activate, or to answer a trigger ("you can Void this card").
 		var cost = string.Join( " and ", costs );
@@ -821,6 +821,12 @@ public static class EffectWriter
 	}
 
 	/// <summary>"When ..." and "Whenever ..." read on in lower case after "While this card is in your Abyss, ".</summary>
+	/// <summary>
+	/// "During your Main Stage" read on after a lead (the Albetta tribute, game v0.8.380): "While this card is on the
+	/// Battlefield, during your Main Stage, you can tribute this card: ...".
+	/// </summary>
+	static string LowerDuring( string text ) => text.StartsWith( "During ", StringComparison.Ordinal ) ? "d" + text[1..] : text;
+
 	static string LowerWhen( string lead ) =>
 		Regex.IsMatch( lead, "^(When|Whenever|If|During|At) " ) ? char.ToLowerInvariant( lead[0] ) + lead[1..] : lead;
 
