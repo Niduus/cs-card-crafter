@@ -519,6 +519,15 @@ public class DesignSheetTests
 			using var picture = CsArtMaker.Characters.DesignSheet.Render( sheet, store );
 			Assert.Equal( 1536, picture.Width );
 			Assert.Equal( 1024, picture.Height );
+			// No weapon: the palette runs along the bottom and the parts end above it (nothing drawn over them).
+			sheet.Parts = CsArtMaker.Characters.DesignSheet.ParseParts( "Gauntlets: Black plate\nTail: Curled\nWings: Big\nHorns: White\nClaws: White\nEyes (body): Blue" );
+			using var noWeapon = CsArtMaker.Characters.DesignSheet.Render( sheet, store );
+			if ( Environment.GetEnvironmentVariable( "CSART_SHEET_OUT" ) is { Length: > 0 } outPath )
+				CsArtMaker.Imaging.Pictures.SavePng( noWeapon, outPath );
+			// The gauntlet picture (red) shows in the first part row, and the palette strip sits below the parts.
+			Assert.True( noWeapon.GetPixel( 480, 630 ).Red > 150 && noWeapon.GetPixel( 480, 630 ).Green < 80 );
+			Assert.True( noWeapon.GetPixel( 768, 958 ).Red > 150 );
+			Assert.True( noWeapon.GetPixel( 480, 850 ).Red < 100 );
 		}
 		finally
 		{

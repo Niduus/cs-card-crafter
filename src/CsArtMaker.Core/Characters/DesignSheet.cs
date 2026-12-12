@@ -150,6 +150,10 @@ public static class DesignSheet
 				?? FindRef( sheet, new[] { "sword", "scythe", "weapon", "blade", "spear", "staff" }, s => s.Contains( "full" ) && !s.Contains( "full body" ) );
 			var hasWeapon = weaponParts.Count > 0 || weaponFull is not null;
 			var leftW = hasWeapon ? 990 : Width - 16;
+			// Without a weapon column the palette runs along the bottom, so everything below the views ends above it.
+			var paletteH = sheet.Palette.Count > 0 ? (hasWeapon ? 150f : 110f) : 0f;
+			var areaBottom = hasWeapon || paletteH == 0 ? Height - 8f : Height - 8f - paletteH - 6f;
+			var areaH = areaBottom - 546f;
 
 			// Turnaround views.
 			var viewW = (leftW - 8 - 3 * 6) / 4f;
@@ -163,10 +167,11 @@ public static class DesignSheet
 			}
 
 			// Portrait and eye.
-			var portrait = FindRef( sheet, new[] { "portrait", "face" } );
+			var portrait = FindRef( sheet, new[] { "portrait", "face" } ) ?? FindRef( sheet, new[] { "head", "helm" } );
 			var eye = FindRef( sheet, new[] { "eye" } );
-			Cell( canvas, SKRect.Create( 8, 546, 260, 300 ), "PORTRAIT", Picture( portrait ), serif, "no portrait yet" );
-			Cell( canvas, SKRect.Create( 8, 852, 260, 164 ), "EYE DETAIL", Picture( eye ), serif, "no eye close-up yet" );
+			var portraitH = MathF.Round( (areaH - 6) * 0.65f );
+			Cell( canvas, SKRect.Create( 8, 546, 260, portraitH ), "PORTRAIT", Picture( portrait ), serif, "no portrait yet" );
+			Cell( canvas, SKRect.Create( 8, 546 + portraitH + 6, 260, areaH - portraitH - 6 ), "EYE DETAIL", Picture( eye ), serif, "no eye close-up yet" );
 
 			// Parts (armour, body, details) with notes.
 			var gridX = 276f;
@@ -178,8 +183,8 @@ public static class DesignSheet
 			if ( shown.Count > firstRow )
 				rowsOf.Add( shown.Skip( firstRow ).ToList() );
 			if ( shown.Count == 0 )
-				Cell( canvas, SKRect.Create( gridX, 546, gridW, 470 ), "ARMOUR / OUTFIT BREAKDOWN", null, serif, "no parts written yet (Characters > Design sheet)" );
-			var cellH = rowsOf.Count == 2 ? 232f : 470f;
+				Cell( canvas, SKRect.Create( gridX, 546, gridW, areaH ), "ARMOUR / OUTFIT BREAKDOWN", null, serif, "no parts written yet (Characters > Design sheet)" );
+			var cellH = rowsOf.Count == 2 ? (areaH - 6) / 2 : areaH;
 			for ( var row = 0; row < rowsOf.Count; row++ )
 			{
 				var items = rowsOf[row];
@@ -194,7 +199,6 @@ public static class DesignSheet
 			// Weapon column and palette.
 			var rightX = leftW + 6f;
 			var rightW = Width - 8 - rightX;
-			var paletteH = sheet.Palette.Count > 0 ? 150f : 0f;
 			if ( hasWeapon )
 			{
 				var detailParts = weaponParts.Where( p => PartRef( sheet, p ) is { } pr && pr != weaponFull ).Take( 2 ).ToList();
