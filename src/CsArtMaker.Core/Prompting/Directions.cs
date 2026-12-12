@@ -240,5 +240,42 @@ public static class Directions
 		return copy;
 	}
 
+	static readonly Regex FaceAsk = new( @"\b(face|faces|eyes|eye|smirk|smile|expression|portrait)\b", RegexOptions.IgnoreCase );
+	static readonly Regex FaceLookWords = new( @"\b(face|eyes?|irises|smirk|smile|skin|lips|hair|bangs|freckles|complexion|woman|man|girl|boy)\b", RegexOptions.IgnoreCase );
+	static readonly Regex FaceRefWords = new( @"\b(face|portrait|head)\b", RegexOptions.IgnoreCase );
+
+	/// <summary>Never painted on a face: the armour's veins, plates and glow bleed onto skin without this.</summary>
+	public const string FaceAvoid = "(armor on face, veins on face, cracks on skin, mask, glowing eyes, face paint:1.4)";
+
+	/// <summary>True when a fix asks to repaint a face (or eyes/expression) rather than armour, hands or a weapon.</summary>
+	public static bool IsFaceFix( string description ) =>
+		!string.IsNullOrWhiteSpace( description ) && FaceAsk.IsMatch( description ) && !DesignLocks.WeaponWords.IsMatch( description );
+
+	/// <summary>
+	/// The sheet cut down to the face for a face repaint: only face, eye, skin and hair words, their locks, and
+	/// their face/portrait references at a strong pull. Armour, weapon and outfit words would paint veins, plates or
+	/// glow onto the skin, so they stay out.
+	/// </summary>
+	public static CharacterSheet FaceOnly( CharacterSheet sheet )
+	{
+		var copy = JsonSerializer.Deserialize<CharacterSheet>( JsonSerializer.Serialize( sheet ) )!;
+		bool Clothing( string p ) => ClothingLookWords.Any( w => p.ToLowerInvariant().Contains( w ) ) || DesignLocks.WeaponWords.IsMatch( p ) || Regex.IsMatch( p, @"\b(veins?|crackle|steel|gem)\b", RegexOptions.IgnoreCase );
+		copy.Look = string.Join( ", ", (copy.Look ?? "").Split( ',' ).Select( p => p.Trim() ).Where( p => p.Length > 0 && FaceLookWords.IsMatch( p ) && !Clothing( p ) ) );
+		copy.Must = copy.Must.Where( m => FaceLookWords.IsMatch( m ) && !Clothing( m ) ).ToList();
+		copy.Never = copy.Never.Where( n => !Clothing( n ) ).Append( FaceAvoid ).ToList();
+		copy.Notes = copy.Notes.Where( n => !Clothing( n.AddWords ?? "" ) ).ToList();
+		copy.Locks = DesignLocks.Effective( sheet ).Where( l => Regex.IsMatch( l.Part ?? "", @"\b(face|eyes?|hair|skin)\b", RegexOptions.IgnoreCase ) ).ToList();
+		var faceRefs = copy.Refs.Where( r => FaceRefWords.IsMatch( r.Shows ?? "" ) && !DesignLocks.WeaponWords.IsMatch( r.Shows ?? "" ) ).ToList();
+		if ( faceRefs.Count > 0 )
+		{
+			foreach ( var r in faceRefs )
+				r.UseAsReference = true;
+			copy.Refs = faceRefs;
+			copy.RefStrength = Math.Max( copy.RefStrength, 0.9 );
+		}
+		copy.WeaponHidden = true;
+		return copy;
+	}
+
 	static IEnumerable<string> Names( CharacterSheet c ) => new[] { c.Name }.Concat( c.Aliases ?? new() ).Where( n => !string.IsNullOrWhiteSpace( n ) );
 }

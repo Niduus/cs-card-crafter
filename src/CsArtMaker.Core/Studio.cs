@@ -1534,6 +1534,13 @@ public sealed class Studio
 
 		var parent = Library.Get( r.Image );
 		var cast = Cast( r.Description, r.Characters ?? parent?.Characters, result );
+		// A face repaint follows the face on the sheet: face/eye/hair words and the portrait reference only, so the
+		// armour's veins and glow don't land on the skin.
+		if ( Directions.IsFaceFix( r.Description ) && cast.Count > 0 )
+		{
+			cast = cast.Select( Directions.FaceOnly ).ToList();
+			result.Warnings.Add( "Face repaint: following the face on the sheet and its portrait reference (armour and weapon words left out)." );
+		}
 		var built = PromptBuilder.Build( Directions.Rewrite( r.Description, cast ), string.IsNullOrWhiteSpace( r.Mastery ) ? parent?.Mastery : r.Mastery, cast, StyleRules.Load( Home ) );
 		var job = new GenerateJob
 		{
