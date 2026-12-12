@@ -226,3 +226,9 @@ Each sheet has design locks (`Characters/DesignLocks.cs`): a part held exactly a
 ## Training set v3 (identity captions)
 
 Captions name only what changes between training pictures (framing, view, background, the weapon and its glow), never face, hair, eyes or armour. Whatever a caption leaves out is what the trigger word learns, so a character's whole design binds to their trigger. Weapon close-ups (any weapon word, scythes included) stay out of training. Training tests use the clean sheet style and the standing pose guide. Set version 3: older runs start over on the new set.
+
+## Faces stay 1:1 (0.1.28-0.1.29)
+
+- A fix whose description is about a face ("her face", "eyes", "expression") uses only the sheet's face, eye, skin and hair words, those locks, and the face/portrait references at 0.9 or more. Armour words never reach the skin.
+- Every new picture of one character (create and finish, not drafts or group scenes) goes through the face finder (RetinaFace MobileNetV2 onnx, 12 MB, downloaded once from the uniface GitHub release). The largest face is repainted from the character's portrait at 0.5 strength. The picture from before the repaint is kept, and its id is shown in the notes.
+- Turn it off under Settings > Repaint each character's face from their portrait.

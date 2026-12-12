@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Niduus. All rights reserved.
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CsArtMaker.Characters;
 using CsArtMaker.Engine;
 using CsArtMaker.Game;
@@ -404,6 +405,8 @@ public sealed class Studio
 			}
 			result.Warnings.Add( $"First pictures (before finishing): {string.Join( ", ", bases.Select( b => b.Id ) )}" );
 		}
+		if ( !group )
+			await FaceAll( result, cast, r.Draft, progress, cancel, r.By );
 		await ScrubAll( result, progress, cancel );
 		if ( cutout )
 		{
@@ -1250,6 +1253,78 @@ public sealed class Studio
 	// ---------------------------------------------------------------- text / signature removal
 
 	/// <summary>Finds and paints out any text (signatures, "branding", logos, letters) in every picture of a result.</summary>
+	/// <summary>
+	/// Finds the face in each picture of one character and repaints it from their portrait reference (face words,
+	/// face locks and portrait only), so the face stays 1:1 whatever the rest of the prompt pulled it toward.
+	/// Group scenes, drafts and characters without a face/portrait reference are left alone.
+	/// </summary>
+	async Task FaceAll( StudioResult result, List<CharacterSheet> cast, bool draft, IProgress<EngineProgress> progress, CancellationToken cancel, string by )
+	{
+		if ( draft || cast.Count != 1 || !Quality().FaceFix )
+			return;
+		var sheet = cast[0];
+		if ( !sheet.Refs.Any( r => Regex.IsMatch( r.Shows ?? "", @"\b(face|portrait)\b", RegexOptions.IgnoreCase ) ) )
+			return;
+		if ( !ModelCatalog.IsInstalled( Home, ModelCatalog.FaceDetect ) )
+		{
+			try
+			{
+				progress?.Report( new EngineProgress { Stage = "Getting the face finder (12 MB, once)", Overall = -1 } );
+				await ModelCatalog.Download( Home, ModelCatalog.Get( ModelCatalog.FaceDetect ), null, cancel );
+			}
+			catch ( Exception e ) when ( e is not OperationCanceledException )
+			{
+				result.Warnings.Add( "Face repaint skipped: the face finder couldn't be downloaded (Setup tab). " + e.Message );
+				return;
+			}
+		}
+		var model = ModelCatalog.PathOf( Home, ModelCatalog.FaceDetect );
+		var records = result.Records.ToList();
+		for ( var i = 0; i < records.Count; i++ )
+		{
+			var record = records[i];
+			var path = Library.PngPath( record );
+			if ( !File.Exists( path ) )
+				continue;
+			List<FoundFace> faces;
+			int pw, ph;
+			using ( var picture = Pictures.Load( path ) )
+			{
+				pw = picture.Width;
+				ph = picture.Height;
+				faces = await Task.Run( () => FaceFinder.Find( picture, model, 0.85f ), cancel );
+			}
+			// The character's face: the biggest one found, if it is big enough to repaint well.
+			var face = faces.OrderByDescending( f => f.Box.Width * f.Box.Height ).FirstOrDefault();
+			if ( faces.Count == 0 || face.Box.Height < Math.Min( pw, ph ) * 0.04 )
+				continue;
+			var b = face.Box;
+			progress?.Report( new EngineProgress { Stage = $"Repainting {sheet.Name}'s face from the portrait" + (records.Count > 1 ? $" ({i + 1} of {records.Count})" : ""), Overall = 0.97 } );
+			var fixedUp = await Fix( new FixRequest
+			{
+				Image = record.Id,
+				// The face plus its hairline and chin, as an ellipse so the blend follows the head.
+				Area = new() { new Shape { Kind = "ellipse", Points = new() { b.X + b.Width / 2.0, b.Y + b.Height * 0.45, b.Width * 0.62, b.Height * 0.68 } } },
+				Description = $"{sheet.Name}'s face exactly as on their portrait",
+				Characters = new() { sheet.Name },
+				Strength = 0.5,
+				Count = 1,
+				Seed = record.Seed + 7,
+				ReferenceStrength = 0.85,
+				Padding = Math.Max( 32, b.Width / 2 ),
+				By = by,
+			}, null, cancel );
+			result.Warnings.AddRange( fixedUp.Warnings.Where( w => !w.StartsWith( "Face repaint:" ) ) );
+			if ( fixedUp.Records.Count > 0 )
+			{
+				var idx = result.Records.IndexOf( record );
+				if ( idx >= 0 )
+					result.Records[idx] = fixedUp.Records[0];
+				result.Warnings.Add( $"{sheet.Name}'s face repainted from the portrait (before: {record.Id})." );
+			}
+		}
+	}
+
 	async Task ScrubAll( StudioResult result, IProgress<EngineProgress> progress, CancellationToken cancel )
 	{
 		foreach ( var record in result.Records.ToList() )
@@ -1627,6 +1702,7 @@ public sealed class Studio
 			if ( cleanFirst )
 				await CleanCorners( parent, r.Mastery, plan, "", cancel, result );
 			result.Records.Add( await Enhance( parent, prompt, negative, q, finishScale, loras, r.By, plan, "", cancel, result ) );
+			await FaceAll( result, cast, false, progress, cancel, r.By );
 			await ScrubAll( result, progress, cancel );
 			result.Took = DateTime.UtcNow - started;
 			return result;

@@ -29,6 +29,7 @@ public static class ModelCatalog
 	public const string ControlTile = "control-tile";
 	public const string Cutout = "cutout";
 	public const string TextDetect = "text-detect";
+	public const string FaceDetect = "face-detect";
 
 	/// <summary>Items that come inside an archive: the file to take out of it (the rest is thrown away).</summary>
 	public static readonly IReadOnlyDictionary<string, string> ArchiveEntries = new Dictionary<string, string>
@@ -73,6 +74,9 @@ public static class ModelCatalog
 		new ModelItem( TextDetect, "Text finder (PP-OCRv4)", "Finds invented signatures, logos and letters anywhere in a picture so they are painted out.",
 			"removers/ch_PP-OCRv4_det_infer.onnx", 4_700_000, false,
 			"https://files.pythonhosted.org/packages/ba/12/1e5497183bdbe782dbb91bad1d0d2297dba4d2831b2652657f7517bfc6df/rapidocr_onnxruntime-1.4.4-py3-none-any.whl" ),
+		new ModelItem( FaceDetect, "Face finder (RetinaFace)", "Finds the face in each new picture so it is repainted from the character's portrait (their face stays 1:1).",
+			"removers/retinaface_mv2.onnx", 12_500_000, false,
+			"https://github.com/yakhyo/uniface/releases/download/weights/retinaface_mv2.onnx" ),
 	};
 
 	/// <summary>Downloads one item (taking its file out of the archive when it comes in one).</summary>
