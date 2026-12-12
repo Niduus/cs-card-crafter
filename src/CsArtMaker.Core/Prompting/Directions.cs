@@ -88,6 +88,9 @@ public static class Directions
 				ch.Hair = true;
 			if ( NoWeaponPhrases.Any( lower.Contains ) )
 				ch.NoWeapon = true;
+			// A face close-up has no room for the weapon: none of it (or its glow) belongs in the picture.
+			if ( Regex.IsMatch( lower, @"\b(portrait|close-up|close up|closeup|headshot|face only|bust|her face|his face)\b" ) && !DesignLocks.WeaponWords.IsMatch( lower ) )
+				ch.NoWeapon = true;
 			if ( CapeWords.Any( w => Regex.IsMatch( lower, $@"\b{w}\b" ) ) )
 				ch.Cape = true;
 			last = named[^1];
@@ -194,10 +197,18 @@ public static class Directions
 			copy.Must = copy.Must.Where( m => !Weapon( m ) ).ToList();
 			copy.Never.Add( "sword" );
 			copy.Never.Add( "weapon" );
+			// Its colours, glow and lightning stay out too (worked out from the full sheet, before the weapon is taken out).
+			if ( DesignLocks.WeaponBleed( sheet, false ) is { Count: > 0 } bleed )
+				copy.Never.Add( $"({string.Join( ", ", bleed )}:1.25)" );
+			// Nothing of the weapon either: its references, notes and locks go too (its colours are kept out by DesignLocks).
+			copy.Refs = copy.Refs.Where( r => !DesignLocks.WeaponWords.IsMatch( r.Shows ?? "" ) ).ToList();
+			copy.Notes = copy.Notes.Where( n => !DesignLocks.WeaponWords.IsMatch( n.AddWords ?? "" ) ).ToList();
+			copy.Locks = copy.Locks.Where( l => !DesignLocks.WeaponWords.IsMatch( l.Part ?? "" ) ).ToList();
 		}
 		if ( ch.Cape )
 			copy.Never = copy.Never.Where( n => !CapeWords.Any( w => n.ToLowerInvariant().Contains( w ) ) ).ToList();
 		copy.Look = string.Join( ", ", look );
+		copy.WeaponHidden = ch.NoWeapon;
 		return copy;
 	}
 

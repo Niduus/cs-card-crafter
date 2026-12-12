@@ -29,6 +29,22 @@ public sealed class DesignPart
 	public string Picture { get; set; } = "";
 }
 
+/// <summary>
+/// A design lock: one part of the character (eyes, hair, armour, scales...) held to exactly how it looks, with the
+/// drifts it must never show ("amber eyes", "purple armour"). Every picture of them gets it, strongly weighted.
+/// </summary>
+public sealed class DesignLock
+{
+	/// <summary>eyes, hair, armour, scales, wings, horns, cape, skin, or any part name.</summary>
+	public string Part { get; set; } = "";
+	/// <summary>How it must look, in engine words, e.g. "vivid crimson red eyes with detailed irises".</summary>
+	public string Keep { get; set; } = "";
+	/// <summary>What it drifts into and must never be, e.g. "amber eyes", "spiked pauldrons".</summary>
+	public List<string> Avoid { get; set; } = new();
+	/// <summary>Made by the app from the sheet's look (not typed in); a typed lock for the same part replaces it.</summary>
+	public bool Auto { get; set; }
+}
+
 /// <summary>A named colour of the character's palette.</summary>
 public sealed class Swatch
 {
@@ -90,6 +106,11 @@ public sealed class CharacterSheet
 	/// <summary>Design sheet: every armour piece, weapon part and detail with notes (see DesignSheet).</summary>
 	public List<DesignPart> Parts { get; set; } = new();
 	public List<Swatch> Palette { get; set; } = new();
+	/// <summary>Design locks typed in for this character (the app adds automatic ones from the look; see DesignLocks).</summary>
+	public List<DesignLock> Locks { get; set; } = new();
+	/// <summary>For one picture only (set by Directions): their weapon is not in it, so none of its colours or glow are either.</summary>
+	[System.Text.Json.Serialization.JsonIgnore]
+	public bool WeaponHidden { get; set; }
 	/// <summary>Design status shown on the sheet: Draft or Approved.</summary>
 	public string Status { get; set; } = "Draft";
 	public DateTime Updated { get; set; } = DateTime.Now;
