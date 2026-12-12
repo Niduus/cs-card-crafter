@@ -68,7 +68,13 @@ public sealed class ArtTools
 				("cards", StrList( "Card names showing this character" )), ("mastery", Str( "Mastery" )), ("about", Str( "Who they are (for people)" )),
 				("look", Str( "Their look in engine words: body, colours, clothing, weapon" )), ("must", StrList( "Things every picture of them must have" )),
 				("never", StrList( "Things a picture of them must never have" )), ("combines", StrList( "Fusion/Inspired forms: the characters this one combines" )), ("ref_strength", Num( "Reference pull 0.4 loose .. 0.9 strict (default 0.6)" )),
-				("card_crops", Arr( "Parts of card art to use as references: {card, box 'x,y,w,h', shows, use_as_reference}", Obj( ("card", Str( "" )), ("box", Str( "" )), ("shows", Str( "" )), ("use_as_reference", Bool( "" )) ) )) ), "name" ),
+				("card_crops", Arr( "Parts of card art to use as references: {card, box 'x,y,w,h', shows, use_as_reference}", Obj( ("card", Str( "" )), ("box", Str( "" )), ("shows", Str( "" )), ("use_as_reference", Bool( "" )) ) )),
+				("parts", Arr( "Design sheet parts (replaces the list): every armour piece, body feature, detail/pattern and weapon part with short notes. group: armour, body, detail or weapon (the first weapon part names the weapon). picture: optional ref (ref:N or words from its 'shows').",
+					Obj( ("name", Str( "" )), ("group", Str( "" )), ("notes", StrList( "" )), ("picture", Str( "" )) ) )),
+				("palette", Arr( "Design sheet colour palette (replaces the list)", Obj( ("name", Str( "" )), ("hex", Str( "#RRGGBB" )) ) )),
+				("status", Str( "Design status: Draft or Approved" )) ), "name" ),
+		Tool( "make_design_sheet", "Draw the character's design sheet in the house format (title + status, front/3-4/side/back views, portrait, eye, every part with its notes, weapon full view + part close-ups, palette) from their reference pictures and parts. About a second, CPU. Empty slots name the missing picture. Saved to the library as a design-sheet picture.",
+			Obj( ("character", Str( "" )) ), "character" ),
 		Tool( "add_note", "Keep a correction or wish so it applies to every later picture. character='all' for every picture. add_words/avoid_words go into the prompts.",
 			Obj( ("character", Str( "Character name, or 'all'" )), ("text", Str( "The correction in plain words, as the person said it" )),
 				("add_words", Str( "Words to add to prompts" )), ("avoid_words", Str( "Words to add to the avoid prompt" )), ("from", Str( "Who said it (default Niduus)" )) ), "character", "text" ),
@@ -145,6 +151,7 @@ public sealed class ArtTools
 				"list_characters" => ListCharacters(),
 				"read_character" => ReadCharacter( a ),
 				"save_character" => SaveCharacter( a ),
+				"make_design_sheet" => MakeDesignSheet( a ),
 				"add_note" => AddNote( a ),
 				"add_reference" => AddReference( a ),
 				"list_cards" => ListCards( a ),
@@ -266,6 +273,15 @@ public sealed class ArtTools
 		if ( c.Combines.Count > 0 )
 			r.Line( $"Combines: {string.Join( " + ", c.Combines )}" );
 		r.Line( !string.IsNullOrWhiteSpace( c.Lora ) && File.Exists( c.Lora ) ? $"Trained LoRA: yes (trigger {c.LoraTrigger}, weight {c.LoraWeight})" : "Trained LoRA: not yet (train it on the Characters tab; until then the look comes from references only)" );
+		r.Line( $"Design status: {c.Status}" );
+		if ( c.Parts.Count > 0 )
+		{
+			r.Line( "Design parts:" );
+			foreach ( var p in c.Parts )
+				r.Line( $"  - {p.Name} ({p.Group}): {string.Join( "; ", p.Notes )}" + (p.Picture.Length > 0 ? $" [picture: {p.Picture}]" : "") );
+		}
+		if ( c.Palette.Count > 0 )
+			r.Line( "Palette: " + string.Join( ", ", c.Palette.Select( x => $"{x.Name} {x.Hex}" ) ) );
 		r.Line( $"Reference strength: {c.RefStrength}" );
 		r.Line( "References:" );
 		for ( var i = 0; i < c.Refs.Count; i++ )
@@ -296,11 +312,25 @@ public sealed class ArtTools
 		if ( L( a, "never" ) is { } never ) c.Never = never;
 		if ( L( a, "combines" ) is { } combines ) c.Combines = combines;
 		if ( N( a, "ref_strength" ) is double rs ) c.RefStrength = Math.Clamp( rs, 0.1, 1.0 );
+		if ( a["parts"] is JsonArray parts )
+			c.Parts = parts.OfType<JsonObject>().Select( x => new DesignPart { Name = S( x, "name" ), Group = S( x, "group" ) is { Length: > 0 } g ? g.ToLowerInvariant() : "armour", Notes = L( x, "notes" ) ?? new(), Picture = S( x, "picture" ) } ).ToList();
+		if ( a["palette"] is JsonArray palette )
+			c.Palette = palette.OfType<JsonObject>().Select( x => new Swatch { Name = S( x, "name" ), Hex = S( x, "hex" ).Trim().ToUpperInvariant() } ).Where( x => DesignSheet.Parse( x.Hex ) is not null ).ToList();
+		if ( a["status"] is not null ) c.Status = S( a, "status" ) is { Length: > 0 } st ? st : "Draft";
 		if ( a["card_crops"] is JsonArray crops )
 			c.CardCrops = crops.OfType<JsonObject>().Select( x => new CardCrop { Card = S( x, "card" ), Box = S( x, "box" ), Shows = S( x, "shows" ), UseAsReference = B( x, "use_as_reference" ) ?? true } ).ToList();
 		_studio.Characters.Save( c );
 		var added = _studio.AddCardRefs( c );
 		return new ToolReply().Line( $"{(isNew ? "Made" : "Saved")} {c.Name} ({c.Id}); {added} card art references added." );
+	}
+
+	ToolReply MakeDesignSheet( JsonObject a )
+	{
+		var c = Need( S( a, "character" ) );
+		var record = _studio.MakeDesignSheet( c.Name, "Claude" );
+		var r = new ToolReply().Line( $"Design sheet {record.Id} for {c.Name} ({c.Parts.Count} parts, {c.Palette.Count} colours, status {c.Status}): {_studio.Library.Resolve( record.Id )}" );
+		AddImage( r, Pictures.Load( _studio.Library.Resolve( record.Id ) ), 1100 );
+		return r;
 	}
 
 	ToolReply AddNote( JsonObject a )
