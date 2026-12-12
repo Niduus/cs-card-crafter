@@ -20,7 +20,7 @@ public static class SheetViews
 		new SheetView( "outfit", "Outfit and armour detail", "square", "close-up of the outfit and armour, upper body, detailed materials, engraving and trim" ),
 	};
 
-	public const string Backdrop = "character reference sheet, plain dark grey studio background, even soft lighting, centred, no scenery";
+	public const string Backdrop = "character reference sheet, true to the original colors, full color, plain neutral mid grey studio background, even soft lighting, centred, no scenery";
 
 	public static SheetView Get( string id ) =>
 		All.FirstOrDefault( v => v.Id.Equals( id, StringComparison.OrdinalIgnoreCase ) || v.Name.Equals( id, StringComparison.OrdinalIgnoreCase ) );
