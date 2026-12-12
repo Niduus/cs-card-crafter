@@ -124,7 +124,7 @@ public sealed class ArtTools
 				("seconds", Num( "1.5-8 (default 3.2)" )), ("height", Int( "720 or 1080 (default)" )), ("from", Str( "left (default) or right" )),
 				("intensity", Num( "0 calm .. 1 strong (default 0.8)" )), ("transparent", Bool( "WebM with alpha for overlaying in the game" )), ("wait_seconds", Int( "" )) ), "image" ),
 		Tool( "train_characters", "Train ONE character's LoRA on this PC's CPU (hours, private; the person must have asked for that character). Builds the training set from the sheet's reference pictures, paints test pictures (kind training-test, same seeds) at 25/50/75/100% so the person can judge and stop early, continues a stopped run, and installs the LoRA when done. Needs setup_trainer first.",
-			Obj( ("characters", StrList( "One name" )), ("wait_seconds", Int( "" )) ), "characters" ),
+			Obj( ("characters", StrList( "One name" )), ("steps", Int( "Optional: 800 for a quick pilot (about half the time); default 80 per training picture, 800-1500" )), ("wait_seconds", Int( "" )) ), "characters" ),
 		Tool( "setup_trainer", "Download the local LoRA trainer once (uv, Python 3.12, PyTorch CPU, diffusers, peft; about 1.5 GB). Software only; no pictures leave the PC.",
 			Obj( ("wait_seconds", Int( "" )) ) ),
 		Tool( "remove_background", "Cut the subject out of a picture (transparent PNG, new library picture). A few seconds on the CPU; best on pictures with a plain or contrasting background.",
@@ -160,7 +160,7 @@ public sealed class ArtTools
 				"remove_background" => CutOut( a ),
 				"train_characters" => (L( a, "characters" ) ?? new()) is var who && (who.Count != 1 || who[0].Equals( "all", StringComparison.OrdinalIgnoreCase ))
 					? ToolReply.Error( "Train one character at a time, and only after the person has judged the last one's test pictures." )
-					: await StartAndWait( a, "training: " + who[0], ( p, c ) => _studio.TrainCharacters( who, p, c ) ),
+					: await StartAndWait( a, "training: " + who[0], ( p, c ) => _studio.TrainCharacters( who, p, c, N( a, "steps" ) is double st ? (int)st : null ) ),
 				"setup_trainer" => await StartAndWait( a, "setting up the trainer", async ( p, c ) =>
 				{
 					var r = new StudioResult();

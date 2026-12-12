@@ -116,10 +116,11 @@ public sealed class CharactersTab : Grid
 		form.Children.Add( Ui.Hint( "Teaches the model this character from their reference pictures (card art first, plus sheet pictures you kept), on this PC only. Runs on the processor: a few hours per character, so start it before bed. Leave the app open; the PC stays usable." ) );
 		var setup = Ui.Button( "Set up trainer (once, about 1.5 GB)", () => _ = Training( "Setting up the trainer", SetUpTrainer ) );
 		var trainOne = Ui.Button( "Train this character", () => _ = Training( "Training", c => TrainNow( new List<string> { _sheet.Name }, c ) ) );
-		_trainButtons.AddRange( new[] { setup, trainOne } );
+		var quick = Ui.Button( "Quick pilot (800 steps, about half the time)", () => _ = Training( "Training", c => TrainNow( new List<string> { _sheet.Name }, c, 800 ) ) );
+		_trainButtons.AddRange( new[] { setup, trainOne, quick } );
 		_trainCancel = Ui.Button( "Stop", () => _training?.Cancel() );
 		_trainCancel.IsEnabled = false;
-		form.Children.Add( Ui.Row( setup, trainOne, _trainCancel ) );
+		form.Children.Add( Ui.Row( setup, trainOne, quick, _trainCancel ) );
 		form.Children.Add( Ui.Hint( "One character at a time. Test pictures (same prompt and seed each time, no reference pictures) are painted at 25, 50, 75 and 100% and appear in the library, so you can judge them and press Stop early. A stopped run continues where it left off next time." ) );
 		form.Children.Add( _trainText );
 		form.Children.Add( _trainTracker );
@@ -269,7 +270,7 @@ public sealed class CharactersTab : Grid
 		return "Trainer ready.";
 	}
 
-	async Task<string> TrainNow( List<string> names, CancellationToken cancel )
+	async Task<string> TrainNow( List<string> names, CancellationToken cancel, int? steps = null )
 	{
 		if ( !CsArtMaker.Training.LocalTrainer.IsInstalled( Studio.Home ) )
 			return "Set up the trainer first.";
@@ -279,7 +280,7 @@ public sealed class CharactersTab : Grid
 			Studio.Characters.Save( _sheet );
 		}
 		var progress = _trainTracker.Start( "Training" );
-		var result = await Task.Run( () => Studio.TrainCharacters( names, progress, cancel ) );
+		var result = await Task.Run( () => Studio.TrainCharacters( names, progress, cancel, steps ) );
 		return result.Warnings.Count > 0 ? string.Join( "\n", result.Warnings ) : "Nothing to train.";
 	}
 
