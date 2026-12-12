@@ -248,7 +248,8 @@ public sealed class Studio
 		var result = new StudioResult();
 		var cast = Cast( r.Description, r.Characters, result );
 		var q = Quality();
-		var built = PromptBuilder.Build( r.Description, r.Mastery, cast, StyleRules.Load( Home ), r.HouseStyle, r.NoBackground ? 0 : q.Pop );
+		var sceneText = Directions.Rewrite( r.Description, cast );
+		var built = PromptBuilder.Build( sceneText, r.Mastery, cast, StyleRules.Load( Home ), r.HouseStyle, r.NoBackground ? 0 : q.Pop );
 		var (w, h) = q.SizeFor( r.Shape );
 		var cutout = r.NoBackground;
 		if ( cutout && !ModelCatalog.IsInstalled( Home, ModelCatalog.Cutout ) )
@@ -291,14 +292,14 @@ public sealed class Studio
 		{
 			// Characters doing something together: the action leads the prompt, no shared look-alike (it would fuse
 			// them); afterwards each character's area is repainted with only their own sheet (Mark area to fix).
-			job.Prompt = $"({r.Description.Trim().TrimEnd( '.' )}:1.3), {cast.Count} different people, {built.Positive}";
+			job.Prompt = $"({sceneText.Trim().TrimEnd( '.' )}:1.3), {cast.Count} different people, {built.Positive}";
 			job.NegativePrompt = Join( Join( built.Negative, "(merged characters, fused bodies, one person, hybrid:1.4)" ), r.Avoid );
 			result.Warnings.Add( "Characters interacting: painted the action first without look-alike pictures (they would fuse the characters). For an exact look, mark each character's area and fix it with only that character." );
 		}
 		var columns = new List<Box>();
 		if ( group )
 		{
-			var scene = PromptBuilder.Build( r.Description, r.Mastery, Array.Empty<CharacterSheet>(), StyleRules.Load( Home ), r.HouseStyle, r.NoBackground ? 0 : q.Pop );
+			var scene = PromptBuilder.Build( sceneText, r.Mastery, Array.Empty<CharacterSheet>(), StyleRules.Load( Home ), r.HouseStyle, r.NoBackground ? 0 : q.Pop );
 			var places = cast.Count == 2 ? new[] { "on the left", "on the right" }
 				: cast.Count == 3 ? new[] { "on the left", "in the middle", "on the right" } : new[] { "far left", "left of centre", "right of centre", "far right" };
 			var who = cast.Select( ( c, i ) => $"{places[i]}: {ShortLook( c )}" );
@@ -1501,7 +1502,7 @@ public sealed class Studio
 
 		var parent = Library.Get( r.Image );
 		var cast = Cast( r.Description, r.Characters ?? parent?.Characters, result );
-		var built = PromptBuilder.Build( r.Description, string.IsNullOrWhiteSpace( r.Mastery ) ? parent?.Mastery : r.Mastery, cast, StyleRules.Load( Home ) );
+		var built = PromptBuilder.Build( Directions.Rewrite( r.Description, cast ), string.IsNullOrWhiteSpace( r.Mastery ) ? parent?.Mastery : r.Mastery, cast, StyleRules.Load( Home ) );
 		var job = new GenerateJob
 		{
 			Prompt = built.Positive,

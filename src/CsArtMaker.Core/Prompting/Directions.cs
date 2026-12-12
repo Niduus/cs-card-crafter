@@ -82,6 +82,43 @@ public static class Directions
 		return result;
 	}
 
+	/// <summary>What a plain outfit means when armour is only taken off (tasteful, never nude).</summary>
+	public const string PlainClothes = "wearing simple fitted black clothes, a sleeveless black top and black trousers";
+
+	/// <summary>Armour words that must not reach the prompt when the armour is taken off (they would paint it back).</summary>
+	public const string ArmourAvoid = "(armor, armour, breastplate, pauldrons, shoulder armor, gauntlets, metal plates, gorget, plate armor:1.4)";
+
+	/// <summary>
+	/// The description as the engine should read it: "remove Nyxara's armor" becomes what she wears instead, because
+	/// the engine paints every word it reads ("armor" would bring the armour back).
+	/// </summary>
+	public static string Rewrite( string description, IReadOnlyList<CharacterSheet> cast )
+	{
+		if ( string.IsNullOrWhiteSpace( description ) )
+			return description;
+		var changes = Read( description, cast );
+		var anyOutfit = changes.Values.Any( c => c.Outfit );
+		if ( !anyOutfit )
+			return description;
+		var parts = new List<string>();
+		foreach ( var sentence in Sentences( description ) )
+		{
+			var t = Regex.Replace( sentence, @"\b(remove|removes|removing|take off|takes off|taking off|without|strip|strips|stripping)\s+(of\s+)?((\w+'s|her|his|their|the)\s+)?armou?r\b", "", RegexOptions.IgnoreCase );
+			t = Regex.Replace( t, @"\b(instead of|out of|no)\s+((\w+'s|her|his|their|the)\s+)?armou?r\b", "", RegexOptions.IgnoreCase );
+			t = Regex.Replace( t, @"\barmou?r\b", "", RegexOptions.IgnoreCase );
+			t = Regex.Replace( t, @"\s{2,}", " " ).Trim().Trim( ',', '.', ' ' );
+			if ( !string.Equals( t, sentence.Trim().Trim( '.', ' ' ), StringComparison.Ordinal ) )
+			{
+				var who = cast.FirstOrDefault( c => changes[c.Id].OutfitRemovedOnly && changes[c.Id].Said.Contains( sentence ) );
+				if ( who is not null )
+					t = $"{(t.Length > 0 ? t + ", " : "")}{who.Name} {PlainClothes}";
+			}
+			if ( t.Length > 0 )
+				parts.Add( t );
+		}
+		return string.Join( ". ", parts );
+	}
+
 	/// <summary>True when the description has the characters doing something together (no side-by-side layout).</summary>
 	public static bool IsInteraction( string description ) =>
 		ActionWords.Any( w => Regex.IsMatch( (description ?? "").ToLowerInvariant(), $@"(?<![\w]){Regex.Escape( w )}(?![\w])" ) );
@@ -106,6 +143,9 @@ public static class Directions
 			copy.Never = copy.Never.Where( n => !Clothing( n ) ).ToList();
 			// Body and face references only: full-body art would paint the armour back on.
 			copy.Refs = copy.Refs.Where( r => Regex.IsMatch( (r.Shows ?? "").ToLowerInvariant(), @"\b(face|portrait|eye|head)\b" ) ).ToList();
+			// A face picture at full pull turns every picture into a close-up portrait: keep it light.
+			copy.RefStrength = Math.Min( copy.RefStrength <= 0 ? 0.6 : copy.RefStrength, 0.35 );
+			copy.Never.Add( ArmourAvoid );
 			copy.LoraWeight = Math.Min( copy.LoraWeight <= 0 ? 0.8 : copy.LoraWeight, 0.6 );
 			copy.Notes = copy.Notes.Where( n => !Clothing( n.AddWords ?? "" ) ).ToList();
 			if ( ch.OutfitRemovedOnly )
