@@ -102,6 +102,9 @@ public static class LocalTrainer
 		{
 			// Continue a stopped run on the same pictures.
 			try { config = JsonSerializer.Deserialize<TrainingConfig>( File.ReadAllText( configFile ) ); } catch ( Exception ) { }
+			// New or changed reference pictures: start over with them rather than continue on the old set.
+			if ( config is not null && config.Sources != TrainingSet.SourcesOf( sheet ) )
+				config = null;
 		}
 		if ( config is null )
 		{
