@@ -1332,10 +1332,34 @@ public sealed class Studio
 						Seed = record.Seed,
 						Note = $"{sheet.Name}'s face from the card art, put in 1:1",
 					}, stamped );
+					var final = rec;
+					// A light painting pass over the head redraws the stamped face in the picture's own brushwork and
+					// light, so it doesn't look pasted on; at 0.3 the features stay the card art's.
+					var b2 = face.Box;
+					var blend = await Fix( new FixRequest
+					{
+						Image = rec.Id,
+						Area = new() { new Shape { Kind = "ellipse", Points = new() { b2.X + b2.Width / 2.0, b2.Y + b2.Height * 0.5, b2.Width * 0.85, b2.Height * 0.85 } } },
+						Description = $"{sheet.Name}'s face exactly as on their portrait, painted brushwork matching the illustration",
+						Characters = new() { sheet.Name },
+						Strength = 0.3,
+						Count = 1,
+						Seed = record.Seed + 11,
+						ReferenceStrength = 0.8,
+						Padding = Math.Max( 48, b2.Width / 2 ),
+						By = by,
+					}, null, cancel );
+					if ( blend.Records.Count > 0 )
+					{
+						final = blend.Records[0];
+						final.Kind = "face";
+						final.Note = $"{sheet.Name}'s face from the card art, shaded and painted into the picture";
+						Library.Save( final );
+					}
 					var at = result.Records.IndexOf( record );
 					if ( at >= 0 )
-						result.Records[at] = rec;
-					result.Warnings.Add( $"{sheet.Name}'s face put in from the card art, 1:1 (before: {record.Id})." );
+						result.Records[at] = final;
+					result.Warnings.Add( $"{sheet.Name}'s face put in from the card art and painted into the picture (before: {record.Id})." );
 				}
 				continue;
 			}
