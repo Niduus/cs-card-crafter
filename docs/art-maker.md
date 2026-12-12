@@ -124,6 +124,18 @@ once from PyPI inside RapidOCR's package; runs on the CPU in 1-4 s). It reads bi
 signatures aren't missed, keeps only line-shaped boxes (writing, not armour detail), paints each patch out with the
 surrounding scenery, and reads again (up to three rounds). The corner clean-up still runs too.
 
+## Directions in "What to make"
+
+Plain directions change a character for that picture only; everything they don't mention stays 1:1 with the sheet:
+- **Outfit:** "remove Nyxara's armour" (plain fitted underclothes, never nude), "put her in a white dress". Armour words,
+  armour must/never rules and full-body references are left out for that picture; face references stay; LoRA weight 0.6.
+- **Hair:** "put her hair up" keeps the hair colour, drops the length/style words.
+- **Weapon:** "without her sword" drops the weapon.
+- **Cape:** "Yharim removing his cape..." lifts "never a cape" rules for the one whose cape it is.
+- **She/her/he/his** refer to the last named character; possessives ("Nyxara's") decide whose thing changes.
+- Characters doing something together (giving, holding, sleeping, fighting...) are painted action-first without
+  look-alike pictures (they would fuse the characters); then fix each character's area with only that character.
+
 ## Group scenes (two or more characters)
 
 With 2-4 characters, one shared reference/LoRA pass melts them into a single hybrid. So the scene is painted first with

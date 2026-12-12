@@ -243,7 +243,16 @@ public sealed class Studio
 		// Two or more characters: one shared look-alike/LoRA pass melts them into one hybrid. Instead the scene is
 		// painted first with a place (and, when installed, a standing pose) for each of them and no references,
 		// then each character's column is repainted with only their own sheet, references and LoRA.
-		var group = cast.Count >= 2 && cast.Count <= 4 && r.Guide == GuideKind.None && string.IsNullOrWhiteSpace( r.StartFrom );
+		var group = cast.Count >= 2 && cast.Count <= 4 && r.Guide == GuideKind.None && string.IsNullOrWhiteSpace( r.StartFrom ) && !Directions.IsInteraction( r.Description );
+		var interact = cast.Count >= 2 && !group && Directions.IsInteraction( r.Description ) && r.Guide == GuideKind.None && string.IsNullOrWhiteSpace( r.StartFrom );
+		if ( interact )
+		{
+			// Characters doing something together: the action leads the prompt, no shared look-alike (it would fuse
+			// them); afterwards each character's area is repainted with only their own sheet (Mark area to fix).
+			job.Prompt = $"({r.Description.Trim().TrimEnd( '.' )}:1.3), {cast.Count} different people, {built.Positive}";
+			job.NegativePrompt = Join( Join( built.Negative, "(merged characters, fused bodies, one person, hybrid:1.4)" ), r.Avoid );
+			result.Warnings.Add( "Characters interacting: painted the action first without look-alike pictures (they would fuse the characters). For an exact look, mark each character's area and fix it with only that character." );
+		}
 		var columns = new List<Box>();
 		if ( group )
 		{
@@ -275,7 +284,8 @@ public sealed class Studio
 		}
 		else
 		{
-			AddReferences( job, cast, r.UseReferences, r.ReferenceStrength, r.ExtraReferences, result );
+			if ( !interact )
+				AddReferences( job, cast, r.UseReferences, r.ReferenceStrength, r.ExtraReferences, result );
 			AddLoras( job, cast );
 		}
 
@@ -1574,7 +1584,25 @@ public sealed class Studio
 
 	// ---------------------------------------------------------------- shared steps
 
+	/// <summary>
+	/// The characters in a picture, each as a copy changed by what the description asks for this picture only
+	/// ("remove Nyxara's armour", "put her hair up"); the rest of their sheet stays as it is.
+	/// </summary>
 	List<CharacterSheet> Cast( string description, List<string> names, StudioResult result )
+	{
+		var cast = Named( description, names, result );
+		var changes = Directions.Read( description, cast );
+		var changed = cast.Select( c => Directions.Apply( c, changes[c.Id] ) ).ToList();
+		foreach ( var c in cast.Where( c => changes[c.Id].Any ) )
+		{
+			var ch = changes[c.Id];
+			var what = new[] { ch.Outfit ? "outfit" : null, ch.Hair ? "hairstyle" : null, ch.NoWeapon ? "no weapon" : null, ch.Cape ? "cape" : null }.Where( x => x is not null );
+			result.Warnings.Add( $"{c.Name}: following your directions for {string.Join( ", ", what )}; face, colours and body stay as on their sheet." );
+		}
+		return changed;
+	}
+
+	List<CharacterSheet> Named( string description, List<string> names, StudioResult result )
 	{
 		var all = Characters.All();
 		if ( names is null )
