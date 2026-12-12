@@ -475,12 +475,13 @@ public sealed class Studio
 		foreach ( var view in new[] { SheetViews.Get( "front" ), SheetViews.Get( "face" ) }.Where( v => v is not null ) )
 		{
 			cancel.ThrowIfCancellationRequested();
-			var built = PromptBuilder.Build( $"{sheet.Name}, {view!.Words}, {SheetViews.Backdrop}", "None", new[] { probe }, StyleRules.Load( Home ) );
+			// Same clean sheet style as sheet pictures (no house smoke or scenery), so tests show the character only.
+			var built = PromptBuilder.Build( $"{sheet.Name}, {view!.Words}, {SheetViews.Backdrop}", "None", new[] { probe }, StyleRules.Load( Home ), houseStyle: false );
 			var (w, h) = q.SizeFor( view.Shape );
 			var job = new GenerateJob
 			{
-				Prompt = built.Positive,
-				NegativePrompt = Join( built.Negative, "(extra swords, sword pillars, posts, poles, scenery, buildings:1.3)" ),
+				Prompt = built.Positive + ", " + SheetViews.Style,
+				NegativePrompt = Join( built.Negative, SheetViews.Avoid + ", (extra swords, sword pillars, posts, poles, buildings:1.3)" ),
 				Width = w,
 				Height = h,
 				Steps = q.Steps,
@@ -491,6 +492,14 @@ public sealed class Studio
 				Seeds = new List<long> { seed },
 			};
 			job.Loras.Add( new LoraUse( lora, weight ) );
+			// The full-figure test stands on the same stick figure every time: two arms, two legs, whole body.
+			if ( SheetViews.IsBody( view.Id ) && ModelCatalog.IsInstalled( Home, ModelCatalog.ControlPose ) )
+			{
+				using var pose = Drawings.Pose( w, h, new[] { Drawings.Standing( w * 0.2, w * 0.8, h, view.Id ) } );
+				job.Guide = GuideKind.Pose;
+				job.GuideImage = SaveInput( pose, $"test-{sheet.Id}-{view.Id}-pose" );
+				job.GuideStrength = 0.9;
+			}
 			var result = new StudioResult();
 			await Run( job, result, null, cancel, ( file, s2 ) => new ArtRecord
 			{

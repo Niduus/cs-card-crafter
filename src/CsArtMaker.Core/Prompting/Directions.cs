@@ -89,7 +89,8 @@ public static class Directions
 				var newOutfit = Regex.IsMatch( lower, @"\b(dress|gown|outfit|clothes|clothing|robe|suit|kimono|uniform|bikini|swimsuit|shirt|pajamas|pyjamas|nightgown|casual|wearing|wears|dressed|put (her|him|them) in|in a|in an)\b" );
 				ch.OutfitRemovedOnly = !newOutfit;
 			}
-			if ( HairWords.Any( w => Regex.IsMatch( lower, $@"\b{w}\b" ) ) && Regex.IsMatch( lower, @"\b(up|down|tied|ponytail|bun|braid|braided|short|cut|loose|let|put|pinned|pigtails|twintails|style)\b" ) )
+			if ( HairWords.Any( w => Regex.IsMatch( lower, $@"\b{w}\b" ) ) && Regex.IsMatch( lower, @"\b(up|down|tied|ponytail|bun|braid|braided|short|cut|loose|let|put|pinned|pigtails|twintails|style)\b" )
+				&& !SameHair( owner, lower ) )
 				ch.Hair = true;
 			if ( NoWeaponPhrases.Any( lower.Contains ) )
 				ch.NoWeapon = true;
@@ -101,6 +102,18 @@ public static class Directions
 			last = named[^1];
 		}
 		return result;
+	}
+
+	/// <summary>
+	/// True when the hairstyle the sentence asks for is the one they already have ("black hair in a high bun" for
+	/// Luminous, whose sheet says high bun): nothing changes, so the sheet's style words stay.
+	/// </summary>
+	static bool SameHair( CharacterSheet sheet, string lower )
+	{
+		var hair = string.Join( " ", (sheet.Look ?? "").Split( ',' ).Where( p => p.ToLowerInvariant().Contains( "hair" ) ) ).ToLowerInvariant()
+			+ " " + string.Join( " ", sheet.Notes.Where( n => n.Active ).Select( n => (n.AddWords ?? "").ToLowerInvariant() ) );
+		var asked = new[] { "ponytail", "bun", "braid", "pigtails", "twintails", "short", "down" }.Where( w => Regex.IsMatch( lower, $@"\b{w}\b" ) ).ToList();
+		return asked.Count > 0 && asked.All( w => Regex.IsMatch( hair, $@"\b{w}\b" ) );
 	}
 
 	static readonly Regex WeaponAsk = new( @"\b(armed|wield|wields|wielding|brandish|brandishing|slash|slashes|slashing|strike|strikes|striking|swing|swings|swinging|stab|stabbing|parry|fight|fights|fighting|battle|duel|dueling|duelling|clash|clashing|attack|attacking|weapon|weapons)\b", RegexOptions.IgnoreCase );

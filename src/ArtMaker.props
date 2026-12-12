@@ -1,7 +1,7 @@
 <Project>
 	<!-- CS Art Maker has its own version and release (art-v<Version>), separate from CS Card Crafter's. -->
 	<PropertyGroup>
-		<Version>0.1.25</Version>
+		<Version>0.1.26</Version>
 		<Product>CS Art Maker</Product>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>disable</Nullable>
