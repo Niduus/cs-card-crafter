@@ -58,8 +58,26 @@ public static class DesignLocks
 		(look ?? "").Split( ',' ).Select( p => p.Trim() ).Where( p => p.Length > 0 ).ToList();
 
 	/// <summary>Look phrases split at "and"/"with" so "black dragon with red eyes" gives "black dragon" and "red eyes".</summary>
-	static List<string> Pieces( string look ) =>
-		Phrases( look ).SelectMany( p => Regex.Split( p, @"\s+(?:and|with|over|under)\s+", RegexOptions.IgnoreCase ) ).Select( p => p.Trim() ).Where( p => p.Length > 0 ).ToList();
+	static List<string> Pieces( string look )
+	{
+		var list = new List<string>();
+		foreach ( var phrase in Phrases( look ) )
+		{
+			// A piece naming no part belongs to the one before ("black hair in a high bun with loose strands
+			// glowing blue": the blue strands are part of the hair, so blue hair is not kept out).
+			var parts = Regex.Split( phrase, @"\s+(?:and|with|over|under)\s+", RegexOptions.IgnoreCase ).Select( p => p.Trim() ).Where( p => p.Length > 0 ).ToList();
+			var merged = new List<string>();
+			foreach ( var piece in parts )
+			{
+				if ( merged.Count > 0 && PartOf( piece ) is null )
+					merged[^1] += " with " + piece;
+				else
+					merged.Add( piece );
+			}
+			list.AddRange( merged );
+		}
+		return list;
+	}
 
 	/// <summary>Which part a piece is about: the part whose word comes last ("horned black helm" is the helm, not horns).</summary>
 	static string PartOf( string piece ) =>
