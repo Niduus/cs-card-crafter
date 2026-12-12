@@ -29,7 +29,7 @@ public static class Limits
 		new Limit( "ours", "Our characters only", "Character sheets are for Chaos Spells characters.",
 			"Sheets and references come from the card library and your own design sheets. How the app is built; nothing to switch.", false ),
 		new Limit( "local", "Everything stays on this PC", "No other site ever sees your characters or pictures.",
-			"Painting, training, text finding and cut-outs all run here. The only internet use is downloading the software and models on Setup. How the app is built; nothing to switch.", false ),
+			"Painting, training, text finding and cut-outs all run here. The only internet use is downloading the software and models on Setup. Exception you choose: with Settings > Art model = Nano Banana Pro, each picture's description, sheet words and reference pictures go to Google with your own API key.", false ),
 		new Limit( "dragons", "Dragons look healthy", "Dragons are muscular and well-fed, never skinny or sickly.",
 			"Dragons never get skinny, emaciated, visible ribs or thin limbs. Off: those words are not kept out." ),
 	};

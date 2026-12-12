@@ -247,3 +247,20 @@ Captions name only what changes between training pictures (framing, view, backgr
 - Settings > Art model: DreamShaper 8 (SD 1.5, the default) or DreamShaper XL Turbo (SDXL), which has to be downloaded on Setup (6.9 GB checkpoint plus the 335 MB fp16-fix SDXL VAE from Hugging Face).
 - With XL (`Engine/XlModel`), every job gets family `sdxl`, the fp16-fix VAE, 8 steps (5 for drafts), CFG 2 and dpm++2m karras. New pictures and fixes are painted at about one megapixel. IP-Adapter references, ControlNet guides, the LCM draft LoRA and character LoRAs are SD 1.5 only, so they are left out, and the reply says so. The face stamp gives the face.
 - XL scripts pass `sd-cli --check` on the pinned engine (plain, masked and tiles).
+
+## Nano Banana Pro, online (0.1.35)
+
+Settings > Art model > **Nano Banana Pro (Google, online)** paints through Google's Gemini image API with your own
+API key (make one at aistudio.google.com on a project with billing; Google charges per picture). Paste it in
+Settings > Google API key and press **Check key**, which lists the image models the key can use.
+
+- Create sends the description, each character's sheet (look, design locks, Must/Never, notes, "no weapon" when
+  none is asked for) as plain sentences, plus up to 14 of their reference pictures: card-art face first, then card
+  art and design-sheet crops. Weapon close-ups stay home when no weapon is in the picture.
+- Fix sends the whole picture with what the marked area should show; only the marked area of Google's answer is
+  blended back, so the rest stays pixel for pixel.
+- Pictures come back at 1K/2K/4K (Settings > Google picture size), so there is no finish pass and no face stamp.
+  The text finder and background removal still run on this PC.
+- The key is saved as google-key.dat in the Art Maker folder, encrypted to your Windows account (DPAPI). With the
+  other art models nothing is sent anywhere.
+- Model ids: gemini-3-pro-image (Nano Banana Pro), nano-banana-pro-preview (its preview name), gemini-3.1-flash-image (cheaper, less exact).

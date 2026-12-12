@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using CsArtMaker.Engine;
 
 namespace CsArtMaker.App;
 
@@ -43,8 +44,15 @@ public sealed class SettingsTab : ScrollViewer
 	readonly CheckBox _tileGuide = new() { Content = "Use the detail guide (ControlNet Tile) when it is downloaded" };
 	readonly NumericUpDown _guideStrength = Number( 0.2, 1, 0.05, "0.00" );
 	readonly ComboBox _attention = Choice( "auto", "flash", "off" );
-	static readonly string[] ArtModels = { "DreamShaper 8 (SD 1.5)", "DreamShaper XL Turbo (SDXL)" };
+	static readonly string[] ArtModels = { "DreamShaper 8 (SD 1.5)", "DreamShaper XL Turbo (SDXL)", "Nano Banana Pro (Google, online)" };
+	static readonly string[] ArtModelIds = { "sd15", "xl", "nano" };
 	readonly ComboBox _artModel = new() { ItemsSource = ArtModels, MinWidth = 260 };
+	readonly ComboBox _nanoModel = new() { ItemsSource = NanoBanana.Models, MinWidth = 160 };
+	readonly ComboBox _nanoSize = new() { ItemsSource = NanoBanana.Sizes, MinWidth = 160 };
+	readonly TextBox _nanoKey = new() { PasswordChar = '\u2022', Watermark = "paste your Google API key", MinWidth = 160 };
+	readonly TextBlock _nanoStatus = Ui.Hint( "" );
+
+	string ArtModelId => _artModel.SelectedIndex >= 0 && _artModel.SelectedIndex < ArtModelIds.Length ? ArtModelIds[_artModel.SelectedIndex] : "sd15";
 	readonly CheckBox _tiledVae = new() { Content = "Decode big pictures in pieces (keeps memory low)" };
 	bool _loading;
 
@@ -64,7 +72,13 @@ public sealed class SettingsTab : ScrollViewer
 		page.Children.Add( _estimate );
 
 		page.Children.Add( Ui.Heading( "1. First picture" ) );
-		page.Children.Add( Field( "Art model", _artModel, "DreamShaper XL Turbo paints smoother, more polished faces and light at about 1024 px in 8 steps (download it on Setup, about 7 GB). With it, look-alike references, pose guides and character LoRAs are left out (they are SD 1.5 only); faces come from the card-art face stamp." ) );
+		page.Children.Add( Field( "Art model", _artModel, "DreamShaper XL Turbo paints smoother, more polished faces and light at about 1024 px in 8 steps (download it on Setup, about 7 GB). With it, look-alike references, pose guides and character LoRAs are left out (they are SD 1.5 only); faces come from the card-art face stamp. Nano Banana Pro paints online through Google with your own API key (below): it sees the characters' reference pictures and keeps them far closer to the card art, at 1K-4K, about 20-60 s and a few cents to about 25 cents per picture." ) );
+		page.Children.Add( Field( "Google API key", _nanoKey, "Only for Nano Banana Pro. Make one at aistudio.google.com (API keys) on a project with billing; Google charges per picture. Saved in the Art Maker folder, encrypted to your Windows account." ) );
+		page.Children.Add( Ui.Row( Ui.Button( "Save key", SaveNanoKey ), Ui.Button( "Check key", () => _ = CheckNanoKey() ), Ui.Button( "Forget key", () => { NanoBanana.SaveKey( Home, "" ); _nanoKey.Text = ""; ShowNanoStatus(); } ) ) );
+		page.Children.Add( _nanoStatus );
+		page.Children.Add( Field( "Google model", _nanoModel, "gemini-3-pro-image is Nano Banana Pro. nano-banana-pro-preview is its preview name; gemini-3.1-flash-image is cheaper and faster but less exact. Check key lists what your key can use." ) );
+		page.Children.Add( Field( "Google picture size", _nanoSize, "1K, 2K or 4K long side. 2K matches card art; 4K costs more. Pictures from Google are not finished again on this PC." ) );
+		page.Children.Add( Ui.Hint( "With Nano Banana Pro, your description, the character sheets' words and up to 14 of their reference pictures (card art, design-sheet crops, the card-art face) are sent to Google for each picture. Text clean-up and background removal still run here. The other art models never send anything." ) );
 		page.Children.Add( Field( "Size (long side, px)", _baseSize, "The first painting. DreamShaper (SD 1.5) composes best at 640-832 px; bigger here tends to repeat heads or bodies. Detail comes from finishing, not from this." ) );
 		page.Children.Add( Field( "Steps", _steps, "How many times the picture is refined. 28-40 is plenty; past 50 changes little." ) );
 		page.Children.Add( Field( "Prompt strength (CFG)", _cfg, "How strictly it follows the description. 6-8 is natural; higher gets harsh, oversaturated colours." ) );
@@ -106,7 +120,9 @@ public sealed class SettingsTab : ScrollViewer
 			{
 				// A preset sets quality, not which art model or face rule is used.
 				var preset = QualitySettings.Preset( name );
-				preset.ArtModel = _artModel.SelectedIndex == 1 ? "xl" : "sd15";
+				preset.ArtModel = ArtModelId;
+				preset.NanoModel = _nanoModel.SelectedItem as string ?? NanoBanana.Models[0];
+				preset.NanoSize = _nanoSize.SelectedItem as string ?? "2K";
 				preset.FaceFix = _faceFix.IsChecked == true;
 				Apply( preset );
 			}
@@ -119,7 +135,7 @@ public sealed class SettingsTab : ScrollViewer
 		_reserve.ValueChanged += ( _, _ ) => SavePc();
 		foreach ( var n in new[] { _baseSize, _steps, _cfg, _passes, _pop, _strength, _detailSteps, _tileSize, _overlap, _guideStrength } )
 			n.ValueChanged += ( _, _ ) => Changed();
-		foreach ( var c in new[] { _sampler, _scheduler, _upscaler, _attention, _finalSize, _artModel } )
+		foreach ( var c in new[] { _sampler, _scheduler, _upscaler, _attention, _finalSize, _artModel, _nanoModel, _nanoSize } )
 			c.SelectionChanged += ( _, _ ) => Changed();
 		foreach ( var c in new[] { _finishNew, _tileGuide, _tiledVae, _cleanCorners, _faceFix } )
 			c.IsCheckedChanged += ( _, _ ) => Changed();
@@ -179,7 +195,10 @@ public sealed class SettingsTab : ScrollViewer
 		_tileGuide.IsChecked = q.TileGuide;
 		_guideStrength.Value = (decimal)q.TileGuideStrength;
 		_attention.SelectedItem = q.Attention;
-		_artModel.SelectedIndex = q.ArtModel == "xl" ? 1 : 0;
+		_artModel.SelectedIndex = Math.Max( 0, Array.IndexOf( ArtModelIds, q.ArtModel ) );
+		_nanoModel.SelectedItem = NanoBanana.Models.Contains( q.NanoModel ) ? q.NanoModel : NanoBanana.Models[0];
+		_nanoSize.SelectedItem = NanoBanana.Sizes.Contains( q.NanoSize ) ? q.NanoSize : "2K";
+		ShowNanoStatus();
 		_tiledVae.IsChecked = q.TiledVae;
 		_loading = false;
 		ShowEstimate( q );
@@ -207,7 +226,9 @@ public sealed class SettingsTab : ScrollViewer
 		TileGuide = _tileGuide.IsChecked == true,
 		TileGuideStrength = (double)(_guideStrength.Value ?? 0.6m),
 		Attention = _attention.SelectedItem as string ?? "auto",
-		ArtModel = _artModel.SelectedIndex == 1 ? "xl" : "sd15",
+		ArtModel = ArtModelId,
+		NanoModel = _nanoModel.SelectedItem as string ?? NanoBanana.Models[0],
+		NanoSize = _nanoSize.SelectedItem as string ?? "2K",
 		TiledVae = _tiledVae.IsChecked == true,
 	};
 
@@ -228,6 +249,45 @@ public sealed class SettingsTab : ScrollViewer
 		_loading = true;
 		_preset.SelectedItem = q.Name;
 		_loading = false;
+	}
+
+	void SaveNanoKey()
+	{
+		NanoBanana.SaveKey( Home, _nanoKey.Text );
+		_nanoKey.Text = "";
+		ShowNanoStatus();
+	}
+
+	void ShowNanoStatus()
+	{
+		var has = NanoBanana.HasKey( Home );
+		_nanoStatus.Text = has ? "A Google API key is saved." : "No Google API key saved.";
+		if ( ArtModelId == "nano" && !has )
+			_nanoStatus.Text += " Nano Banana Pro is chosen, so pictures are painted on this PC until a key is saved.";
+	}
+
+	async Task CheckNanoKey()
+	{
+		if ( !string.IsNullOrWhiteSpace( _nanoKey.Text ) )
+			SaveNanoKey();
+		var key = NanoBanana.Key( Home );
+		if ( string.IsNullOrWhiteSpace( key ) )
+		{
+			ShowNanoStatus();
+			return;
+		}
+		_nanoStatus.Text = "Checking the key with Google...";
+		try
+		{
+			var models = await Task.Run( () => NanoBanana.ImageModels( key, CancellationToken.None ) );
+			var chosen = _nanoModel.SelectedItem as string ?? NanoBanana.Models[0];
+			_nanoStatus.Text = models.Count == 0 ? "The key works, but it lists no image models."
+				: $"The key works. Image models: {string.Join( ", ", models )}." + (models.Contains( chosen ) ? "" : $" {chosen} is not among them: pick one of these.");
+		}
+		catch ( Exception e )
+		{
+			_nanoStatus.Text = "Key check failed: " + e.Message;
+		}
 	}
 
 	void SavePc()

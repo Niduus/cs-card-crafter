@@ -247,7 +247,11 @@ public sealed class ArtTools
 		var game = _studio.Game();
 		r.Line( game is null ? "Game folder: not found" : $"Game folder: {game.Folder}" );
 		r.Line( settings.LastSecondsPerImage > 0 ? $"Last speed: {settings.LastSecondsPerImage:0} s per 704x488 28-step image" : "Last speed: not measured yet" );
-		r.Line( "Quality: " + Summary( _studio.Quality(), settings.LastSecondsPerImage ) );
+		var q = _studio.Quality();
+		r.Line( $"Art model: {q.ArtModel}" + (q.ArtModel == "nano"
+			? (NanoBanana.HasKey( Home ) ? $" (Nano Banana Pro online via Google: {q.NanoModel}, {q.NanoSize}; key saved; create/fix send the sheet words + up to 14 refs; no finish pass, no face stamp)" : " (Nano Banana Pro chosen but NO Google key saved: painting locally)")
+			: "") );
+		r.Line( "Quality: " + Summary( q, settings.LastSecondsPerImage ) );
 		foreach ( var j in _jobs.All.Where( j => j.State == "running" ) )
 			r.Line( $"Running {j.Id}: {j.What} ({Describe( j.Progress )})" );
 		r.Line( "" );
