@@ -132,6 +132,11 @@ public sealed class SheetRequest
 	public string Extra { get; set; } = "";
 	/// <summary>Rough 6-step drafts (LCM), for trying a change in seconds.</summary>
 	public bool Draft { get; set; }
+	/// <summary>
+	/// Start each view from the character's card art (cut out onto the plain backdrop) instead of from noise, so
+	/// the real armour, colours and face carry over. Front, face and outfit stay closest; back and side are redrawn more.
+	/// </summary>
+	public bool FromCardArt { get; set; } = true;
 	public string By { get; set; } = "Niduus";
 }
 
@@ -476,6 +481,7 @@ public sealed class Studio
 			+ (clean ? views.Count * count * CornerWork( q ) : 0) );
 		var seed = r.Seed ?? Random.Shared.NextInt64( 1, int.MaxValue );
 		var started = DateTime.UtcNow;
+		using var art = r.FromCardArt ? await Task.Run( () => SheetSource( sheet, result ), cancel ) : null;
 		for ( var i = 0; i < views.Count; i++ )
 		{
 			var view = views[i];
@@ -483,7 +489,8 @@ public sealed class Studio
 			// No Mastery mood on sheets: the character's own colours matter here (Masterless's black-and-white mood
 			// turned Yharon's opal scales grey).
 			var built = PromptBuilder.Build( scene, "None", new[] { sheet }, StyleRules.Load( Home ) );
-			var (w, h) = q.SizeFor( view.Shape );
+			var shape = art is not null && view.Shape == "portrait" && art.Width > art.Height * 1.2 ? "wide" : view.Shape;
+			var (w, h) = q.SizeFor( shape );
 			var job = new GenerateJob
 			{
 				Prompt = built.Positive,
@@ -501,6 +508,19 @@ public sealed class Studio
 			// Sheets should look like the card art, so the references pull harder than in scenes.
 			AddReferences( job, new List<CharacterSheet> { sheet }, r.UseReferences, Math.Max( sheet.RefStrength, 0.85 ), null, result );
 			AddLoras( job, new List<CharacterSheet> { sheet } );
+			if ( art is not null )
+			{
+				var (crop, strength, outline) = SheetStart( view.Id );
+				using var start = SheetCanvas( art, crop, w, h, view.Id == "face" );
+				job.InitImage = SaveInput( start, $"sheet-{sheet.Id}-{view.Id}" );
+				job.Strength = draft ? Math.Min( 0.9, strength + 0.1 ) : strength;
+				if ( outline > 0 && ModelCatalog.IsInstalled( Home, ModelCatalog.ControlCanny ) )
+				{
+					job.Guide = GuideKind.Canny;
+					job.GuideImage = job.InitImage;
+					job.GuideStrength = outline;
+				}
+			}
 			var before = result.Records.Count;
 			var stage = plan.Stage( $"Sheet: {view.Name}" + (views.Count > 1 ? $" ({i + 1} of {views.Count})" : ""), JobPlan.Work( w, h, steps ) * count );
 			await Run( job, result, stage, cancel, ( file, s2 ) => new ArtRecord
@@ -970,6 +990,120 @@ public sealed class Studio
 		var path = Path.Combine( folder, $"{name}-{DateTime.Now:HHmmss}-{Random.Shared.Next( 0x100, 0xFFF ):x3}.png" );
 		Pictures.SavePng( picture, path );
 		return path;
+	}
+
+	// ---------------------------------------------------------------- sheet pictures from the card art
+
+	/// <summary>
+	/// The character cut out of their first reference picture (normally the card art), trimmed to their outline.
+	/// Without the background remover the whole picture is used. Null when the sheet has no pictures.
+	/// </summary>
+	SKBitmap SheetSource( CharacterSheet sheet, StudioResult result )
+	{
+		var path = Characters.ActiveRefs( sheet ).FirstOrDefault() ?? sheet.Refs.Select( x => Characters.RefPath( sheet, x ) ).FirstOrDefault( File.Exists );
+		if ( path is null )
+		{
+			result.Warnings.Add( $"{sheet.Name} has no reference pictures, so the sheet was painted from the description only. Add their card art first." );
+			return null;
+		}
+		using var picture = Pictures.Load( path );
+		if ( !ModelCatalog.IsInstalled( Home, ModelCatalog.Cutout ) )
+		{
+			result.Warnings.Add( "Get the Background remover (Setup) for cleaner sheet pictures: the card art's scenery was kept." );
+			return picture.Copy();
+		}
+		using var cut = BackgroundRemover.Remove( picture, ModelCatalog.PathOf( Home, ModelCatalog.Cutout ) );
+		return Video.CutInRenderer.Trim( cut );
+	}
+
+	/// <summary>
+	/// For each view: the part of the character to start from (top and bottom as shares of their height), how much
+	/// the engine may change (img2img strength) and how firmly their outlines are kept (Canny guide, 0 = none).
+	/// </summary>
+	public static ((double Top, double Bottom) Crop, double Strength, double Outline) SheetStart( string view ) => view switch
+	{
+		"front" => ((0, 1), 0.42, 0.55),
+		"face" => ((0, 0.36), 0.45, 0.5),
+		"outfit" => ((0.12, 0.62), 0.45, 0.5),
+		"weapon" => ((0, 1), 0.62, 0),
+		"side" => ((0, 1), 0.74, 0),
+		"back" => ((0, 1), 0.78, 0),
+		_ => ((0, 1), 0.6, 0),
+	};
+
+	/// <summary>
+	/// Places part of the cut-out character, as large as fits, on the plain grey sheet backdrop. The band is trimmed
+	/// to what is visible in it; a head band (face) is narrowed to a square around the highest point of the figure.
+	/// </summary>
+	public static SKBitmap SheetCanvas( SKBitmap character, (double Top, double Bottom) crop, int width, int height, bool square = false )
+	{
+		var top = (int)(character.Height * Math.Clamp( crop.Top, 0, 1 ));
+		var bottom = Math.Max( top + 1, (int)(character.Height * Math.Clamp( crop.Bottom, 0, 1 )) );
+		var source = AlphaBounds( character, new SKRectI( 0, top, character.Width, bottom ) );
+		if ( square && source.Width > source.Height )
+		{
+			// Centre on the figure's highest opaque pixels (the head of a standing character).
+			// Wide creatures (dragons with spread wings) face the viewer with the head in the middle.
+			var cx = character.Width > character.Height * 1.2 ? character.Width / 2 : TopCentreX( character, source );
+			var half = source.Height / 2;
+			var left = Math.Clamp( cx - half, source.Left, source.Right - source.Height );
+			source = new SKRectI( left, source.Top, left + source.Height, source.Bottom );
+		}
+		var canvasBitmap = new SKBitmap( width, height, SKColorType.Rgba8888, SKAlphaType.Premul );
+		using var canvas = new SKCanvas( canvasBitmap );
+		canvas.Clear( new SKColor( 0x80, 0x80, 0x82 ) );
+		var margin = 0.05;
+		var scale = Math.Min( width * (1 - margin * 2) / source.Width, height * (1 - margin * 2) / source.Height );
+		var dw = (float)(source.Width * scale);
+		var dh = (float)(source.Height * scale);
+		var dest = SKRect.Create( (width - dw) / 2, (height - dh) / 2, dw, dh );
+		using var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
+		canvas.DrawBitmap( character, source, dest, paint );
+		return canvasBitmap;
+	}
+
+	static SKRectI AlphaBounds( SKBitmap bitmap, SKRectI within )
+	{
+		int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
+		for ( var y = within.Top; y < within.Bottom; y++ )
+			for ( var x = within.Left; x < within.Right; x++ )
+				if ( bitmap.GetPixel( x, y ).Alpha > 40 )
+				{
+					minX = Math.Min( minX, x );
+					maxX = Math.Max( maxX, x );
+					minY = Math.Min( minY, y );
+					maxY = Math.Max( maxY, y );
+				}
+		return maxX < 0 ? within : new SKRectI( minX, minY, maxX + 1, maxY + 1 );
+	}
+
+	/// <summary>
+	/// The x of the densest column mass in the area (head and hair are thick from top to bottom of a head band;
+	/// a raised sword hilt or an arm is thin), smoothed over a third of the band's height.
+	/// </summary>
+	static int TopCentreX( SKBitmap bitmap, SKRectI area )
+	{
+		var counts = new int[area.Width];
+		for ( var x = area.Left; x < area.Right; x++ )
+			for ( var y = area.Top; y < area.Bottom; y++ )
+				if ( bitmap.GetPixel( x, y ).Alpha > 40 )
+					counts[x - area.Left]++;
+		var window = Math.Max( 1, area.Height / 3 );
+		var best = area.MidX;
+		long bestSum = -1;
+		long sum = 0;
+		for ( var i = 0; i < counts.Length; i++ )
+		{
+			sum += counts[i];
+			if ( i >= window )
+				sum -= counts[i - window];
+			if ( i >= window - 1 && sum > bestSum )
+			{
+				bestSum = sum;
+				best = area.Left + i - window / 2;
+			}
+		}
+		return best;
 	}
 
 	// ---------------------------------------------------------------- shared steps

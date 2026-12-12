@@ -391,3 +391,32 @@ public class CutInTests
 		Assert.Equal( CsArtMaker.Video.CutInRenderer.LookFor( "Light" ), CsArtMaker.Video.CutInRenderer.LookFor( "Sun" ) );
 	}
 }
+
+public class SheetFromArtTests
+{
+	[Fact]
+	public void FrontKeepsTheArtAndBackRedrawsMore()
+	{
+		Assert.True( Studio.SheetStart( "front" ).Strength < Studio.SheetStart( "back" ).Strength );
+		Assert.True( Studio.SheetStart( "front" ).Outline > 0 );
+		Assert.Equal( 0, Studio.SheetStart( "back" ).Outline );
+	}
+
+	[Fact]
+	public void FaceCropCentresOnTheThickestColumn()
+	{
+		// A figure: thin "hilt" at the far right reaching higher, and a thick "head" on the left.
+		using var figure = new SKBitmap( 400, 400, SKColorType.Rgba8888, SKAlphaType.Premul );
+		using ( var canvas = new SKCanvas( figure ) )
+		{
+			canvas.Clear( SKColors.Transparent );
+			using var red = new SKPaint { Color = SKColors.Red };
+			using var blue = new SKPaint { Color = SKColors.Blue };
+			canvas.DrawRect( 60, 20, 90, 380, red );
+			canvas.DrawRect( 380, 0, 8, 200, blue );
+		}
+		using var face = Studio.SheetCanvas( figure, (0, 0.36), 256, 256, square: true );
+		var centre = face.GetPixel( 128, 128 );
+		Assert.True( centre.Red > 200 && centre.Blue < 60, $"got {centre}" );
+	}
+}
