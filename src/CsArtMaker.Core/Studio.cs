@@ -1314,7 +1314,9 @@ public sealed class Studio
 				progress?.Report( new EngineProgress { Stage = $"Putting {sheet.Name}'s card-art face in", Overall = 0.97 } );
 				SKBitmap stamped;
 				using ( var picture = Pictures.Load( path ) )
-					stamped = FaceStamp.Stamp( picture, face, stampRef, stampFace );
+				using ( var put = FaceStamp.Stamp( picture, face, stampRef, stampFace ) )
+					// Shaded like the painting: the scene's light and shadow over her exact features.
+					stamped = FaceStamp.Relight( picture, put, Math.Max( 4, face.EyeDistance * 0.18f ) );
 				using ( stamped )
 				{
 					var rec = Library.Add( new ArtRecord
