@@ -27,6 +27,7 @@ public static class ModelCatalog
 	public const string ControlCanny = "control-canny";
 	public const string Esrgan = "esrgan";
 	public const string ControlTile = "control-tile";
+	public const string Cutout = "cutout";
 
 	public static readonly IReadOnlyList<ModelItem> All = new[]
 	{
@@ -58,6 +59,9 @@ public static class ModelCatalog
 		new ModelItem( ControlTile, "Detail guide (ControlNet Tile)", "Keeps shapes while the detail pass repaints, so it can add more detail.",
 			"controlnet/control_v11f1e_sd15_tile_fp16.safetensors", 723_000_000, false,
 			"https://huggingface.co/comfyanonymous/ControlNet-v1-1_fp16_safetensors/resolve/main/control_v11f1e_sd15_tile_fp16.safetensors" ),
+		new ModelItem( Cutout, "Background remover (ISNet)", "Cuts characters out of their background for transparent art.",
+			"removers/isnet-general-use.onnx", 178_000_000, false,
+			"https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx" ),
 	};
 
 	public static ModelItem Get( string id ) => All.First( m => m.Id == id );

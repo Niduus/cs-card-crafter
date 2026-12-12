@@ -32,8 +32,9 @@ public sealed class CreateTab : Grid
 	readonly ComboBox _shape = new() { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = new[] { "card", "square", "portrait", "wide" }, SelectedIndex = 0 };
 	readonly NumericUpDown _count = new() { Minimum = 1, Maximum = 4, Value = 2, Increment = 1, FormatString = "0" };
 	readonly TextBox _seed = Ui.Box( "random" );
-	readonly CheckBox _draft = new() { Content = "Fast draft (rough, needs the LCM download)" };
-	readonly CheckBox _finish = new() { Content = "Finish (enlarge + add detail)" };
+	readonly CheckBox _draft = new() { Content = "Rough previews (4x faster, needs the LCM download)" };
+	readonly ComboBox _finalSize = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+	readonly CheckBox _noBackground = new() { Content = "No background (transparent PNG)" };
 	readonly TextBlock _qualityHint = Ui.Hint( "" );
 	readonly TextBox _avoid = Ui.Box( "Things to keep out, e.g. helmet, blue" );
 	readonly TextBlock _startFrom = Ui.Hint( "None" );
@@ -46,9 +47,9 @@ public sealed class CreateTab : Grid
 
 	// Running
 	readonly Button _make;
+	readonly Button _preview;
 	readonly Button _cancel;
-	readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 1, Height = 6, Margin = new Thickness( 0, 6, 0, 2 ) };
-	readonly TextBlock _status = Ui.Hint( "Ready." );
+	readonly LiveTracker _status = new();
 	CancellationTokenSource _running;
 
 	// Chosen picture
@@ -85,10 +86,11 @@ public sealed class CreateTab : Grid
 			}
 		};
 		_draft.IsCheckedChanged += ( _, _ ) => ShowQuality();
-		_finish.IsCheckedChanged += ( _, _ ) => ShowQuality();
+		_finalSize.SelectionChanged += ( _, _ ) => ShowQuality();
 
-		_make = Ui.Button( "Make", () => _ = MakeNew() );
-		_make.Classes.Add( "accent" );
+		_preview = Ui.Button( "Preview", () => _ = MakeNew( false ), "Quick first pictures (about a minute each, no finishing). Design the pose, armour and look here, then Finish the one you like." );
+		_preview.Classes.Add( "accent" );
+		_make = Ui.Button( "Make final", () => _ = MakeNew( true ), "Paints and finishes right away (enlarge + detail at the final size). Takes several minutes per picture." );
 		_cancel = Ui.Button( "Cancel", () => _running?.Cancel() );
 		_cancel.IsEnabled = false;
 
@@ -106,8 +108,9 @@ public sealed class CreateTab : Grid
 		left.Children.Add( Ui.Labelled( "Shape", _shape ) );
 		left.Children.Add( Ui.Labelled( "Pictures", _count ) );
 		left.Children.Add( Ui.Labelled( "Seed", _seed ) );
+		left.Children.Add( Ui.Labelled( "Final size", _finalSize ) );
 		left.Children.Add( _draft );
-		left.Children.Add( _finish );
+		left.Children.Add( _noBackground );
 		left.Children.Add( _qualityHint );
 		left.Children.Add( Ui.Labelled( "Keep out", _avoid ) );
 		left.Children.Add( Ui.Heading( "Start from a picture (optional)" ) );
@@ -120,8 +123,8 @@ public sealed class CreateTab : Grid
 		left.Children.Add( _guideFile );
 		left.Children.Add( Ui.Hint( "Pose = a stick figure, Scribble = a rough white-on-black sketch, Canny = any picture whose outlines to keep." ) );
 		left.Children.Add( new Separator { Margin = new Thickness( 0, 8 ) } );
-		left.Children.Add( Ui.Row( _make, _cancel ) );
-		left.Children.Add( _progress );
+		left.Children.Add( Ui.Hint( "Design first, bake last: Preview until pose, armour and look are right, fix hands and faces, then Finish." ) );
+		left.Children.Add( Ui.Row( _preview, _make, _cancel ) );
 		left.Children.Add( _status );
 		var leftScroll = new ScrollViewer { Content = left };
 		Children.Add( leftScroll );
@@ -149,8 +152,10 @@ public sealed class CreateTab : Grid
 		actions.Children.Add( fixRow );
 		actions.Children.Add( Ui.Row(
 			Ui.Button( "Vary", () => _ = Rework( "vary" ), "Same idea, a little different." ),
-			Ui.Button( "Finish (bigger, more detail)", () => _ = Rework( "finish" ), "Enlarges it and repaints it tile by tile for detail, with the Settings tab's quality." ),
-			new Border { Width = 16 },
+			Ui.Button( "Finish (bigger, more detail)", () => _ = Rework( "finish" ), "Enlarges it to the Final size and repaints it tile by tile for detail, with the Settings tab's quality." ),
+			Ui.Button( "Remove background", () => _ = CutOut(), "Cuts the subject out (transparent PNG). Works best on plain or contrasting backgrounds." ),
+			Ui.Button( "Keep as reference", KeepAsReference, "Adds this picture to the character's reference pictures (the first character in it, or the first one added on the left)." ) ) );
+		actions.Children.Add( Ui.Row(
 			_card,
 			Ui.Button( "Use as card art", UseAsCardArt, "Crops to the card frame and sets it as the card's art in the game folder. The old art is backed up." ) ) );
 		actions.Children.Add( _info );
@@ -191,27 +196,37 @@ public sealed class CreateTab : Grid
 	/// <summary>Picks up the Settings tab's quality (finish on/off default) and shows what a run will make.</summary>
 	public void ReloadQuality()
 	{
-		_finish.IsChecked = Studio.Quality().FinishNew;
+		var q = Studio.Quality();
+		var sizes = new List<string> { $"Settings ({(q.FinalSize > 0 ? q.FinalSize : "x" + q.Scale.ToString( "0.##" ))})" };
+		sizes.AddRange( QualitySettings.FinalSizes.Select( v => $"{v} px" ) );
+		var keep = _finalSize.SelectedIndex;
+		_finalSize.ItemsSource = sizes;
+		_finalSize.SelectedIndex = keep > 0 && keep < sizes.Count ? keep : 0;
 		ShowQuality();
 	}
 
 	void ShowQuality()
 	{
 		var q = Studio.Quality();
-		var (w, h) = q.SizeFor( _shape.SelectedItem as string ?? "card" );
-		_finish.IsEnabled = _draft.IsChecked != true;
-		if ( _draft.IsChecked == true )
-			_qualityHint.Text = $"Draft: {w} x {h}, rough and fast.";
-		else if ( _finish.IsChecked == true )
+		var shape = _shape.SelectedItem as string ?? "card";
+		var (w, h) = q.SizeFor( shape );
+		if ( FinalSize() is int fs )
 		{
-			var check = q.Copy();
-			check.FinishNew = true;
-			var minutes = check.EstimateSeconds( ArtSettings.Load( Studio.Home ).LastSecondsPerImage, _shape.SelectedItem as string ?? "card" ) / 60;
-			_qualityHint.Text = $"{q.Name}: {w} x {h} -> {(int)(w * q.Scale / 8) * 8} x {(int)(h * q.Scale / 8) * 8}, about {minutes:0.#} min per picture (Settings tab).";
+			q.FinalSize = fs;
+			q = q.Clamped();
 		}
-		else
-			_qualityHint.Text = $"{w} x {h}, not finished. Press Finish on the ones you like.";
+		var speed = ArtSettings.Load( Studio.Home ).LastSecondsPerImage;
+		var check = q.Copy();
+		check.FinishNew = false;
+		var previewMin = check.EstimateSeconds( speed, shape ) / 60;
+		check.FinishNew = true;
+		var finalMin = check.EstimateSeconds( speed, shape ) / 60;
+		var preview = _draft.IsChecked == true ? $"Preview: {w} x {h} rough draft, well under a minute." : $"Preview: {w} x {h}, about {previewMin:0.#} min each.";
+		_qualityHint.Text = $"{preview}\nFinal: {(int)(w * q.Scale / 8) * 8} x {(int)(h * q.Scale / 8) * 8} ({q.Name}), about {finalMin:0.#} min each.";
 	}
+
+	/// <summary>The Final size picked for this run, or null for the Settings value.</summary>
+	int? FinalSize() => _finalSize.SelectedIndex > 0 ? QualitySettings.FinalSizes[_finalSize.SelectedIndex - 1] : null;
 
 	void ShowPicked()
 	{
@@ -338,7 +353,7 @@ public sealed class CreateTab : Grid
 
 	// ---------------------------------------------------------------- running
 
-	async Task MakeNew()
+	async Task MakeNew( bool final )
 	{
 		if ( string.IsNullOrWhiteSpace( _description.Text ) )
 		{
@@ -359,16 +374,18 @@ public sealed class CreateTab : Grid
 			Shape = _shape.SelectedItem as string ?? "card",
 			Count = (int)(_count.Value ?? 2),
 			Seed = Seed(),
-			Draft = _draft.IsChecked == true,
+			Draft = !final && _draft.IsChecked == true,
 			StartFrom = _startPath,
 			Strength = _strength.Value,
 			Guide = guide,
 			GuideImage = guide == GuideKind.None ? null : _guidePath,
 			UseReferences = _useRefs.IsChecked == true,
 			Avoid = _avoid.Text ?? "",
-			Finish = _finish.IsChecked == true,
+			Finish = final,
+			FinalSize = FinalSize(),
+			NoBackground = _noBackground.IsChecked == true,
 		};
-		await Run( "Making", ( progress, cancel ) => Studio.Create( request, progress, cancel ) );
+		await Run( final ? "Making final pictures" : "Previewing", ( progress, cancel ) => Studio.Create( request, progress, cancel ) );
 	}
 
 	async Task FixArea()
@@ -411,6 +428,7 @@ public sealed class CreateTab : Grid
 			Seed = Seed(),
 			Draft = _draft.IsChecked == true,
 			UseReferences = _useRefs.IsChecked == true,
+			FinalSize = kind == "finish" ? FinalSize() : null,
 		};
 		await Run( kind == "vary" ? "Varying" : "Finishing", ( progress, cancel ) => Studio.Rework( request, progress, cancel ) );
 	}
@@ -421,40 +439,27 @@ public sealed class CreateTab : Grid
 			return;
 		_running = new CancellationTokenSource();
 		_make.IsEnabled = false;
+		_preview.IsEnabled = false;
 		_cancel.IsEnabled = true;
-		_progress.Value = 0;
-		_status.Text = what + "...";
-		var progress = new UiProgress<EngineProgress>( p =>
-		{
-			var label = string.IsNullOrWhiteSpace( p.Stage ) || p.Stage == "Painting" ? what : p.Stage;
-			var images = p.Images > 1 ? $" ({(p.Stage?.Contains( "detail", StringComparison.OrdinalIgnoreCase ) == true ? "tile" : "picture")} {Math.Max( 1, p.Image )} of {p.Images})" : "";
-			if ( p.Steps > 0 )
-			{
-				_progress.Value = (Math.Max( 0, p.Image - 1 ) + (double)p.Step / p.Steps) / Math.Max( 1, p.Images );
-				_status.Text = $"{label}: step {p.Step}/{p.Steps}{images}";
-			}
-			else if ( !string.IsNullOrWhiteSpace( p.Stage ) )
-				_status.Text = $"{label}{images}";
-		} );
+		var progress = _status.Start( what );
 		try
 		{
 			var result = await Task.Run( () => work( progress, _running.Token ) );
 			var warnings = result.Warnings.Count > 0 ? "\n" + string.Join( "\n", result.Warnings ) : "";
-			_status.Text = result.Records.Count > 0
-				? $"Done: {result.Records.Count} picture(s) in {result.Took.TotalSeconds:0} s.{warnings}"
-				: $"Nothing was made.{warnings}\n{EngineRunner.Tail( result.EngineLog, 6 )}";
-			_progress.Value = 1;
+			_status.Stop( result.Records.Count > 0
+				? $"Done: {result.Records.Count} picture(s).{warnings}"
+				: $"Nothing was made.{warnings}\n{EngineRunner.Tail( result.EngineLog, 6 )}", result.Records.Count > 0 );
 			ReloadGallery();
 			if ( result.Records.Count > 0 )
 				Choose( result.Records[0] );
 		}
 		catch ( OperationCanceledException )
 		{
-			_status.Text = "Cancelled.";
+			_status.Stop( "Cancelled.", false );
 		}
 		catch ( Exception e )
 		{
-			_status.Text = e.Message;
+			_status.Stop( e.Message, false );
 			Studio.Home.Log( what + ": " + e );
 			Crash.Report( what, e );
 		}
@@ -463,7 +468,56 @@ public sealed class CreateTab : Grid
 			_running.Dispose();
 			_running = null;
 			_make.IsEnabled = true;
+			_preview.IsEnabled = true;
 			_cancel.IsEnabled = false;
+		}
+	}
+
+	async Task CutOut()
+	{
+		if ( _chosen is null )
+		{
+			_status.Text = "Pick a picture first.";
+			return;
+		}
+		var id = _chosen.Id;
+		try
+		{
+			_status.Start( "Removing the background" );
+			var record = await Task.Run( () => Studio.RemoveBackground( id ) );
+			_status.Stop( "Background removed: transparent PNG saved." );
+			ReloadGallery();
+			Choose( record );
+		}
+		catch ( Exception e )
+		{
+			_status.Stop( e.Message, false );
+			Studio.Home.Log( "cutout: " + e );
+		}
+	}
+
+	void KeepAsReference()
+	{
+		if ( _chosen is null )
+		{
+			_status.Text = "Pick a picture first.";
+			return;
+		}
+		var who = _chosen.Characters.FirstOrDefault() ?? _picked.FirstOrDefault();
+		if ( who is null )
+		{
+			_status.Text = "Add the character on the left first, so I know whose reference this is.";
+			return;
+		}
+		try
+		{
+			Studio.KeepAsReference( _chosen.Id, who );
+			_status.Text = $"Kept as a reference picture for {who} (Characters tab).";
+			_main.CharactersChanged();
+		}
+		catch ( Exception e )
+		{
+			_status.Text = e.Message;
 		}
 	}
 

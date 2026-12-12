@@ -7,7 +7,21 @@ using CsArtMaker.Setup;
 namespace CsArtMaker.Engine;
 
 /// <summary>What the engine is doing right now.</summary>
-public readonly record struct EngineProgress( string Stage, int Step, int Steps, int Image, int Images, string Line );
+public readonly record struct EngineProgress( string Stage, int Step, int Steps, int Image, int Images, string Line )
+{
+	/// <summary>Seconds per step right now, from the engine's own speed readout (0 = unknown).</summary>
+	public double SecondsPerStep { get; init; }
+	/// <summary>The whole job, 0..1, across every stage (-1 = unknown). Set by the Studio, which knows the plan.</summary>
+	public double Overall { get; init; } = -1;
+	/// <summary>Seconds since the whole job started (set with Overall).</summary>
+	public double Elapsed { get; init; }
+
+	/// <summary>This run's own progress, 0..1.</summary>
+	public double RunFraction => Steps > 0 && Images > 0 ? Math.Clamp( (Math.Max( 0, Image - 1 ) + (double)Step / Steps) / Images, 0, 1 ) : -1;
+
+	/// <summary>Seconds left for the whole job, from the time spent so far (-1 = not known yet).</summary>
+	public double SecondsLeft => Overall > 0.03 && Elapsed > 5 ? Elapsed / Overall * (1 - Overall) : -1;
+}
 
 /// <summary>
 /// Runs sd-cli.exe on a written script. Only one run uses the graphics card at a time, across the window app and
@@ -17,6 +31,9 @@ public static partial class EngineRunner
 {
 	[GeneratedRegex( @"(\d+)\s*/\s*(\d+)" )]
 	private static partial Regex StepPattern();
+
+	[GeneratedRegex( @"([\d.]+)\s*(s/it|it/s)" )]
+	private static partial Regex SpeedPattern();
 
 	public sealed record Result( bool Ok, List<string> Images, string Log, TimeSpan Took );
 
@@ -46,6 +63,13 @@ public static partial class EngineRunner
 		var args = new List<string> { "-M", "dgl", "--script", script };
 		if ( !string.IsNullOrWhiteSpace( settings.Backend ) && settings.Backend != "auto" )
 			args.AddRange( new[] { "--backend", settings.Backend } );
+		if ( settings.MaxVramGb > 0 )
+			args.AddRange( new[] { "--max-vram", settings.MaxVramGb.ToString( "0.#", System.Globalization.CultureInfo.InvariantCulture ) } );
+		else if ( settings.KeepResponsive && settings.ReserveVramGb > 0 )
+			// A negative budget means "free graphics memory minus this much": the desktop keeps room to draw.
+			args.AddRange( new[] { "--max-vram", "-" + settings.ReserveVramGb.ToString( "0.#", System.Globalization.CultureInfo.InvariantCulture ) } );
+		if ( settings.KeepResponsive )
+			args.AddRange( new[] { "--threads", Math.Max( 1, Environment.ProcessorCount - 2 ).ToString() } );
 
 		using var gpu = await GpuLock.Take( home, progress, cancel );
 		var started = DateTime.UtcNow;
@@ -82,7 +106,11 @@ public static partial class EngineRunner
 				if ( step < lastStep )
 					image = Math.Min( image + 1, images - 1 );
 				lastStep = step;
-				progress?.Report( new EngineProgress( "Painting", step, steps, image + 1, images, line ) );
+				var sp = SpeedPattern().Match( line );
+				var perStep = 0.0;
+				if ( sp.Success && double.TryParse( sp.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v ) && v > 0 )
+					perStep = sp.Groups[2].Value == "s/it" ? v : 1 / v;
+				progress?.Report( new EngineProgress( "Painting", step, steps, image + 1, images, line ) { SecondsPerStep = perStep } );
 			}
 			else
 			{
@@ -92,6 +120,17 @@ public static partial class EngineRunner
 		process.OutputDataReceived += ( _, e ) => OnLine( e.Data );
 		process.ErrorDataReceived += ( _, e ) => OnLine( e.Data );
 		process.Start();
+		if ( settings.KeepResponsive )
+		{
+			try
+			{
+				process.PriorityClass = ProcessPriorityClass.BelowNormal;
+			}
+			catch ( Exception )
+			{
+				// Not allowed on this system; run at normal priority.
+			}
+		}
 		process.BeginOutputReadLine();
 		process.BeginErrorReadLine();
 		using ( cancel.Register( () => { try { process.Kill( true ); } catch ( Exception ) { } } ) )

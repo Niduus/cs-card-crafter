@@ -258,3 +258,93 @@ public class FinishingTests
 		Assert.Contains( ModelCatalog.ControlTile, DglWriter.Missing( job, t.Home ).Select( m => m.Id ) );
 	}
 }
+
+public class ReleaseThreeTests
+{
+	static string WriteSafetensors( string dir, params string[] names )
+	{
+		var header = "{" + string.Join( ",", names.Select( n => $"\"{n}\":{{\"dtype\":\"F16\",\"shape\":[1],\"data_offsets\":[0,2]}}" ) ) + "}";
+		var bytes = System.Text.Encoding.UTF8.GetBytes( header );
+		var path = Path.Combine( dir, Guid.NewGuid().ToString( "N" ) + ".safetensors" );
+		using var f = File.Create( path );
+		f.Write( BitConverter.GetBytes( (long)bytes.Length ) );
+		f.Write( bytes );
+		f.Write( new byte[2] );
+		return path;
+	}
+
+	[Fact]
+	public void LcmStyleLoraIsUnetOnly()
+	{
+		using var t = new TempHome();
+		Directory.CreateDirectory( t.Root );
+		var unetOnly = WriteSafetensors( t.Root, "lora_unet_down_blocks_0_attentions_0.lora_down.weight" );
+		var withText = WriteSafetensors( t.Root, "lora_unet_x.lora_down.weight", "lora_te_text_model_encoder_layers_0.lora_down.weight" );
+		Assert.False( LoraInfo.HasTextEncoder( unetOnly ) );
+		Assert.True( LoraInfo.HasTextEncoder( withText ) );
+	}
+
+	[Fact]
+	public void DraftNeverAppliesLcmToTheTextReader()
+	{
+		using var t = new TempHome();
+		var job = new GenerateJob { Prompt = "a knight", Draft = true, Seeds = new() { 1 }, OutputPattern = "/tmp/x/%03d.png" };
+		job.Normalize();
+		var dgl = DglWriter.Write( job, t.Home );
+		Assert.Contains( "lcm-lora", dgl );
+		Assert.DoesNotContain( "apply_lora(base_text", dgl );
+	}
+
+	[Fact]
+	public void FinalSizeSetsTheScale()
+	{
+		var q = QualitySettings.Preset( QualitySettings.HighDetail );
+		q.BaseSize = 768;
+		q.FinalSize = 2048;
+		q = q.Clamped();
+		Assert.Equal( 2048.0 / 768, q.Scale, 3 );
+		q.FinalSize = 9000;
+		Assert.Equal( 3072, q.Clamped().FinalSize );
+		Assert.True( QualitySettings.Preset( QualitySettings.HighDetail ).TileSize <= 640 );
+	}
+
+	[Fact]
+	public void TrackerTextShowsStepSpeedAndTimeLeft()
+	{
+		var p = new EngineProgress { Stage = "Adding detail", Step = 5, Steps = 14, Image = 2, Images = 6, SecondsPerStep = 2.4, Overall = 0.5, Elapsed = 120 };
+		var text = ProgressText.Describe( p );
+		Assert.Contains( "tile 2 of 6", text );
+		Assert.Contains( "step 5/14", text );
+		Assert.Contains( "2.4 s/step", text );
+		Assert.Contains( "50% done", text );
+		Assert.Contains( "about 2:00 left", text );
+		Assert.Contains( "about 0:30 left", ProgressText.Describe( p, 30 ) );
+	}
+
+	[Fact]
+	public void JobPlanReportsTheWholeJob()
+	{
+		var seen = new List<EngineProgress>();
+		var plan = new JobPlan( new SyncProgress( seen.Add ), 100 );
+		plan.Stage( "Painting", 40 ).Report( new EngineProgress { Step = 10, Steps = 10, Image = 1, Images = 1 } );
+		plan.Stage( "Adding detail", 60 ).Report( new EngineProgress { Step = 5, Steps = 10, Image = 1, Images = 1 } );
+		Assert.Equal( 0.4, seen[0].Overall, 3 );
+		Assert.Equal( 0.7, seen[1].Overall, 3 );
+		Assert.Equal( "Adding detail", seen[1].Stage );
+	}
+
+	[Fact]
+	public void SheetViewsAndCutoutModelAreKnown()
+	{
+		Assert.NotNull( SheetViews.Get( "front" ) );
+		Assert.NotNull( SheetViews.Get( "Weapon close-up" ) );
+		Assert.Contains( "plain", SheetViews.Backdrop );
+		Assert.EndsWith( ".onnx", ModelCatalog.Get( ModelCatalog.Cutout ).File );
+		Assert.Contains( "(watermark", MasteryStyles.HouseAvoid );
+	}
+
+	sealed class SyncProgress( Action<EngineProgress> report ) : IProgress<EngineProgress>
+	{
+		public void Report( EngineProgress value ) => report( value );
+	}
+}

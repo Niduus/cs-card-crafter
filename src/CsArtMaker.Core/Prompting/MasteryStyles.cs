@@ -15,7 +15,7 @@ public static class MasteryStyles
 		"highly detailed, painterly, sharp focus, epic composition, atmospheric smoke and mist, masterpiece, best quality";
 
 	public const string HouseAvoid =
-		"text, words, letters, watermark, signature, logo, frame, border, card frame, user interface, blurry, lowres, " +
+		"(watermark, signature, artist name, text, letters, logo, username, copyright:1.4), words, frame, border, card frame, user interface, blurry, lowres, " +
 		"jpeg artifacts, cropped, out of frame, deformed, disfigured, bad anatomy, bad hands, extra fingers, missing fingers, " +
 		"fused fingers, too many fingers, extra limbs, extra arms, extra legs, mutated, poorly drawn face, duplicate, " +
 		"cartoon, anime, 3d render, photo, plain background";

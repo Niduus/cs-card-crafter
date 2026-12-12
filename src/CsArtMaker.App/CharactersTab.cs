@@ -4,7 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using CsArtMaker.Characters;
+using CsArtMaker.Library;
 using CsArtMaker.Prompting;
+using CsArtMaker.Setup;
 
 namespace CsArtMaker.App;
 
@@ -33,6 +35,17 @@ public sealed class CharactersTab : Grid
 	readonly WrapPanel _refs = new();
 	readonly TextBlock _status = Ui.Hint( "" );
 	CharacterSheet _sheet;
+
+	// Sheet pictures
+	readonly List<(CheckBox Box, SheetView View)> _views = new();
+	readonly NumericUpDown _sheetCount = new() { Minimum = 1, Maximum = 4, Value = 1, Increment = 1, FormatString = "0" };
+	readonly TextBox _sheetExtra = Ui.Box( "Try a change, e.g. spiked silver pauldrons, longer cape" );
+	readonly CheckBox _sheetDraft = new() { Content = "Rough drafts (seconds each, needs the LCM download)" };
+	readonly Button _sheetMake;
+	readonly Button _sheetCancel;
+	readonly LiveTracker _sheetTracker = new();
+	readonly WrapPanel _sheetResults = new();
+	CancellationTokenSource _sheetRun;
 
 	public CharactersTab( MainWindow main )
 	{
@@ -70,6 +83,26 @@ public sealed class CharactersTab : Grid
 		form.Children.Add( _refs );
 		form.Children.Add( Ui.Labelled( "Likeness", _refStrength ) );
 		form.Children.Add( Ui.Labelled( "LoRA", _lora ) );
+		form.Children.Add( Ui.Heading( "Sheet pictures" ) );
+		form.Children.Add( Ui.Hint( "Quick plain-background views of this character, about a minute each with no finishing. Use them to settle a look (or try an armour change) before a full scene, and keep the good ones as reference pictures." ) );
+		var viewRow = new WrapPanel();
+		foreach ( var view in SheetViews.All )
+		{
+			var box = new CheckBox { Content = view.Name, Margin = new Thickness( 0, 0, 12, 0 ), IsChecked = view.Id is "front" or "back" or "face" };
+			_views.Add( (box, view) );
+			viewRow.Children.Add( box );
+		}
+		form.Children.Add( viewRow );
+		form.Children.Add( Ui.Labelled( "Per view", _sheetCount ) );
+		form.Children.Add( Ui.Labelled( "Change to try", _sheetExtra ) );
+		form.Children.Add( _sheetDraft );
+		_sheetMake = Ui.Button( "Make sheet pictures", () => _ = MakeSheet() );
+		_sheetMake.Classes.Add( "accent" );
+		_sheetCancel = Ui.Button( "Cancel", () => _sheetRun?.Cancel() );
+		_sheetCancel.IsEnabled = false;
+		form.Children.Add( Ui.Row( _sheetMake, _sheetCancel ) );
+		form.Children.Add( _sheetTracker );
+		form.Children.Add( _sheetResults );
 		form.Children.Add( Ui.Heading( "Notes and corrections" ) );
 		form.Children.Add( _notes );
 		var noteRow = new Grid { ColumnDefinitions = new ColumnDefinitions( "*,Auto" ) };
@@ -181,12 +214,100 @@ public sealed class CharactersTab : Grid
 		if ( _sheet is null || string.IsNullOrWhiteSpace( _name.Text ) )
 			return;
 		ReadForm();
-		if ( string.IsNullOrWhiteSpace( _sheet.Id ) )
+		var isNew = string.IsNullOrWhiteSpace( _sheet.Id );
+		if ( isNew )
 			_sheet.Id = CharacterSheet.Slug( _sheet.Name );
 		Studio.Characters.Save( _sheet );
 		_status.Text = "Saved.";
 		Reload();
 		_main.CharactersChanged();
+		// A new character gets sheet pictures right away (front, back, face), so they have a look to keep.
+		if ( isNew && !string.IsNullOrWhiteSpace( _sheet.Look ) && EngineSetup.IsInstalled( Studio.Home ) && ModelCatalog.IsInstalled( Studio.Home, ModelCatalog.Checkpoint ) )
+		{
+			_status.Text = "Saved. Making their first sheet pictures below; keep the ones that look right.";
+			_ = MakeSheet();
+		}
+	}
+
+	async Task MakeSheet()
+	{
+		if ( _sheet is null || string.IsNullOrWhiteSpace( _sheet.Id ) )
+		{
+			_sheetTracker.Text = "Save the character first.";
+			return;
+		}
+		if ( _sheetRun is not null )
+			return;
+		var views = _views.Where( v => v.Box.IsChecked == true ).Select( v => v.View.Id ).ToList();
+		if ( views.Count == 0 )
+		{
+			_sheetTracker.Text = "Tick at least one view.";
+			return;
+		}
+		var request = new SheetRequest
+		{
+			Character = _sheet.Name,
+			Views = views,
+			Count = (int)(_sheetCount.Value ?? 1),
+			Extra = _sheetExtra.Text?.Trim() ?? "",
+			Draft = _sheetDraft.IsChecked == true,
+		};
+		_sheetRun = new CancellationTokenSource();
+		_sheetMake.IsEnabled = false;
+		_sheetCancel.IsEnabled = true;
+		var progress = _sheetTracker.Start( $"Sheet pictures of {_sheet.Name}" );
+		try
+		{
+			var token = _sheetRun.Token;
+			var result = await Task.Run( () => Studio.MakeSheet( request, progress, token ) );
+			var warnings = result.Warnings.Count > 0 ? "\n" + string.Join( "\n", result.Warnings ) : "";
+			_sheetTracker.Stop( result.Records.Count > 0 ? $"Done: {result.Records.Count} picture(s).{warnings}" : $"Nothing was made.{warnings}", result.Records.Count > 0 );
+			ShowSheetResults( result.Records );
+		}
+		catch ( OperationCanceledException )
+		{
+			_sheetTracker.Stop( "Cancelled.", false );
+		}
+		catch ( Exception e )
+		{
+			_sheetTracker.Stop( e.Message, false );
+			Studio.Home.Log( "sheet: " + e );
+		}
+		finally
+		{
+			_sheetRun.Dispose();
+			_sheetRun = null;
+			_sheetMake.IsEnabled = true;
+			_sheetCancel.IsEnabled = false;
+		}
+	}
+
+	void ShowSheetResults( List<ArtRecord> records )
+	{
+		_sheetResults.Children.Clear();
+		foreach ( var record in records )
+		{
+			var r = record;
+			var thumb = Ui.Thumb( Studio.Library.PngPath( r ), 220 );
+			var keep = Ui.Button( "Keep as reference", () => { } );
+			keep.Click += ( _, _ ) =>
+			{
+				Studio.KeepAsReference( r.Id, _sheet.Name );
+				_sheet = Studio.Characters.Find( _sheet.Name ) ?? _sheet;
+				ShowRefs();
+				keep.IsEnabled = false;
+				keep.Content = "Kept";
+			};
+			keep.FontSize = 11;
+			_sheetResults.Children.Add( new Border
+			{
+				Margin = new Thickness( 0, 4, 8, 4 ),
+				Padding = new Thickness( 4 ),
+				CornerRadius = new CornerRadius( 4 ),
+				Background = new SolidColorBrush( Color.FromArgb( 40, 255, 255, 255 ) ),
+				Child = new StackPanel { Width = 220, Children = { new Image { Source = thumb, MaxHeight = 200, Stretch = Stretch.Uniform }, Ui.Hint( r.Description ), keep } },
+			} );
+		}
 	}
 
 	void NewSheet()

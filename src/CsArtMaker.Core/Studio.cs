@@ -40,6 +40,10 @@ public sealed class CreateRequest
 	public bool HouseStyle { get; set; } = true;
 	/// <summary>Finish (enlarge + detail passes) right away. Null = the Settings default; drafts never finish.</summary>
 	public bool? Finish { get; set; }
+	/// <summary>Final long side in px for this run. Null = the Settings value.</summary>
+	public int? FinalSize { get; set; }
+	/// <summary>Paint on a plain backdrop and cut the subject out at the end (transparent PNG).</summary>
+	public bool NoBackground { get; set; }
 	public string By { get; set; } = "Niduus";
 }
 
@@ -84,10 +88,28 @@ public sealed class ReworkRequest
 	public double? Scale { get; set; }
 	/// <summary>finish: detail pass strength. Null = the Settings value.</summary>
 	public double? DetailStrength { get; set; }
+	/// <summary>finish: final long side in px. Wins over Scale. Null = Scale or the Settings value.</summary>
+	public int? FinalSize { get; set; }
 	public int Count { get; set; } = 1;
 	public long? Seed { get; set; }
 	public bool Draft { get; set; }
 	public bool UseReferences { get; set; }
+	public string By { get; set; } = "Niduus";
+}
+
+/// <summary>Make character sheet pictures (views) for one character, quickly (no finishing).</summary>
+public sealed class SheetRequest
+{
+	public string Character { get; set; } = "";
+	/// <summary>SheetViews ids: front, back, side, face, weapon, outfit.</summary>
+	public List<string> Views { get; set; } = new() { "front", "back", "face" };
+	public int Count { get; set; } = 1;
+	public long? Seed { get; set; }
+	public bool UseReferences { get; set; } = true;
+	/// <summary>Extra words, e.g. "new spiked pauldrons".</summary>
+	public string Extra { get; set; } = "";
+	/// <summary>Rough 6-step drafts (LCM), for trying a change in seconds.</summary>
+	public bool Draft { get; set; }
 	public string By { get; set; } = "Niduus";
 }
 
@@ -133,10 +155,17 @@ public sealed class Studio
 		var built = PromptBuilder.Build( r.Description, r.Mastery, cast, StyleRules.Load( Home ), r.HouseStyle );
 		var q = Quality();
 		var (w, h) = q.SizeFor( r.Shape );
+		var cutout = r.NoBackground;
+		if ( cutout && !ModelCatalog.IsInstalled( Home, ModelCatalog.Cutout ) )
+		{
+			result.Warnings.Add( "No background needs the Background remover (Setup). Painted with a background instead." );
+			cutout = false;
+		}
 		var job = new GenerateJob
 		{
-			Prompt = built.Positive,
-			NegativePrompt = Join( built.Negative, r.Avoid ),
+			// A plain backdrop makes the cut-out clean, especially for dark wings and hair.
+			Prompt = cutout ? $"{built.Positive}, {PlainBackdrop}" : built.Positive,
+			NegativePrompt = Join( built.Negative, cutout ? Join( r.Avoid, "scenery, landscape, busy background" ) : r.Avoid ),
 			Width = w,
 			Height = h,
 			Draft = r.Draft,
@@ -162,7 +191,17 @@ public sealed class Studio
 		AddLoras( job, cast );
 
 		var finish = !r.Draft && (r.Finish ?? q.FinishNew);
-		await Run( job, result, finish ? Relabel( progress, "First picture" ) : progress, cancel, ( file, seed ) => new ArtRecord
+		var clean = !r.Draft && q.CleanCorners && !cutout;
+		if ( r.FinalSize is int fs && fs > 0 )
+		{
+			q.FinalSize = fs;
+			q = q.Clamped();
+		}
+		var count = job.Seeds.Count;
+		var plan = new JobPlan( progress, JobPlan.Work( w, h, job.Steps ) * count
+			+ (clean ? count * CornerWork( q ) : 0)
+			+ (finish ? count * FinishWork( q, w, h ) : 0) );
+		await Run( job, result, plan.Stage( count > 1 ? "Painting" : "Painting", JobPlan.Work( w, h, job.Steps ) * count ), cancel, ( file, seed ) => new ArtRecord
 		{
 			Kind = string.IsNullOrWhiteSpace( r.StartFrom ) ? "create" : "vary",
 			Parent = r.StartFrom ?? "",
@@ -170,18 +209,244 @@ public sealed class Studio
 			Description = r.Description,
 		}, keepCharacters: cast.Select( c => c.Name ).ToList() );
 
+		var bases = result.Records.ToList();
+		if ( clean )
+		{
+			for ( var i = 0; i < bases.Count; i++ )
+				await CleanCorners( bases[i], r.Mastery, plan, bases.Count > 1 ? $" ({i + 1} of {bases.Count})" : "", cancel, result );
+		}
 		if ( finish )
 		{
-			var bases = result.Records.ToList();
 			result.Records.Clear();
 			for ( var i = 0; i < bases.Count; i++ )
 			{
-				var label = bases.Count > 1 ? $"Finishing picture {i + 1} of {bases.Count}" : "Finishing";
-				result.Records.Add( await Enhance( bases[i], bases[i].Prompt, bases[i].NegativePrompt, q, q.Scale, job.Loras, r.By, Relabel( progress, label ), cancel, result ) );
+				var label = bases.Count > 1 ? $" (picture {i + 1} of {bases.Count})" : "";
+				result.Records.Add( await Enhance( bases[i], bases[i].Prompt, bases[i].NegativePrompt, q, q.Scale, job.Loras, r.By, plan, label, cancel, result ) );
 			}
 			result.Warnings.Add( $"First pictures (before finishing): {string.Join( ", ", bases.Select( b => b.Id ) )}" );
 		}
+		if ( cutout )
+		{
+			var painted = result.Records.ToList();
+			result.Records.Clear();
+			for ( var i = 0; i < painted.Count; i++ )
+			{
+				progress?.Report( new EngineProgress { Stage = $"Removing the background ({i + 1} of {painted.Count})", Overall = 0.99 } );
+				result.Records.Add( await Task.Run( () => RemoveBackground( painted[i].Id, r.By ), cancel ) );
+			}
+			result.Warnings.Add( $"With background: {string.Join( ", ", painted.Select( b => b.Id ) )}" );
+		}
 		return result;
+	}
+
+	/// <summary>Words that ask for a plain studio backdrop (no background / sheet pictures).</summary>
+	public const string PlainBackdrop = "isolated on a plain flat light grey background, full figure, no scenery";
+
+	/// <summary>
+	/// Cuts the subject out of a library picture (or file) and saves a transparent PNG as a new "cutout" record.
+	/// Runs on the CPU in a few seconds, so it can follow any picture.
+	/// </summary>
+	public ArtRecord RemoveBackground( string image, string by = "Niduus" )
+	{
+		if ( !ModelCatalog.IsInstalled( Home, ModelCatalog.Cutout ) )
+			throw new InvalidOperationException( "The Background remover isn't installed yet. Get it in Setup." );
+		var path = Library.Resolve( image );
+		if ( path is null || !File.Exists( path ) )
+			throw new FileNotFoundException( $"No picture called {image}." );
+		var parent = Library.Get( image );
+		using var source = SKBitmap.Decode( path ) ?? throw new InvalidDataException( $"{image} isn't a picture." );
+		var started = DateTime.Now;
+		using var cut = BackgroundRemover.Remove( source, ModelCatalog.PathOf( Home, ModelCatalog.Cutout ) );
+		var record = new ArtRecord
+		{
+			Kind = "cutout",
+			Parent = parent?.Id ?? path,
+			By = by,
+			Description = parent?.Description ?? "",
+			Mastery = parent?.Mastery ?? "",
+			Characters = parent?.Characters.ToList() ?? new(),
+			Prompt = parent?.Prompt ?? "",
+			NegativePrompt = parent?.NegativePrompt ?? "",
+			Seed = parent?.Seed ?? 0,
+			Width = cut.Width,
+			Height = cut.Height,
+			Seconds = (DateTime.Now - started).TotalSeconds,
+			Note = "transparent background",
+		};
+		return Library.Add( record, cut );
+	}
+
+	// ---------------------------------------------------------------- character sheet pictures
+
+	/// <summary>
+	/// Paints sheet views of one character on a plain background at first-picture size, without finishing or
+	/// corner clean-up, so a view takes about a minute. Keep the good ones as references (Characters).
+	/// </summary>
+	public async Task<StudioResult> MakeSheet( SheetRequest r, IProgress<EngineProgress> progress, CancellationToken cancel )
+	{
+		var result = new StudioResult();
+		var sheet = Characters.Find( r.Character ) ?? throw new ArgumentException( $"No character sheet for \"{r.Character}\"." );
+		var views = r.Views.Select( SheetViews.Get ).Where( v => v is not null ).Distinct().ToList();
+		if ( views.Count == 0 )
+			throw new ArgumentException( "Pick at least one view: " + string.Join( ", ", SheetViews.All.Select( v => v.Id ) ) );
+		var q = Quality();
+		var count = Math.Clamp( r.Count, 1, 4 );
+		var draft = r.Draft && ModelCatalog.IsInstalled( Home, ModelCatalog.Lcm );
+		if ( r.Draft && !draft )
+			result.Warnings.Add( "Rough drafts need the Fast drafts (LCM) download; painted normally." );
+		var steps = draft ? 6 : q.Steps;
+		var plan = new JobPlan( progress, views.Sum( v => { var (vw, vh) = q.SizeFor( v.Shape ); return JobPlan.Work( vw, vh, steps ) * count; } ) );
+		var seed = r.Seed ?? Random.Shared.NextInt64( 1, int.MaxValue );
+		var started = DateTime.UtcNow;
+		for ( var i = 0; i < views.Count; i++ )
+		{
+			var view = views[i];
+			var scene = $"{sheet.Name}, {view.Words}, {SheetViews.Backdrop}" + (string.IsNullOrWhiteSpace( r.Extra ) ? "" : ", " + r.Extra.Trim());
+			var built = PromptBuilder.Build( scene, sheet.Mastery, new[] { sheet }, StyleRules.Load( Home ) );
+			var (w, h) = q.SizeFor( view.Shape );
+			var job = new GenerateJob
+			{
+				Prompt = built.Positive,
+				NegativePrompt = Join( built.Negative, "scenery, landscape, busy background, multiple people, cropped head, cropped feet" ),
+				Width = w,
+				Height = h,
+				Draft = draft,
+				Steps = steps,
+				Cfg = draft ? 1.5 : q.Cfg,
+				Sampler = q.Sampler,
+				Scheduler = q.Scheduler,
+				Attention = q.Attention,
+				Seeds = Seeds( seed + i * 10, count ),
+			};
+			AddReferences( job, new List<CharacterSheet> { sheet }, r.UseReferences, null, null, result );
+			AddLoras( job, new List<CharacterSheet> { sheet } );
+			var stage = plan.Stage( $"Sheet: {view.Name}" + (views.Count > 1 ? $" ({i + 1} of {views.Count})" : ""), JobPlan.Work( w, h, steps ) * count );
+			await Run( job, result, stage, cancel, ( file, s2 ) => new ArtRecord
+			{
+				Kind = "sheet",
+				By = r.By,
+				Description = $"{sheet.Name}: {view.Name}" + (string.IsNullOrWhiteSpace( r.Extra ) ? "" : $" ({r.Extra.Trim()})"),
+				Mastery = sheet.Mastery,
+				Note = view.Id,
+			}, keepCharacters: new List<string> { sheet.Name } );
+		}
+		result.Took = DateTime.UtcNow - started;
+		return result;
+	}
+
+	/// <summary>Keeps a library picture as one of a character's references.</summary>
+	public CharacterRef KeepAsReference( string image, string character, string shows = null )
+	{
+		var sheet = Characters.Find( character ) ?? throw new ArgumentException( $"No character sheet for \"{character}\"." );
+		var record = Library.Get( image );
+		var path = Library.Resolve( image );
+		var view = record is not null ? SheetViews.Get( record.Note ?? "" ) : null;
+		return Characters.AddRef( sheet, path, null, shows ?? view?.Name ?? record?.Description ?? Path.GetFileNameWithoutExtension( path ) );
+	}
+
+	// ---------------------------------------------------------------- planning (for the live tracker)
+
+	static double CornerWork( QualitySettings q ) => 2 * JobPlan.Work( 640, 400, q.Steps * 0.75 );
+
+	static double FinishWork( QualitySettings q, int w, int h )
+	{
+		var tw = (int)Math.Round( w * q.Scale / 8 ) * 8;
+		var th = (int)Math.Round( h * q.Scale / 8 ) * 8;
+		var boxes = Tiles.Boxes( tw, th, q.TileSize, q.TileOverlap );
+		var work = q.Upscaler == "esrgan" && q.Scale > 1.01 ? JobPlan.Work( w, h, q.Steps ) * 0.4 : 0;
+		for ( var pass = 0; pass < q.DetailPasses; pass++ )
+			work += boxes.Count * JobPlan.Work( boxes[0].Width, boxes[0].Height, q.DetailSteps * (pass == 0 ? q.DetailStrength : q.DetailStrength * 0.7) ) * (q.TileGuide ? 1.3 : 1.0);
+		return work;
+	}
+
+	// ---------------------------------------------------------------- corner clean-up
+
+	/// <summary>
+	/// Repaints the two bottom corners with plain background, where SD 1.5 likes to invent signatures and
+	/// watermarks. The picture file is updated in place (it is the first picture, before finishing).
+	/// </summary>
+	async Task CleanCorners( ArtRecord record, string mastery, JobPlan plan, string label, CancellationToken cancel, StudioResult result )
+	{
+		var path = Library.PngPath( record );
+		var q = Quality();
+		using var source = Pictures.Load( path );
+		var cw = (int)(source.Width * 0.28);
+		var ch = (int)(source.Height * 0.15);
+		var corners = new[]
+		{
+			new Box( 0, source.Height - ch, cw, ch ),
+			new Box( source.Width - cw, source.Height - ch, cw, ch ),
+		};
+		var style = MasteryStyles.Get( string.IsNullOrWhiteSpace( mastery ) ? record.Mastery : mastery );
+		var prompt = "seamless continuation of the surrounding background scenery, " + (style.Words.Length > 0 ? style.Words + ", " : "") + MasteryStyles.House;
+		var current = source.Copy();
+		try
+		{
+			for ( var c = 0; c < corners.Length; c++ )
+			{
+				var stage = plan.Stage( "Cleaning corners" + label, CornerWork( q ) / 2 );
+				var repainted = await RepaintArea( current, corners[c], prompt, MasteryStyles.HouseAvoid, 0.8, record.Seed + 7 + c, stage, cancel );
+				if ( repainted is null )
+				{
+					result.Warnings.Add( "Corner clean-up skipped (the engine stopped)." );
+					return;
+				}
+				current.Dispose();
+				current = repainted;
+			}
+			Pictures.SavePng( current, path );
+			record.Note = string.IsNullOrWhiteSpace( record.Note ) ? "corners cleaned" : record.Note + "; corners cleaned";
+			Library.Save( record );
+		}
+		finally
+		{
+			current.Dispose();
+		}
+	}
+
+	/// <summary>Repaints one box of a picture (soft edges) at about 640 px and returns the whole picture, or null.</summary>
+	async Task<SKBitmap> RepaintArea( SKBitmap source, Box area, string prompt, string negative, double strength, long seed, IProgress<EngineProgress> progress, CancellationToken cancel )
+	{
+		var q = Quality();
+		using var mask = Drawings.Mask( source.Width, source.Height, new[] { new Shape { Kind = "rect", Points = new() { area.X, area.Y, area.Width, area.Height } } } );
+		const int pad = 48;
+		var box = new Box( area.X - pad, area.Y - pad, area.Width + pad * 2, area.Height + pad * 2 ).Clamp( source.Width, source.Height );
+		var scale = 640.0 / Math.Max( box.Width, box.Height );
+		var pw = Math.Max( 256, (int)Math.Round( box.Width * scale / 8 ) * 8 );
+		var ph = Math.Max( 256, (int)Math.Round( box.Height * scale / 8 ) * 8 );
+		var folder = Path.Combine( Home.Jobs, ArtLibrary.NewId() + "-area" );
+		using var cropOriginal = Pictures.Crop( source, box );
+		using var cropMask = Pictures.Crop( mask, box );
+		using ( var big = Pictures.Resize( cropOriginal, pw, ph ) )
+			Pictures.SavePng( big, Path.Combine( folder, "in", "area.png" ) );
+		using ( var bigMask = Pictures.Resize( cropMask, pw, ph ) )
+			Pictures.SavePng( bigMask, Path.Combine( folder, "in", "area-mask.png" ) );
+		var job = new GenerateJob
+		{
+			Prompt = prompt,
+			NegativePrompt = negative,
+			Width = pw,
+			Height = ph,
+			Steps = q.Steps,
+			Cfg = q.Cfg,
+			Sampler = q.Sampler,
+			Scheduler = q.Scheduler,
+			Attention = q.Attention,
+			Seeds = new() { seed % int.MaxValue },
+			InitImage = Path.Combine( folder, "in", "area.png" ),
+			MaskImage = Path.Combine( folder, "in", "area-mask.png" ),
+			Strength = strength,
+		};
+		var run = await EngineRunner.Run( Home, job, Path.Combine( folder, "out" ), progress, cancel );
+		if ( run.Images.Count == 0 )
+			return null;
+		using var painted = Pictures.Load( run.Images[0] );
+		using var back = Pictures.Resize( painted, box.Width, box.Height );
+		using var blended = Pictures.KeepOutsideMask( cropOriginal, back, cropMask, 8 );
+		var whole = source.Copy();
+		using ( var canvas = new SKCanvas( whole ) )
+			canvas.DrawBitmap( blended, box.X, box.Y );
+		return whole;
 	}
 
 	/// <summary>The quality settings in use (Settings tab), kept in safe ranges.</summary>
@@ -194,13 +459,13 @@ public sealed class Studio
 	/// Tiles keep each engine run small enough for an 8 GB card at any final size.
 	/// </summary>
 	public async Task<ArtRecord> Enhance( ArtRecord parent, string prompt, string negative, QualitySettings q, double scale, List<LoraUse> loras,
-		string by, IProgress<EngineProgress> progress, CancellationToken cancel, StudioResult result )
+		string by, JobPlan plan, string label, CancellationToken cancel, StudioResult result )
 	{
 		q = q.Clamped();
 		var started = DateTime.UtcNow;
 		var sourcePath = Library.PngPath( parent );
 		using var source = Pictures.Load( sourcePath );
-		scale = Math.Clamp( scale, 1.0, 3.0 );
+		scale = Math.Clamp( scale, 1.0, 4.0 );
 		var tw = Math.Max( 8, (int)Math.Round( source.Width * scale / 8 ) * 8 );
 		var th = Math.Max( 8, (int)Math.Round( source.Height * scale / 8 ) * 8 );
 		var folder = Path.Combine( Home.Jobs, ArtLibrary.NewId() + "-finish" );
@@ -215,7 +480,7 @@ public sealed class Studio
 				{
 					var upFolder = Path.Combine( folder, "enlarge" );
 					var run = await EngineRunner.RunScript( Home, DglWriter.WriteUpscale( sourcePath, Path.Combine( upFolder, "%03d.png" ), Home ), upFolder, 1,
-						Relabel( progress, "Enlarging" ), cancel );
+						plan.Stage( "Enlarging" + label, JobPlan.Work( source.Width, source.Height, q.Steps ) * 0.4 ), cancel );
 					if ( run.Images.Count > 0 )
 					{
 						using var big = Pictures.Load( run.Images[0] );
@@ -263,8 +528,9 @@ public sealed class Studio
 					TileGuideStrength = q.TileGuideStrength,
 				};
 				job.Loras.AddRange( loras ?? new() );
-				var label = q.DetailPasses > 1 ? $"Adding detail (pass {pass + 1} of {q.DetailPasses})" : "Adding detail";
-				var run = await EngineRunner.Run( Home, job, Path.Combine( passFolder, "out" ), Relabel( progress, label ), cancel );
+				var stageName = (q.DetailPasses > 1 ? $"Adding detail, pass {pass + 1} of {q.DetailPasses}" : "Adding detail") + label;
+				var weight = boxes.Count * JobPlan.Work( boxes[0].Width, boxes[0].Height, q.DetailSteps * job.Strength ) * (guide ? 1.3 : 1.0);
+				var run = await EngineRunner.Run( Home, job, Path.Combine( passFolder, "out" ), plan.Stage( stageName, weight ), cancel );
 				if ( run.Images.Count != boxes.Count )
 					throw new InvalidOperationException( "The detail pass stopped early:" + Environment.NewLine + EngineRunner.Tail( run.Log, 15 ) );
 				var painted = run.Images.Select( Pictures.Load ).ToList();
@@ -305,14 +571,6 @@ public sealed class Studio
 		{
 			current?.Dispose();
 		}
-	}
-
-	/// <summary>Puts a label in front of the engine's own stage text (e.g. "Adding detail: step 4/14").</summary>
-	static IProgress<EngineProgress> Relabel( IProgress<EngineProgress> inner, string label ) => inner is null ? null : new Relabeled( inner, label );
-
-	sealed class Relabeled( IProgress<EngineProgress> inner, string label ) : IProgress<EngineProgress>
-	{
-		public void Report( EngineProgress p ) => inner.Report( p with { Stage = p.Steps > 0 ? label : $"{label}: {p.Stage}" } );
 	}
 
 	// ---------------------------------------------------------------- fix an area
@@ -419,7 +677,14 @@ public sealed class Studio
 			var started = DateTime.UtcNow;
 			result.Prompt = prompt;
 			result.NegativePrompt = negative;
-			result.Records.Add( await Enhance( parent, prompt, negative, q, r.Scale ?? q.Scale, loras, r.By, progress, cancel, result ) );
+			var longSide = Math.Max( source.Width, source.Height );
+			var finishScale = r.FinalSize is int fs && fs > 0 ? (double)fs / longSide
+				: r.Scale ?? (q.FinalSize > 0 ? (double)q.FinalSize / longSide : q.Scale);
+			finishScale = Math.Clamp( finishScale, 1.0, 4.0 );
+			var planQ = q.Copy();
+			planQ.Scale = finishScale;
+			var plan = new JobPlan( progress, FinishWork( planQ, source.Width, source.Height ) );
+			result.Records.Add( await Enhance( parent, prompt, negative, q, finishScale, loras, r.By, plan, "", cancel, result ) );
 			result.Took = DateTime.UtcNow - started;
 			return result;
 		}
@@ -622,4 +887,48 @@ public sealed class Studio
 
 	static string GuessMastery( GenerateJob job ) =>
 		MasteryStyles.All.Skip( 1 ).FirstOrDefault( m => m.Words.Length > 0 && job.Prompt.Contains( m.Words, StringComparison.Ordinal ) )?.Name ?? "";
+}
+
+/// <summary>
+/// The whole job's plan for the live tracker: each stage (painting, corner clean-up, enlarging, detail passes)
+/// has a weight (pixels x steps), so progress and time left cover the whole job, not just the current run.
+/// </summary>
+public sealed class JobPlan
+{
+	readonly IProgress<EngineProgress> _outer;
+	readonly DateTime _started = DateTime.UtcNow;
+	readonly double _total;
+	double _done;
+	double _current;
+
+	public JobPlan( IProgress<EngineProgress> outer, double total )
+	{
+		_outer = outer;
+		_total = Math.Max( 1e-6, total );
+	}
+
+	/// <summary>Work units: megapixels x steps.</summary>
+	public static double Work( double width, double height, double steps ) => width * height * Math.Max( 1, steps ) / 1e6;
+
+	/// <summary>Starts the next stage; the previous one counts as done.</summary>
+	public IProgress<EngineProgress> Stage( string label, double weight )
+	{
+		_done += _current;
+		_current = weight;
+		var start = _done;
+		return new StageProgress( this, label, start, weight );
+	}
+
+	sealed class StageProgress( JobPlan plan, string label, double start, double weight ) : IProgress<EngineProgress>
+	{
+		public void Report( EngineProgress p )
+		{
+			if ( plan._outer is null )
+				return;
+			var f = p.RunFraction;
+			var overall = Math.Clamp( (start + weight * Math.Max( 0, f )) / plan._total, 0, 1 );
+			var stage = p.Steps > 0 || string.IsNullOrWhiteSpace( p.Stage ) || p.Stage == "Painting" ? label : $"{label}: {p.Stage}";
+			plan._outer.Report( p with { Stage = stage, Overall = overall, Elapsed = (DateTime.UtcNow - plan._started).TotalSeconds } );
+		}
+	}
 }

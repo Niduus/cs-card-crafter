@@ -119,6 +119,10 @@ public sealed class ArtSettings
 	public string Backend { get; set; } = "auto";
 	/// <summary>Limit on graphics memory the engine may use, in GB (0 = no limit).</summary>
 	public double MaxVramGb { get; set; } = 0;
+	/// <summary>Keep the PC usable while painting: graphics memory kept free for Windows, lower priority, spare CPU cores.</summary>
+	public bool KeepResponsive { get; set; } = true;
+	/// <summary>With KeepResponsive: GB of graphics memory left free for Windows and other apps.</summary>
+	public double ReserveVramGb { get; set; } = 1.0;
 	/// <summary>Engine release in use (a stable-diffusion.cpp release tag).</summary>
 	public string EngineTag { get; set; } = "";
 	/// <summary>Seconds one image took on this PC the last time (shown as an estimate).</summary>
