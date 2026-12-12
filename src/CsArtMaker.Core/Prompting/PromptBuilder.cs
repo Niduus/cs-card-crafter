@@ -30,8 +30,9 @@ public static class PromptBuilder
 				words.Add( c.Look.Trim() );
 			words.AddRange( c.Must.Where( m => !string.IsNullOrWhiteSpace( m ) ).Select( m => m.Trim() ) );
 			words.AddRange( c.Notes.Where( n => n.Active && !string.IsNullOrWhiteSpace( n.AddWords ) ).Select( n => n.AddWords.Trim() ) );
-			if ( words.Count > 0 )
-				positive.Add( $"{c.Name}: {string.Join( ", ", words )}" );
+			var trigger = !string.IsNullOrWhiteSpace( c.Lora ) && File.Exists( c.Lora ) && !string.IsNullOrWhiteSpace( c.LoraTrigger ) ? c.LoraTrigger.Trim() + " " : "";
+			if ( words.Count > 0 || trigger.Length > 0 )
+				positive.Add( $"{trigger}{c.Name}: {string.Join( ", ", words )}".TrimEnd( ':', ' ' ) );
 			negative.AddRange( c.Never.Where( m => !string.IsNullOrWhiteSpace( m ) ).Select( m => m.Trim() ) );
 			negative.AddRange( c.Notes.Where( n => n.Active && !string.IsNullOrWhiteSpace( n.AvoidWords ) ).Select( n => n.AvoidWords.Trim() ) );
 		}

@@ -420,3 +420,36 @@ public class SheetFromArtTests
 		Assert.True( centre.Red > 200 && centre.Blue < 60, $"got {centre}" );
 	}
 }
+
+public class TrainingTests
+{
+	[Fact]
+	public void TriggerAndClassComeFromTheSheet()
+	{
+		var nyx = new CharacterSheet { Id = "nyxara", Name = "Nyxara the Maledictus", Look = "young woman knight, long silver-white hair" };
+		var yharon = new CharacterSheet { Id = "yharon", Name = "Yharon", Look = "majestic pearl-white dragon" };
+		Assert.Equal( "csnyxara", CsArtMaker.Training.TrainingSet.TriggerFor( nyx ) );
+		Assert.Equal( "woman", CsArtMaker.Training.TrainingSet.ClassFor( nyx ) );
+		Assert.Equal( "dragon", CsArtMaker.Training.TrainingSet.ClassFor( yharon ) );
+	}
+
+	[Fact]
+	public void TrainedLoraPutsItsTriggerInThePrompt()
+	{
+		using var t = new TempHome();
+		Directory.CreateDirectory( t.Root );
+		var lora = Path.Combine( t.Root, "x.safetensors" );
+		File.WriteAllText( lora, "x" );
+		var sheet = new CharacterSheet { Name = "Sin", Look = "dark angel", Lora = lora, LoraTrigger = "cssin" };
+		var built = PromptBuilder.Build( "Sin standing", "", new[] { sheet }, null );
+		Assert.Contains( "cssin Sin: dark angel", built.Positive );
+	}
+
+	[Fact]
+	public void TrainerScriptsShipInsideTheApp()
+	{
+		var names = typeof( CsArtMaker.Training.LocalTrainer ).Assembly.GetManifestResourceNames();
+		Assert.Contains( "CsArtMaker.Training.train_lora.py", names );
+		Assert.Contains( "CsArtMaker.Training.run_local.py", names );
+	}
+}

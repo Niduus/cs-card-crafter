@@ -67,7 +67,7 @@ public sealed class ArtTools
 			Obj( ("name", Str( "Character name (finds an existing sheet by name or alias)" )), ("aliases", StrList( "Other names" )),
 				("cards", StrList( "Card names showing this character" )), ("mastery", Str( "Mastery" )), ("about", Str( "Who they are (for people)" )),
 				("look", Str( "Their look in engine words: body, colours, clothing, weapon" )), ("must", StrList( "Things every picture of them must have" )),
-				("never", StrList( "Things a picture of them must never have" )), ("ref_strength", Num( "Reference pull 0.4 loose .. 0.9 strict (default 0.6)" )),
+				("never", StrList( "Things a picture of them must never have" )), ("combines", StrList( "Fusion/Inspired forms: the characters this one combines" )), ("ref_strength", Num( "Reference pull 0.4 loose .. 0.9 strict (default 0.6)" )),
 				("card_crops", Arr( "Parts of card art to use as references: {card, box 'x,y,w,h', shows, use_as_reference}", Obj( ("card", Str( "" )), ("box", Str( "" )), ("shows", Str( "" )), ("use_as_reference", Bool( "" )) ) )) ), "name" ),
 		Tool( "add_note", "Keep a correction or wish so it applies to every later picture. character='all' for every picture. add_words/avoid_words go into the prompts.",
 			Obj( ("character", Str( "Character name, or 'all'" )), ("text", Str( "The correction in plain words, as the person said it" )),
@@ -123,6 +123,10 @@ public sealed class ArtTools
 				("mastery", Str( "Colours and particles (default: the picture's Mastery)" )), ("title", Str( "Big name text, e.g. the card name" )), ("subtitle", Str( "Small line under it" )),
 				("seconds", Num( "1.5-8 (default 3.2)" )), ("height", Int( "720 or 1080 (default)" )), ("from", Str( "left (default) or right" )),
 				("intensity", Num( "0 calm .. 1 strong (default 0.8)" )), ("transparent", Bool( "WebM with alpha for overlaying in the game" )), ("wait_seconds", Int( "" )) ), "image" ),
+		Tool( "train_characters", "Train ONE character's LoRA on this PC's CPU (hours, private; the person must have asked for that character). Builds the training set from the sheet's reference pictures, paints test pictures (kind training-test, same seeds) at 25/50/75/100% so the person can judge and stop early, continues a stopped run, and installs the LoRA when done. Needs setup_trainer first.",
+			Obj( ("characters", StrList( "One name" )), ("wait_seconds", Int( "" )) ), "characters" ),
+		Tool( "setup_trainer", "Download the local LoRA trainer once (uv, Python 3.12, PyTorch CPU, diffusers, peft; about 1.5 GB). Software only; no pictures leave the PC.",
+			Obj( ("wait_seconds", Int( "" )) ) ),
 		Tool( "remove_background", "Cut the subject out of a picture (transparent PNG, new library picture). A few seconds on the CPU; best on pictures with a plain or contrasting background.",
 			Obj( ("image", Str( "Library id or file" )) ), "image" ),
 		Tool( "mark", "Mark a picture: favourite, and/or a note on what is right or wrong with it.", Obj( ("image", Str( "" )), ("favourite", Bool( "" )), ("note", Str( "" )) ), "image" ),
@@ -154,6 +158,17 @@ public sealed class ArtTools
 				"history" => History( a ),
 				"mark" => Mark( a ),
 				"remove_background" => CutOut( a ),
+				"train_characters" => (L( a, "characters" ) ?? new()) is var who && (who.Count != 1 || who[0].Equals( "all", StringComparison.OrdinalIgnoreCase ))
+					? ToolReply.Error( "Train one character at a time, and only after the person has judged the last one's test pictures." )
+					: await StartAndWait( a, "training: " + who[0], ( p, c ) => _studio.TrainCharacters( who, p, c ) ),
+				"setup_trainer" => await StartAndWait( a, "setting up the trainer", async ( p, c ) =>
+				{
+					var r = new StudioResult();
+					var lines = new Progress<string>( line => p?.Report( new EngineProgress { Stage = line, Overall = -1 } ) );
+					await Training.LocalTrainer.Install( _studio.Home, lines, c );
+					r.Warnings.Add( "Trainer ready." );
+					return r;
+				} ),
 				"make_cutin" => await StartAndWait( a, "cut-in: " + S( a, "image" ), ( p, c ) => _studio.MakeCutIn( new CutInRequest
 				{
 					Image = ResolvePicture( S( a, "image" ) ),
@@ -248,6 +263,9 @@ public sealed class ArtTools
 		r.Line( "Notes (corrections, oldest first):" );
 		foreach ( var n in c.Notes.Where( n => n.Active ) )
 			r.Line( $"  - {n.When:yyyy-MM-dd} {n.From}: {n.Text}" + (n.AddWords.Length > 0 ? $" [+ {n.AddWords}]" : "") + (n.AvoidWords.Length > 0 ? $" [avoid {n.AvoidWords}]" : "") );
+		if ( c.Combines.Count > 0 )
+			r.Line( $"Combines: {string.Join( " + ", c.Combines )}" );
+		r.Line( !string.IsNullOrWhiteSpace( c.Lora ) && File.Exists( c.Lora ) ? $"Trained LoRA: yes (trigger {c.LoraTrigger}, weight {c.LoraWeight})" : "Trained LoRA: not yet (train it on the Characters tab; until then the look comes from references only)" );
 		r.Line( $"Reference strength: {c.RefStrength}" );
 		r.Line( "References:" );
 		for ( var i = 0; i < c.Refs.Count; i++ )
@@ -276,6 +294,7 @@ public sealed class ArtTools
 		if ( a["look"] is not null ) c.Look = S( a, "look" );
 		if ( L( a, "must" ) is { } must ) c.Must = must;
 		if ( L( a, "never" ) is { } never ) c.Never = never;
+		if ( L( a, "combines" ) is { } combines ) c.Combines = combines;
 		if ( N( a, "ref_strength" ) is double rs ) c.RefStrength = Math.Clamp( rs, 0.1, 1.0 );
 		if ( a["card_crops"] is JsonArray crops )
 			c.CardCrops = crops.OfType<JsonObject>().Select( x => new CardCrop { Card = S( x, "card" ), Box = S( x, "box" ), Shows = S( x, "shows" ), UseAsReference = B( x, "use_as_reference" ) ?? true } ).ToList();
