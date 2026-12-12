@@ -1258,13 +1258,20 @@ public sealed class Studio
 	/// face locks and portrait only), so the face stays 1:1 whatever the rest of the prompt pulled it toward.
 	/// Group scenes, drafts and characters without a face/portrait reference are left alone.
 	/// </summary>
+	/// <summary>The character's canonical face picture (a ref whose "shows" says canonical face or face from card art).</summary>
+	SKBitmap CanonicalFace( CharacterSheet sheet )
+	{
+		var r = sheet.Refs.FirstOrDefault( x => Regex.IsMatch( x.Shows ?? "", @"canonical face|face from (the )?card art", RegexOptions.IgnoreCase ) && File.Exists( Characters.RefPath( sheet, x ) ) );
+		return r is null ? null : Pictures.Load( Characters.RefPath( sheet, r ) );
+	}
+
 	async Task FaceAll( StudioResult result, List<CharacterSheet> cast, bool draft, IProgress<EngineProgress> progress, CancellationToken cancel, string by )
 	{
 		if ( draft || cast.Count != 1 || !Quality().FaceFix )
 			return;
 		var sheet = cast[0];
 		if ( !sheet.Refs.Any( r => Regex.IsMatch( r.Shows ?? "", @"\b(face|portrait)\b", RegexOptions.IgnoreCase ) ) )
-			return;
+			return; // (a canonical face ref says "face" too)
 		if ( !ModelCatalog.IsInstalled( Home, ModelCatalog.FaceDetect ) )
 		{
 			try
@@ -1279,6 +1286,9 @@ public sealed class Studio
 			}
 		}
 		var model = ModelCatalog.PathOf( Home, ModelCatalog.FaceDetect );
+		// Their canonical face (a crop of the card art's face) and its landmarks, for the 1:1 stamp.
+		using var stampRef = CanonicalFace( sheet );
+		var stampFace = stampRef is null ? default : await Task.Run( () => FaceFinder.Find( stampRef, model, 0.8f ).OrderByDescending( f => f.Box.Width * f.Box.Height ).FirstOrDefault(), cancel );
 		var records = result.Records.ToList();
 		for ( var i = 0; i < records.Count; i++ )
 		{
@@ -1298,6 +1308,35 @@ public sealed class Studio
 			var face = faces.OrderByDescending( f => f.Box.Width * f.Box.Height ).FirstOrDefault();
 			if ( faces.Count == 0 || face.Box.Height < Math.Min( pw, ph ) * 0.04 )
 				continue;
+			// Best: their real face from the card art, put in 1:1 (when the head looks the same way).
+			if ( stampRef is not null && FaceStamp.Fits( face, stampFace ) )
+			{
+				progress?.Report( new EngineProgress { Stage = $"Putting {sheet.Name}'s card-art face in", Overall = 0.97 } );
+				SKBitmap stamped;
+				using ( var picture = Pictures.Load( path ) )
+					stamped = FaceStamp.Stamp( picture, face, stampRef, stampFace );
+				using ( stamped )
+				{
+					var rec = Library.Add( new ArtRecord
+					{
+						Kind = "face",
+						Parent = record.Id,
+						By = by,
+						Description = record.Description,
+						Mastery = record.Mastery,
+						Characters = record.Characters.ToList(),
+						Prompt = record.Prompt,
+						NegativePrompt = record.NegativePrompt,
+						Seed = record.Seed,
+						Note = $"{sheet.Name}'s face from the card art, put in 1:1",
+					}, stamped );
+					var at = result.Records.IndexOf( record );
+					if ( at >= 0 )
+						result.Records[at] = rec;
+					result.Warnings.Add( $"{sheet.Name}'s face put in from the card art, 1:1 (before: {record.Id})." );
+				}
+				continue;
+			}
 			var b = face.Box;
 			progress?.Report( new EngineProgress { Stage = $"Repainting {sheet.Name}'s face from the portrait" + (records.Count > 1 ? $" ({i + 1} of {records.Count})" : ""), Overall = 0.97 } );
 			var fixedUp = await Fix( new FixRequest

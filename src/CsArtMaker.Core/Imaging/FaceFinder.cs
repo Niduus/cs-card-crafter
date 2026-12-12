@@ -5,8 +5,18 @@ using SkiaSharp;
 
 namespace CsArtMaker.Imaging;
 
-/// <summary>A face found in a picture: its box in picture pixels and how sure the finder is (0..1).</summary>
-public readonly record struct FoundFace( Box Box, float Score );
+/// <summary>
+/// A face found in a picture: its box in picture pixels, how sure the finder is (0..1) and five landmarks
+/// (eye on the picture's left, eye on the right, nose tip, mouth corner left, mouth corner right).
+/// </summary>
+public readonly record struct FoundFace( Box Box, float Score, SKPoint[] Points = null )
+{
+	/// <summary>Distance between the eyes in pixels.</summary>
+	public float EyeDistance => Points is null ? 0 : SKPoint.Distance( Points[0], Points[1] );
+
+	/// <summary>How far the nose sits off the eye line's middle, in eye distances: ~0 facing forward, larger when turned.</summary>
+	public float Turn => Points is null || EyeDistance <= 0 ? 0 : (Points[2].X - (Points[0].X + Points[1].X) / 2) / EyeDistance;
+}
 
 /// <summary>
 /// Finds faces with RetinaFace (MobileNetV2, ONNX, CPU, well under a second). It finds painted faces too, so each
@@ -43,6 +53,7 @@ public static class FaceFinder
 		using var results = session.Run( new[] { NamedOnnxValue.CreateFromTensor( name, input ) } );
 		var loc = results.First( r => r.Name == "loc" ).AsTensor<float>();
 		var conf = results.First( r => r.Name == "conf" ).AsTensor<float>();
+		var marks = results.First( r => r.Name == "landmarks" ).AsTensor<float>();
 		var priors = Priors( w, h );
 		var found = new List<FoundFace>();
 		for ( var k = 0; k < priors.Count; k++ )
@@ -56,8 +67,11 @@ public static class FaceFinder
 			var bw = p[2] * MathF.Exp( loc[0, k, 2] * 0.2f );
 			var bh = p[3] * MathF.Exp( loc[0, k, 3] * 0.2f );
 			var box = new Box( (int)((cx - bw / 2) * picture.Width ), (int)((cy - bh / 2) * picture.Height ), (int)(bw * picture.Width), (int)(bh * picture.Height) ).Clamp( picture.Width, picture.Height );
+			var points = new SKPoint[5];
+			for ( var m = 0; m < 5; m++ )
+				points[m] = new SKPoint( (p[0] + marks[0, k, m * 2] * 0.1f * p[2]) * picture.Width, (p[1] + marks[0, k, m * 2 + 1] * 0.1f * p[3]) * picture.Height );
 			if ( box.Width > 4 && box.Height > 4 )
-				found.Add( new FoundFace( box, score ) );
+				found.Add( new FoundFace( box, score, points ) );
 		}
 		return Merge( found );
 	}
