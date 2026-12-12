@@ -66,6 +66,7 @@ public sealed class SceneTab : Grid
 		left.Children.Add( Ui.Heading( "Scene" ) );
 		left.Children.Add( Ui.Hint( "Characters are painted one by one, each alone with their own sheet, references and LoRA, then placed here. Nobody blends into anybody, and only their outlines are blended into the scene." ) );
 		left.Children.Add( _background );
+		left.Children.Add( Ui.LimitsPanel() );
 		left.Children.Add( Ui.Labelled( "Mastery look", _mastery ) );
 		left.Children.Add( Ui.Labelled( "Shape", _shape ) );
 		left.Children.Add( Ui.Heading( "Characters" ) );

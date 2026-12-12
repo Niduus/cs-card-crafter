@@ -50,6 +50,8 @@ public static class PromptBuilder
 		}
 		if ( pop > 0 )
 			positive.Add( MasteryStyles.Pop( pop ) );
+		// App limit, whatever the settings: never nude.
+		negative.Add( Limits.AlwaysAvoid );
 		foreach ( var note in rules?.Notes.Where( n => n.Active ) ?? Enumerable.Empty<Note>() )
 		{
 			if ( !string.IsNullOrWhiteSpace( note.AddWords ) )

@@ -195,3 +195,14 @@ pictures keep them. Only one picture job runs on the graphics card at a time (`g
 - `tests/CsArtMaker.Tests`: `dotnet test`. Engine scripts can be checked with `sd-cli -M dgl --script x.dgl --check`.
 - `tools/ArtScreenshots`: renders the app headless (`output home game` arguments).
 - Version: `src/ArtMaker.props`. Errors are written to `crash.log` in the Art Maker folder and shown in a window. Bumping it on main publishes a release (`.github/workflows/art-release.yml`).
+
+## App limits (always on)
+
+Every restriction the app applies is listed in one place (`Prompting/Limits.cs`) and shown:
+
+- **Create tab:** an "App limits" panel under What to make, plus an amber note while you type whenever the description runs into one (for example "naked" says they will wear plain clothes instead).
+- **Group scene tab:** the same panel.
+- **Settings:** the full list at the top.
+- **Claude:** `art_status` lists them, and `create` replies say which ones a request hit.
+
+The limits: no nude or sexual pictures (nudity words become plain fitted clothes and the engine always avoids nudity), no text, characters 1:1, weapons 1:1, our characters only, everything stays on this PC, dragons look healthy.

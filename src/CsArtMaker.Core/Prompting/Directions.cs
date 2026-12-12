@@ -57,6 +57,19 @@ public static class Directions
 			var named = cast.Where( c => Names( c ).Any( n => Regex.IsMatch( lower, $@"(?<![\w]){Regex.Escape( n.ToLowerInvariant() )}(?![\w])" ) ) ).ToList();
 			if ( named.Count == 0 && last is not null && Regex.IsMatch( lower, @"\b(she|her|hers|he|him|his|they|their)\b" ) )
 				named.Add( last );
+			// Nudity is never painted: whoever it is about (everyone, when nobody is named) wears plain clothes.
+			if ( Limits.Nude.IsMatch( lower ) )
+			{
+				foreach ( var c in named.Count > 0 ? named : cast.ToList() )
+				{
+					result[c.Id].Outfit = true;
+					result[c.Id].OutfitRemovedOnly = true;
+					if ( !result[c.Id].Said.Contains( sentence ) )
+						result[c.Id].Said.Add( sentence );
+				}
+				if ( named.Count == 0 )
+					continue;
+			}
 			if ( named.Count == 0 )
 				continue;
 			foreach ( var c in named )
@@ -65,7 +78,7 @@ public static class Directions
 			int First( CharacterSheet c ) => Names( c ).Select( n => lower.IndexOf( n.ToLowerInvariant(), StringComparison.Ordinal ) ).Where( i => i >= 0 ).DefaultIfEmpty( int.MaxValue ).Min();
 			var owner = named.Count == 1 ? named[0] : named.FirstOrDefault( c => Names( c ).Any( n => lower.Contains( n.ToLowerInvariant() + "'s " ) ) ) ?? named.OrderBy( First ).First();
 			var ch = result[owner.Id];
-			if ( OutfitWords.Any( w => Regex.IsMatch( lower, $@"\b{w}\b" ) ) && Regex.IsMatch( lower, @"\b(remove|removes|removing|without|take off|takes off|taking off|put (her|him|them) in|puts (her|him|them) in|in a|in an|wearing|wears|dressed|change|swap|replace|instead of|no armou?r|out of)\b" ) )
+			if ( !Limits.Nude.IsMatch( lower ) && OutfitWords.Any( w => Regex.IsMatch( lower, $@"\b{w}\b" ) ) && Regex.IsMatch( lower, @"\b(remove|removes|removing|without|take off|takes off|taking off|put (her|him|them) in|puts (her|him|them) in|in a|in an|wearing|wears|dressed|change|swap|replace|instead of|no armou?r|out of)\b" ) )
 			{
 				ch.Outfit = true;
 				var newOutfit = Regex.IsMatch( lower, @"\b(dress|gown|outfit|clothes|clothing|robe|suit|kimono|uniform|bikini|swimsuit|shirt|pajamas|pyjamas|nightgown|casual|wearing|wears|dressed|put (her|him|them) in|in a|in an)\b" );
@@ -99,19 +112,26 @@ public static class Directions
 		var changes = Read( description, cast );
 		var anyOutfit = changes.Values.Any( c => c.Outfit );
 		if ( !anyOutfit )
-			return description;
+		{
+			// Nobody to dress (no characters): still never paint nudity.
+			if ( !Limits.Nude.IsMatch( description ) )
+				return description;
+			var plain = Regex.Replace( Limits.Nude.Replace( description, "" ), @"\s{2,}", " " ).Trim().Trim( ',', '.', ' ' );
+			return (plain.Length > 0 ? plain + ", " : "") + "fully clothed";
+		}
 		var parts = new List<string>();
 		foreach ( var sentence in Sentences( description ) )
 		{
 			var t = Regex.Replace( sentence, @"\b(remove|removes|removing|take off|takes off|taking off|without|strip|strips|stripping)\s+(of\s+)?((\w+'s|her|his|their|the)\s+)?armou?r\b", "", RegexOptions.IgnoreCase );
 			t = Regex.Replace( t, @"\b(instead of|out of|no)\s+((\w+'s|her|his|their|the)\s+)?armou?r\b", "", RegexOptions.IgnoreCase );
 			t = Regex.Replace( t, @"\barmou?r\b", "", RegexOptions.IgnoreCase );
+			t = Limits.Nude.Replace( t, "" );
 			t = Regex.Replace( t, @"\s{2,}", " " ).Trim().Trim( ',', '.', ' ' );
 			if ( !string.Equals( t, sentence.Trim().Trim( '.', ' ' ), StringComparison.Ordinal ) )
 			{
-				var who = cast.FirstOrDefault( c => changes[c.Id].OutfitRemovedOnly && changes[c.Id].Said.Contains( sentence ) );
-				if ( who is not null )
-					t = $"{(t.Length > 0 ? t + ", " : "")}{who.Name} {PlainClothes}";
+				var who = cast.Where( c => changes[c.Id].OutfitRemovedOnly && changes[c.Id].Said.Contains( sentence ) ).Select( c => c.Name ).ToList();
+				if ( who.Count > 0 )
+					t = $"{(t.Length > 0 ? t + ", " : "")}{string.Join( " and ", who )} {PlainClothes}";
 			}
 			if ( t.Length > 0 )
 				parts.Add( t );

@@ -46,6 +46,10 @@ public sealed class SettingsTab : ScrollViewer
 		_main = main;
 		var page = new StackPanel { Spacing = 2, Margin = new Thickness( 12 ), MaxWidth = 980, HorizontalAlignment = HorizontalAlignment.Left };
 
+		page.Children.Add( Ui.Heading( "App limits (always on)" ) );
+		page.Children.Add( Ui.Hint( "These apply to every picture, from the app and from Claude. When a request runs into one, the Create tab says so under What to make before anything is painted." ) );
+		page.Children.Add( Ui.LimitsList() );
+
 		page.Children.Add( Ui.Heading( "Quality" ) );
 		page.Children.Add( Ui.Hint( "Pick a preset, or change any value below (that makes it Custom). Saved right away; Claude uses the same settings." ) );
 		page.Children.Add( Ui.Labelled( "Preset", _preset, 220 ) );

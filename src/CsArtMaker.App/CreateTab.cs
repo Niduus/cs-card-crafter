@@ -29,6 +29,7 @@ public sealed class CreateTab : Grid
 	readonly WrapPanel _cast = new();
 	readonly List<string> _picked = new();
 	readonly TextBlock _castHint = Ui.Hint( "" );
+	readonly TextBlock _limitsHint = new() { TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush( Color.FromRgb( 0xF0, 0xB4, 0x50 ) ), FontSize = 12, Margin = new Thickness( 0, 2, 0, 4 ), IsVisible = false };
 	readonly ComboBox _shape = new() { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = new[] { "card", "square", "portrait", "wide" }, SelectedIndex = 0 };
 	readonly NumericUpDown _count = new() { Minimum = 1, Maximum = 4, Value = 2, Increment = 1, FormatString = "0" };
 	readonly TextBox _seed = Ui.Box( "random" );
@@ -97,6 +98,8 @@ public sealed class CreateTab : Grid
 		var left = new StackPanel { Spacing = 2, Margin = new Thickness( 0, 0, 10, 0 ) };
 		left.Children.Add( Ui.Heading( "What to make" ) );
 		left.Children.Add( _description );
+		left.Children.Add( _limitsHint );
+		left.Children.Add( Ui.LimitsPanel() );
 		left.Children.Add( Ui.Labelled( "Mastery look", _mastery ) );
 		left.Children.Add( Ui.Heading( "Characters" ) );
 		left.Children.Add( Ui.Hint( "Add everyone in the scene. With none added, the ones named in the description are used." ) );
@@ -295,6 +298,7 @@ public sealed class CreateTab : Grid
 
 	void ShowCastHint()
 	{
+		ShowLimits();
 		var picked = Picked();
 		if ( picked is not null )
 		{
@@ -303,6 +307,20 @@ public sealed class CreateTab : Grid
 		}
 		var found = PromptBuilder.Mentioned( _description.Text ?? "", Studio.Characters.All() ).Select( c => c.Name ).ToList();
 		_castHint.Text = found.Count > 0 ? "Found in the description: " + string.Join( ", ", found ) : "No known characters named yet.";
+	}
+
+	/// <summary>Shows, while typing, which of the app's limits this description runs into and what happens instead.</summary>
+	void ShowLimits()
+	{
+		var text = _description.Text ?? "";
+		var all = Studio.Characters.All();
+		var picked = Picked();
+		var cast = picked is not null
+			? picked.Select( n => Studio.Characters.Find( n ) ).Where( c => c is not null ).ToList()
+			: PromptBuilder.Mentioned( text, all ).ToList();
+		var notices = Limits.Notices( text, cast );
+		_limitsHint.Text = string.Join( "\n", notices.Select( n => "\u26A0 " + n ) );
+		_limitsHint.IsVisible = notices.Count > 0;
 	}
 
 	/// <summary>The characters toggled on, or null to find them in the description.</summary>
