@@ -122,6 +122,9 @@ public static class Directions
 	public static bool AsksForWeapon( string description ) =>
 		!string.IsNullOrWhiteSpace( description ) && (DesignLocks.WeaponWords.IsMatch( description ) || WeaponAsk.IsMatch( description ));
 
+	/// <summary>What keeps a weapon out of a picture that didn't ask for one.</summary>
+	public const string NoWeaponAvoid = "(sword, blade, holding a sword, holding a weapon, weapon, spear, polearm, staff, scythe, glowing blade:1.5)";
+
 	/// <summary>What a plain outfit means when armour is only taken off (tasteful, never nude).</summary>
 	public const string PlainClothes = "wearing simple fitted black clothes, a sleeveless black top and black trousers";
 
@@ -219,8 +222,9 @@ public static class Directions
 		{
 			look = look.Where( p => !Weapon( p ) ).ToList();
 			copy.Must = copy.Must.Where( m => !Weapon( m ) ).ToList();
-			copy.Never.Add( "sword" );
-			copy.Never.Add( "weapon" );
+			// Weighted: a trained LoRA and card-art references both carry the weapon, so plain "sword" loses.
+			copy.Never.Add( NoWeaponAvoid );
+			copy.Must.Add( "(empty hands:1.2)" );
 			// Its colours, glow and lightning stay out too (worked out from the full sheet, before the weapon is taken out).
 			if ( DesignLocks.WeaponBleed( sheet, false ) is { Count: > 0 } bleed )
 				copy.Never.Add( $"({string.Join( ", ", bleed )}:1.25)" );

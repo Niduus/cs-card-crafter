@@ -1897,6 +1897,10 @@ public sealed class Studio
 			foreach ( var c in cast )
 			{
 				var s = strength ?? (cast.Count <= 1 ? c.RefStrength : Math.Min( c.RefStrength, 0.4 ));
+				// Card art holds the weapon: with no weapon asked for, the look-alike pull stays soft so it can't paint
+				// the sword back in (a trained LoRA carries the identity instead).
+				if ( c.WeaponHidden && strength is null )
+					s = Math.Min( s, 0.45 );
 				foreach ( var path in Characters.ActiveRefs( c ).Take( perCharacter ) )
 					wanted.Add( new Reference( path, perCharacter == 2 ? s * 0.7 : s ) );
 			}
