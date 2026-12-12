@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using CsArtMaker.Prompting;
 
 namespace CsArtMaker.App;
 
@@ -27,6 +28,31 @@ static class Ui
 		TextWrapping = TextWrapping.Wrap,
 		Margin = new Thickness( 0, 2, 0, 4 ),
 	};
+
+	/// <summary>The app's built-in limits, folded away until opened (Create tab, Group scene tab).</summary>
+	public static Expander LimitsPanel( bool open = false ) => new()
+	{
+		Header = $"App limits ({Limits.All.Count}, always on)",
+		IsExpanded = open,
+		HorizontalAlignment = HorizontalAlignment.Stretch,
+		Margin = new Thickness( 0, 2, 0, 4 ),
+		Content = LimitsList(),
+	};
+
+	/// <summary>Each limit: its name, the rule, and what the app does about it.</summary>
+	public static StackPanel LimitsList()
+	{
+		var list = new StackPanel { Spacing = 6 };
+		foreach ( var l in Limits.All )
+		{
+			var block = new StackPanel();
+			block.Children.Add( new TextBlock { Text = l.Name, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap } );
+			block.Children.Add( new TextBlock { Text = l.Rule, FontSize = 12, TextWrapping = TextWrapping.Wrap } );
+			block.Children.Add( new TextBlock { Text = l.What, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap } );
+			list.Children.Add( block );
+		}
+		return list;
+	}
 
 	public static TextBox Box( string watermark = "", bool multiline = false, double height = double.NaN ) => new()
 	{

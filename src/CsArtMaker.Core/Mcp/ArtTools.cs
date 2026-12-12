@@ -174,7 +174,7 @@ public sealed class ArtTools
 				"add_reference" => AddReference( a ),
 				"list_cards" => ListCards( a ),
 				"view" => View( a ),
-				"create" => await StartAndWait( a, "create: " + S( a, "description" ), ( p, c ) => _studio.Create( CreateFrom( a ), p, c ) ),
+				"create" => WithLimits( await StartAndWait( a, "create: " + S( a, "description" ), ( p, c ) => _studio.Create( CreateFrom( a ), p, c ) ), S( a, "description" ) ),
 				"fix" => await StartAndWait( a, "fix: " + S( a, "description" ), ( p, c ) => _studio.Fix( FixFrom( a ), p, c ) ),
 				"compose_scene" => await StartAndWait( a, "scene: " + string.Join( ", ", (a["figures"] as JsonArray ?? new()).OfType<JsonObject>().Select( f => S( f, "character" ) ) ), ( p, c ) => _studio.Compose( ComposeFrom( a ), p, c ) ),
 				"stamp_weapon" => await StartAndWait( a, $"weapon: {S( a, "character" )}", ( p, c ) => _studio.StampWeapon( StampFrom( a ), p, c ) ),
@@ -249,6 +249,9 @@ public sealed class ArtTools
 		r.Line( "Quality: " + Summary( _studio.Quality(), settings.LastSecondsPerImage ) );
 		foreach ( var j in _jobs.All.Where( j => j.State == "running" ) )
 			r.Line( $"Running {j.Id}: {j.What} ({Describe( j.Progress )})" );
+		r.Line( "" );
+		r.Line( "App limits (always on; tell the user when a request runs into one):" );
+		r.Line( Limits.Describe() );
 		r.Line( "" );
 		r.Line( Instructions );
 		return r;
@@ -416,6 +419,15 @@ public sealed class ArtTools
 			AddImage( r, fitted, max );
 		}
 		return r;
+	}
+
+	/// <summary>Adds which app limits the description ran into (so Claude can tell the user what changed).</summary>
+	ToolReply WithLimits( ToolReply reply, string description )
+	{
+		var notices = Limits.Notices( description, PromptBuilder.Mentioned( description ?? "", _studio.Characters.All() ).ToList() );
+		foreach ( var n in notices )
+			reply.Line( "App limit: " + n );
+		return reply;
 	}
 
 	async Task<ToolReply> StartAndWait( JsonObject a, string what, Func<IProgress<EngineProgress>, CancellationToken, Task<StudioResult>> work )

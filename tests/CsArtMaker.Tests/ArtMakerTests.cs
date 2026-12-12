@@ -751,3 +751,35 @@ public class RewriteTests
 		Assert.Equal( "standing", Directions.Rewrite( "standing", new[] { n } ) );
 	}
 }
+
+public class LimitsTests
+{
+	static CharacterSheet Nyx() => new() { Id = "nyxara", Name = "Nyxara the Maledictus", Aliases = new() { "Nyxara" }, Look = "crimson red eyes, black steel armour" };
+
+	[Fact]
+	public void NudityBecomesPlainClothesAndIsShown()
+	{
+		var n = Nyx();
+		var text = Directions.Rewrite( "naked", new[] { n } );
+		Assert.DoesNotContain( "naked", text, StringComparison.OrdinalIgnoreCase );
+		Assert.Contains( "sleeveless", text );
+		Assert.True( Directions.Read( "naked", new[] { n } )["nyxara"].OutfitRemovedOnly );
+		Assert.Contains( Limits.Notices( "Nyxara nude on a bed", new[] { n } ), x => x.Contains( "No nude" ) );
+		var empty = Directions.Rewrite( "a nude meadow", Array.Empty<CharacterSheet>() );
+		Assert.DoesNotContain( "nude", empty );
+		Assert.Contains( "fully clothed", empty );
+		var built = PromptBuilder.Build( "standing", "", new[] { n }, null, false, 0 );
+		Assert.Contains( "nude", built.Negative );
+	}
+
+	[Fact]
+	public void NoticesNameEachLimitHit()
+	{
+		var n = Nyx();
+		Assert.Empty( Limits.Notices( "Nyxara standing in a ruined cathedral", new[] { n } ) );
+		Assert.Contains( Limits.Notices( "Remove Nyxara's armor", new[] { n } ), x => x.Contains( "plain clothes" ) );
+		Assert.Contains( Limits.Notices( "Nyxara with a sign that says hello", new[] { n } ), x => x.Contains( "No text" ) );
+		Assert.Contains( Limits.Notices( "Nyxara holding a golden sword", new[] { n } ), x => x.Contains( "Weapons stay" ) );
+		Assert.True( Limits.All.Count >= 7 );
+	}
+}
