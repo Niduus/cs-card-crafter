@@ -63,7 +63,7 @@ public sealed class QualitySettings
 	/// Google's online image model, with the user's own API key).</summary>
 	public string ArtModel { get; set; } = "sd15";
 	/// <summary>Google model id used when ArtModel is "nano".</summary>
-	public string NanoModel { get; set; } = "gemini-3-pro-image";
+	public string NanoModel { get; set; } = "gemini-nano-banana-3";
 	/// <summary>Picture size asked of Google: 1K, 2K or 4K (long side about 1024, 2048 or 4096 px).</summary>
 	public string NanoSize { get; set; } = "2K";
 

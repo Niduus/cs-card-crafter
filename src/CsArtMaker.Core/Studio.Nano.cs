@@ -6,6 +6,7 @@ using CsArtMaker.Engine;
 using CsArtMaker.Imaging;
 using CsArtMaker.Library;
 using CsArtMaker.Prompting;
+using CsArtMaker.Setup;
 using SkiaSharp;
 
 namespace CsArtMaker;
@@ -59,7 +60,7 @@ public sealed partial class Studio
 		if ( style is not null && !string.IsNullOrWhiteSpace( style.Words ) && editing is null )
 			sb.AppendLine( $"Mood and colour: {Plain( style.Words )}." );
 		if ( noBackground )
-			sb.AppendLine( "Background: a plain flat light grey backdrop, no scenery, the whole figure visible." );
+			sb.AppendLine( "Background: none. Only the figure on a transparent background (if transparency isn't possible, a plain flat light grey backdrop), no scenery, no floor, the whole figure visible, nothing cut off at the edges." );
 		foreach ( var c in cast )
 		{
 			sb.AppendLine();
@@ -99,6 +100,10 @@ public sealed partial class Studio
 	async Task<StudioResult> CreateNano( CreateRequest r, List<CharacterSheet> cast, StudioResult result, IProgress<EngineProgress> progress, CancellationToken cancel )
 	{
 		var q = Quality();
+		// Two to four characters: background alone, then each character alone on a transparent layer with only
+		// their own references, then layered (Compose). One shared picture would blend their designs together.
+		if ( cast.Count >= 2 && cast.Count <= 4 && string.IsNullOrWhiteSpace( r.StartFrom ) && !r.NoBackground )
+			return await LayeredNano( r, cast, result, progress, cancel );
 		var (w, h) = q.SizeFor( r.Shape );
 		if ( !string.IsNullOrWhiteSpace( r.StartFrom ) )
 			(w, h) = KeepShape( Library.Resolve( r.StartFrom ), w, h );
@@ -118,8 +123,9 @@ public sealed partial class Studio
 		for ( var i = 0; i < count; i++ )
 		{
 			progress?.Report( new EngineProgress { Stage = $"Painting with {NanoName} online" + (count > 1 ? $" ({i + 1} of {count})" : ""), Overall = (double)i / count } );
-			var bytes = await NanoBanana.Paint( Home, q.NanoModel, prompt, pictures, aspect, q.NanoSize, cancel );
+			var bytes = await NanoBanana.Paint( Home, q.NanoModel, prompt, pictures, aspect, q.NanoSize, cancel, r.NoBackground );
 			using var picture = SKBitmap.Decode( bytes ) ?? throw new InvalidOperationException( "Google's picture couldn't be read." );
+			var cutByGoogle = r.NoBackground && HasTransparency( picture );
 			var record = new ArtRecord
 			{
 				Kind = start is null ? "create" : "vary",
@@ -132,6 +138,7 @@ public sealed partial class Studio
 				Strength = start is null ? 0 : r.Strength,
 				References = pictures,
 				Seconds = Math.Round( (DateTime.UtcNow - started).TotalSeconds / (i + 1), 1 ),
+				Note = cutByGoogle ? "transparent background" : "",
 			};
 			record.Characters.AddRange( cast.Select( c => c.Name ) );
 			result.Records.Add( Library.Add( record, picture ) );
@@ -139,13 +146,27 @@ public sealed partial class Studio
 		result.Prompt = prompt;
 		result.Took = DateTime.UtcNow - started;
 		result.Warnings.Add( $"Painted online with {NanoName} ({q.NanoModel}, {q.NanoSize}, {refs.Count} reference picture(s)); Google bills your key per picture." );
-		await ScrubAll( result, progress, cancel );
+		// The text finder repaints with the local engine, which would flatten a transparent figure: those skip it.
+		foreach ( var record in result.Records.Where( x => x.Note != "transparent background" ).ToList() )
+			await ScrubText( record, progress, cancel, result );
 		if ( r.NoBackground )
 		{
+			// Google's own transparent PNG is kept as it is; a picture that came back with a backdrop is cut out here.
 			var painted = result.Records.ToList();
 			result.Records.Clear();
 			for ( var i = 0; i < painted.Count; i++ )
 			{
+				if ( painted[i].Note == "transparent background" )
+				{
+					result.Records.Add( painted[i] );
+					continue;
+				}
+				if ( !ModelCatalog.IsInstalled( Home, ModelCatalog.Cutout ) )
+				{
+					result.Warnings.Add( "Google sent a backdrop instead of transparency and the Background remover isn't installed (Setup), so this one keeps its backdrop." );
+					result.Records.Add( painted[i] );
+					continue;
+				}
 				progress?.Report( new EngineProgress { Stage = $"Removing the background ({i + 1} of {painted.Count})", Overall = 0.99 } );
 				result.Records.Add( await Task.Run( () => RemoveBackground( painted[i].Id, r.By ), cancel ) );
 			}
@@ -193,6 +214,93 @@ public sealed partial class Studio
 		result.Took = DateTime.UtcNow - started;
 		result.Warnings.Add( $"Fixed online with {NanoName}: only the marked area was taken from Google's picture." );
 		await ScrubAll( result, progress, cancel );
+		return result;
+	}
+
+	/// <summary>One mask holding every figure (brightest wins), for a single online edge blend.</summary>
+	static SKBitmap MergeMasks( List<SKBitmap> masks )
+	{
+		var first = masks[0];
+		var merged = new SKBitmap( new SKImageInfo( first.Width, first.Height, SKColorType.Gray8, SKAlphaType.Opaque ) );
+		var px = new byte[first.Width * first.Height];
+		foreach ( var m in masks )
+		{
+			var mp = m.GetPixelSpan();
+			for ( var i = 0; i < px.Length && i < mp.Length; i++ )
+				px[i] = Math.Max( px[i], mp[i] );
+		}
+		System.Runtime.InteropServices.Marshal.Copy( px, 0, merged.GetPixels(), px.Length );
+		return merged;
+	}
+
+	/// <summary>
+	/// Keeps a group scene's layers as separate files next to it (outputs/day/id-layers/): the background, then each
+	/// character as a full-size transparent layer in drawing order, so the scene can be re-layered in any editor.
+	/// </summary>
+	public string SaveLayers( ArtRecord composed, SKBitmap background, List<(string Name, SKBitmap Cut, SKMatrix Matrix)> figures )
+	{
+		var folder = Path.Combine( Path.GetDirectoryName( Library.PngPath( composed ) )!, composed.Id + "-layers" );
+		Directory.CreateDirectory( folder );
+		Pictures.SavePng( background, Path.Combine( folder, "00-background.png" ) );
+		for ( var i = 0; i < figures.Count; i++ )
+		{
+			var (name, cut, matrix) = figures[i];
+			using var layer = new SKBitmap( new SKImageInfo( background.Width, background.Height, SKColorType.Rgba8888, SKAlphaType.Premul ) );
+			layer.Erase( SKColors.Transparent );
+			using ( var canvas = new SKCanvas( layer ) )
+			{
+				canvas.SetMatrix( matrix );
+				using var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
+				canvas.DrawBitmap( cut, 0, 0, paint );
+			}
+			var safe = string.Concat( name.Select( c => char.IsLetterOrDigit( c ) ? c : '-' ) ).Trim( '-' ).ToLowerInvariant();
+			Pictures.SavePng( layer, Path.Combine( folder, $"{i + 1:00}-{safe}.png" ) );
+		}
+		composed.Note = $"{composed.Note}; layers in {composed.Id}-layers".TrimStart( ';', ' ' );
+		Library.Save( composed );
+		return folder;
+	}
+
+	/// <summary>A scene's words with every character's name taken out (for the background and each lone figure).</summary>
+	static string WithoutNames( string text, IEnumerable<CharacterSheet> cast )
+	{
+		foreach ( var c in cast )
+			foreach ( var n in c.Aliases.Append( c.Name ).Where( n => !string.IsNullOrWhiteSpace( n ) ).OrderByDescending( n => n.Length ) )
+				text = Regex.Replace( text, $@"\b{Regex.Escape( n )}('s)?\b", "", RegexOptions.IgnoreCase );
+		text = Regex.Replace( text, @"\b(and|with)\s*(,|\band\b)", "$1" );
+		return Regex.Replace( text, @"\s+", " " ).Trim( ' ', ',', '.' );
+	}
+
+	async Task<StudioResult> LayeredNano( CreateRequest r, List<CharacterSheet> cast, StudioResult result, IProgress<EngineProgress> progress, CancellationToken cancel )
+	{
+		var scene = WithoutNames( r.Description, cast );
+		var figures = cast.Select( ( c, i ) => new ComposeFigure
+		{
+			Character = c.Name,
+			Description = string.IsNullOrWhiteSpace( scene ) ? "standing, full body" : $"{scene}, full body, alone",
+			X = (i + 0.5) / cast.Count,
+			Y = 0.96,
+			Height = cast.Count <= 2 ? 0.82 : 0.74,
+			Flip = false,
+			Layer = i,
+			Seed = r.Seed,
+		} ).ToList();
+		var composed = await Compose( new ComposeRequest
+		{
+			BackgroundDescription = string.IsNullOrWhiteSpace( scene ) ? "a dramatic fantasy landscape" : scene,
+			Mastery = r.Mastery,
+			Shape = r.Shape,
+			Figures = figures,
+			Draft = r.Draft,
+			Finish = false,
+			By = r.By,
+		}, progress, cancel );
+		result.Records.AddRange( composed.Records );
+		result.Warnings.AddRange( composed.Warnings );
+		result.Took = composed.Took;
+		result.Warnings.Add( $"Layered scene: background painted alone, then {string.Join( ", ", cast.Select( c => c.Name ) )} each alone on a transparent layer with only their own references, then placed side by side (adjust places in Group scene). Layers are kept as separate files next to the picture." );
+		if ( r.Count > 1 )
+			result.Warnings.Add( "Layered scenes make one picture per run." );
 		return result;
 	}
 }

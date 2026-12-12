@@ -20,7 +20,7 @@ public static class NanoBanana
 {
 	public const string Endpoint = "https://generativelanguage.googleapis.com/v1beta";
 	public const int MaxReferences = 14;
-	public static readonly string[] Models = { "gemini-3-pro-image", "nano-banana-pro-preview", "gemini-3.1-flash-image" };
+	public static readonly string[] Models = { "gemini-nano-banana-3", "gemini-3-pro-image", "nano-banana-pro-preview", "gemini-3.1-flash-image" };
 	public static readonly string[] Sizes = { "1K", "2K", "4K" };
 	static readonly (string Name, double Ratio)[] Ratios =
 	{
@@ -96,7 +96,7 @@ public static class NanoBanana
 	}
 
 	/// <summary>The request body: the text first, then each picture (references, and the picture being edited).</summary>
-	public static string Body( string prompt, IEnumerable<string> pictures, string aspect, string size )
+	public static string Body( string prompt, IEnumerable<string> pictures, string aspect, string size, bool transparent = false )
 	{
 		var parts = new List<object> { new { text = prompt } };
 		foreach ( var p in pictures )
@@ -107,7 +107,9 @@ public static class NanoBanana
 			generationConfig = new
 			{
 				responseModalities = new[] { "IMAGE" },
-				imageConfig = new { aspectRatio = aspect, imageSize = size },
+				imageConfig = transparent
+					? (object)new { aspectRatio = aspect, imageSize = size, background = "TRANSPARENT" }
+					: new { aspectRatio = aspect, imageSize = size },
 			},
 		};
 		return JsonSerializer.Serialize( body );
@@ -181,14 +183,33 @@ public static class NanoBanana
 		return client;
 	}
 
-	/// <summary>Paints one picture. Returns the PNG/JPEG bytes Google sent.</summary>
-	public static async Task<byte[]> Paint( ArtHome home, string model, string prompt, IEnumerable<string> pictures, string aspect, string size, CancellationToken cancel )
+	/// <summary>
+	/// Paints one picture. Returns the PNG/JPEG bytes Google sent. transparent asks for a real transparent PNG
+	/// (a model that can't is asked again without it; the caller cuts the figure out on this PC then).
+	/// </summary>
+	public static async Task<byte[]> Paint( ArtHome home, string model, string prompt, IEnumerable<string> pictures, string aspect, string size, CancellationToken cancel, bool transparent = false )
+	{
+		if ( transparent )
+		{
+			try
+			{
+				return await PaintOnce( home, model, prompt, pictures, aspect, size, true, cancel );
+			}
+			catch ( InvalidOperationException e ) when ( e.Message.Contains( "background", StringComparison.OrdinalIgnoreCase ) || e.Message.Contains( "INVALID_ARGUMENT" ) )
+			{
+				home.Log( "google: transparent background refused, asking for a plain backdrop: " + e.Message );
+			}
+		}
+		return await PaintOnce( home, model, prompt, pictures, aspect, size, false, cancel );
+	}
+
+	static async Task<byte[]> PaintOnce( ArtHome home, string model, string prompt, IEnumerable<string> pictures, string aspect, string size, bool transparent, CancellationToken cancel )
 	{
 		var key = Key( home );
 		if ( string.IsNullOrWhiteSpace( key ) )
 			throw new InvalidOperationException( "Nano Banana Pro needs your Google API key (Settings > Art model)." );
 		using var client = Client( key );
-		using var content = new StringContent( Body( prompt, pictures, aspect, size ), Encoding.UTF8 );
+		using var content = new StringContent( Body( prompt, pictures, aspect, size, transparent ), Encoding.UTF8 );
 		content.Headers.ContentType = new MediaTypeHeaderValue( "application/json" );
 		using var answer = await client.PostAsync( $"{Endpoint}/models/{Uri.EscapeDataString( model )}:generateContent", content, cancel );
 		var json = await answer.Content.ReadAsStringAsync( cancel );

@@ -807,7 +807,8 @@ public sealed partial class Studio
 		var started = DateTime.UtcNow;
 		if ( r.Figures.Count == 0 )
 			throw new ArgumentException( "Add at least one character to the scene." );
-		if ( !ModelCatalog.IsInstalled( Home, ModelCatalog.Cutout ) )
+		var online = NanoBanana.Active( Home );
+		if ( !online && !ModelCatalog.IsInstalled( Home, ModelCatalog.Cutout ) )
 			throw new InvalidOperationException( "Composing needs the Background remover (Setup tab) to cut each character out." );
 
 		// 1. Background.
@@ -874,6 +875,7 @@ public sealed partial class Studio
 			var current = background.Copy( SKColorType.Rgba8888 );
 			using var allMask = new SKBitmap( new SKImageInfo( w, h, SKColorType.Gray8, SKAlphaType.Opaque ) );
 			var masks = new List<SKBitmap>();
+			var placements = new List<(string Name, SKBitmap Cut, SKMatrix Matrix)>();
 			try
 			{
 				foreach ( var (f, cut) in cutouts )
@@ -884,6 +886,7 @@ public sealed partial class Studio
 					m = m.PostConcat( SKMatrix.CreateTranslation( feet.X - (f.Flip ? -1 : 1) * cut.Width * scale / 2, feet.Y - cut.Height * scale ) );
 					if ( r.Shadows )
 						DrawContactShadow( current, feet, cut.Width * scale * 0.55f );
+					placements.Add( (Characters.Find( f.Character )?.Name ?? f.Character, cut, m) );
 					var (placed, mask) = WeaponStamp.Place( current, cut, m, r.LightMatch );
 					current.Dispose();
 					current = placed;
@@ -899,6 +902,7 @@ public sealed partial class Studio
 					Characters = r.Figures.Select( f => Characters.Find( f.Character )?.Name ?? f.Character ).Distinct().ToList(),
 					Note = "composed one by one",
 				}, current );
+				SaveLayers( composed, background, placements );
 
 				// 4. Blend only the outlines (each figure's thin band), never inside a figure.
 				var last = composed;
@@ -906,12 +910,14 @@ public sealed partial class Studio
 				{
 					var inputs = Path.Combine( Home.Inputs, ArtLibrary.NewId() + "-edges" );
 					Directory.CreateDirectory( inputs );
-					for ( var i = 0; i < masks.Count; i++ )
+					// Online, every outline goes in one picture to Google (one call); on this PC, one figure at a time.
+					var seams = online ? new List<SKBitmap> { MergeMasks( masks ) } : masks;
+					for ( var i = 0; i < seams.Count; i++ )
 					{
-						using var seam = WeaponStamp.Seam( masks[i], 5, 1 );
+						using var seam = WeaponStamp.Seam( seams[i], 5, 1 );
 						var file = Path.Combine( inputs, $"seam{i}.png" );
 						Pictures.SavePng( seam, file );
-						progress?.Report( new EngineProgress { Stage = $"Blending {cutouts[i].Figure.Character} into the scene", Overall = -1 } );
+						progress?.Report( new EngineProgress { Stage = online ? "Blending everyone into the scene" : $"Blending {cutouts[i].Figure.Character} into the scene", Overall = -1 } );
 						var fixedUp = await Fix( new FixRequest
 						{
 							Image = last.Id,
@@ -929,6 +935,8 @@ public sealed partial class Studio
 						if ( fixedUp.Records.Count > 0 )
 							last = fixedUp.Records[0];
 					}
+					if ( online )
+						seams[0].Dispose();
 					// Put every figure's exact pixels back on top (the band repaint never changes them).
 					using var blended = Pictures.Load( Library.PngPath( last ) );
 					var exact = blended.Copy( SKColorType.Rgba8888 );
