@@ -1,0 +1,145 @@
+// Copyright (c) 2026 Niduus. All rights reserved.
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using CsArtMaker.Characters;
+
+namespace CsArtMaker.Prompting;
+
+/// <summary>What a description changes about one character for this picture only.</summary>
+public sealed class Changes
+{
+	/// <summary>Their armour/outfit is replaced or taken off.</summary>
+	public bool Outfit { get; set; }
+	/// <summary>The outfit is only taken off, with nothing new named: they wear plain underclothes.</summary>
+	public bool OutfitRemovedOnly { get; set; }
+	/// <summary>Their hairstyle changes (colour stays).</summary>
+	public bool Hair { get; set; }
+	/// <summary>They are shown without their weapon.</summary>
+	public bool NoWeapon { get; set; }
+	/// <summary>Their cape/cloak is part of the action (taken off, given, worn).</summary>
+	public bool Cape { get; set; }
+	/// <summary>The description's sentences about them.</summary>
+	public List<string> Said { get; } = new();
+	public bool Any => Outfit || Hair || NoWeapon || Cape;
+}
+
+/// <summary>
+/// Reads plain directions in "What to make" ("remove Nyxara's armour", "put her in a white dress", "put her hair up",
+/// "Yharim gives his cape to a sleeping Nyxara as a blanket") and changes, for that picture only, the parts of each
+/// character's sheet the direction overrides. Everything else (face, hair colour, eyes, body, proportions) stays 1:1.
+/// </summary>
+public static class Directions
+{
+	static readonly string[] OutfitWords = { "armor", "armour", "dress", "gown", "outfit", "clothes", "clothing", "wearing", "wears", "robe", "suit", "kimono", "uniform", "bikini", "swimsuit", "shirt", "pajamas", "pyjamas", "nightgown", "casual", "undress" };
+	static readonly string[] HairWords = { "hair", "ponytail", "bun", "braid", "pigtails", "twintails" };
+	static readonly string[] CapeWords = { "cape", "cloak", "mantle" };
+	static readonly string[] NoWeaponPhrases = { "without her sword", "without his sword", "without a sword", "without their sword", "no sword", "unarmed", "sheathed", "puts down", "put down", "drops her sword", "drops his sword" };
+	static readonly string[] ClothingLookWords = { "armour", "armor", "breastplate", "pauldron", "gauntlet", "boots", "boot", "gorget", "collar", "cuirass", "greaves", "plate", "cape", "cloak", "train", "skirt", "dress", "gown", "robe", "midriff", "corset", "helmet", "tabard", "coat", "sleeve", "glove", "belt", "gem at the throat" };
+	static readonly string[] HairStyleWords = { "long", "short", "straight", "loose", "flowing", "bangs", "down", "bun", "ponytail", "braid", "tied", "high bun" };
+
+	/// <summary>Interaction words: two or more characters doing something together, not just standing side by side.</summary>
+	static readonly string[] ActionWords = { "giving", "gives", "give", "hands", "handing", "hug", "hugging", "embrace", "kiss", "kissing", "holding", "holds", "carry", "carrying", "over", "covering", "covers", "blanket", "sleeping", "asleep", "fighting", "fight", "duel", "clash", "against", "protecting", "protects", "behind", "lying", "sitting", "kneeling", "dancing", "leaning", "lap", "together", "with each other", "facing each other", "back to back" };
+
+	/// <summary>Sentences (or clauses) of the description.</summary>
+	static List<string> Sentences( string text ) =>
+		Regex.Split( text ?? "", @"(?<=[.!?;\n])\s*" ).Select( s => s.Trim() ).Where( s => s.Length > 0 ).ToList();
+
+	/// <summary>What the description changes for each character (by sheet id). "She/her/he/his" refer to the last named.</summary>
+	public static Dictionary<string, Changes> Read( string description, IReadOnlyList<CharacterSheet> cast )
+	{
+		var result = cast.ToDictionary( c => c.Id, _ => new Changes() );
+		if ( string.IsNullOrWhiteSpace( description ) || cast.Count == 0 )
+			return result;
+		CharacterSheet last = cast.Count == 1 ? cast[0] : null;
+		foreach ( var sentence in Sentences( description ) )
+		{
+			var lower = sentence.ToLowerInvariant();
+			var named = cast.Where( c => Names( c ).Any( n => Regex.IsMatch( lower, $@"(?<![\w]){Regex.Escape( n.ToLowerInvariant() )}(?![\w])" ) ) ).ToList();
+			if ( named.Count == 0 && last is not null && Regex.IsMatch( lower, @"\b(she|her|hers|he|him|his|they|their)\b" ) )
+				named.Add( last );
+			if ( named.Count == 0 )
+				continue;
+			foreach ( var c in named )
+				result[c.Id].Said.Add( sentence );
+			// Possessives decide whose thing changes: "Yharim removing his cape ... over Nyxara" changes Yharim's cape.
+			int First( CharacterSheet c ) => Names( c ).Select( n => lower.IndexOf( n.ToLowerInvariant(), StringComparison.Ordinal ) ).Where( i => i >= 0 ).DefaultIfEmpty( int.MaxValue ).Min();
+			var owner = named.Count == 1 ? named[0] : named.FirstOrDefault( c => Names( c ).Any( n => lower.Contains( n.ToLowerInvariant() + "'s " ) ) ) ?? named.OrderBy( First ).First();
+			var ch = result[owner.Id];
+			if ( OutfitWords.Any( w => Regex.IsMatch( lower, $@"\b{w}\b" ) ) && Regex.IsMatch( lower, @"\b(remove|removes|removing|without|take off|takes off|taking off|put (her|him|them) in|puts (her|him|them) in|in a|in an|wearing|wears|dressed|change|swap|replace|instead of|no armou?r|out of)\b" ) )
+			{
+				ch.Outfit = true;
+				var newOutfit = Regex.IsMatch( lower, @"\b(dress|gown|outfit|clothes|clothing|robe|suit|kimono|uniform|bikini|swimsuit|shirt|pajamas|pyjamas|nightgown|casual|wearing|wears|dressed|put (her|him|them) in|in a|in an)\b" );
+				ch.OutfitRemovedOnly = !newOutfit;
+			}
+			if ( HairWords.Any( w => Regex.IsMatch( lower, $@"\b{w}\b" ) ) && Regex.IsMatch( lower, @"\b(up|down|tied|ponytail|bun|braid|braided|short|cut|loose|let|put|pinned|pigtails|twintails|style)\b" ) )
+				ch.Hair = true;
+			if ( NoWeaponPhrases.Any( lower.Contains ) )
+				ch.NoWeapon = true;
+			if ( CapeWords.Any( w => Regex.IsMatch( lower, $@"\b{w}\b" ) ) )
+				ch.Cape = true;
+			last = named[^1];
+		}
+		return result;
+	}
+
+	/// <summary>True when the description has the characters doing something together (no side-by-side layout).</summary>
+	public static bool IsInteraction( string description ) =>
+		ActionWords.Any( w => Regex.IsMatch( (description ?? "").ToLowerInvariant(), $@"(?<![\w]){Regex.Escape( w )}(?![\w])" ) );
+
+	/// <summary>
+	/// A copy of the sheet for this picture: the parts the description overrides are taken out of the look, must and
+	/// never lists (and the references that would bring them back), the rest is untouched.
+	/// </summary>
+	public static CharacterSheet Apply( CharacterSheet sheet, Changes ch )
+	{
+		if ( ch is null || !ch.Any )
+			return sheet;
+		var copy = JsonSerializer.Deserialize<CharacterSheet>( JsonSerializer.Serialize( sheet ) )!;
+		var look = (copy.Look ?? "").Split( ',' ).Select( p => p.Trim() ).Where( p => p.Length > 0 ).ToList();
+		bool Clothing( string p ) => ClothingLookWords.Any( w => p.ToLowerInvariant().Contains( w ) );
+		bool Weapon( string p ) => Regex.IsMatch( p.ToLowerInvariant(), @"\b(sword|blade|greatsword|weapon|spear|axe|staff|hilt)\b" );
+		if ( ch.Outfit )
+		{
+			look = look.Where( p => !Clothing( p ) ).ToList();
+			copy.Must = copy.Must.Where( m => !Clothing( m ) || Weapon( m ) && !ch.NoWeapon ).ToList();
+			// Rules about what they never wear no longer apply to a new outfit ("never a cape" with "give her a cape").
+			copy.Never = copy.Never.Where( n => !Clothing( n ) ).ToList();
+			// Body and face references only: full-body art would paint the armour back on.
+			copy.Refs = copy.Refs.Where( r => Regex.IsMatch( (r.Shows ?? "").ToLowerInvariant(), @"\b(face|portrait|eye|head)\b" ) ).ToList();
+			copy.LoraWeight = Math.Min( copy.LoraWeight <= 0 ? 0.8 : copy.LoraWeight, 0.6 );
+			copy.Notes = copy.Notes.Where( n => !Clothing( n.AddWords ?? "" ) ).ToList();
+			if ( ch.OutfitRemovedOnly )
+			{
+				look.Add( "armour taken off, wearing simple fitted dark underclothes" );
+				copy.Never.Add( "nude" );
+				copy.Never.Add( "naked" );
+			}
+		}
+		if ( ch.Hair )
+		{
+			look = look.Select( p =>
+			{
+				if ( !p.ToLowerInvariant().Contains( "hair" ) )
+					return p;
+				// Keep the colour words, drop length and style: "long straight silver-lavender hair" -> "silver-lavender hair".
+				var words = p.Split( ' ' ).Where( w => !HairStyleWords.Contains( w.ToLowerInvariant().Trim( ',' ) ) );
+				return string.Join( " ", words );
+			} ).ToList();
+			copy.Must = copy.Must.Where( m => !(m.ToLowerInvariant().Contains( "hair" ) && HairStyleWords.Any( w => m.ToLowerInvariant().Contains( w ) )) ).ToList();
+			copy.Notes = copy.Notes.Where( n => !(n.AddWords ?? "").ToLowerInvariant().Contains( "hair" ) ).ToList();
+		}
+		if ( ch.NoWeapon )
+		{
+			look = look.Where( p => !Weapon( p ) ).ToList();
+			copy.Must = copy.Must.Where( m => !Weapon( m ) ).ToList();
+			copy.Never.Add( "sword" );
+			copy.Never.Add( "weapon" );
+		}
+		if ( ch.Cape )
+			copy.Never = copy.Never.Where( n => !CapeWords.Any( w => n.ToLowerInvariant().Contains( w ) ) ).ToList();
+		copy.Look = string.Join( ", ", look );
+		return copy;
+	}
+
+	static IEnumerable<string> Names( CharacterSheet c ) => new[] { c.Name }.Concat( c.Aliases ?? new() ).Where( n => !string.IsNullOrWhiteSpace( n ) );
+}

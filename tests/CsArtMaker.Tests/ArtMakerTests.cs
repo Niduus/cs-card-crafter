@@ -637,3 +637,68 @@ public class CleanUpAndGroupTests
 		Assert.True( f.Joints["left_ankle"][1] > f.Joints["left_knee"][1] );
 	}
 }
+
+public class DirectionsTests
+{
+	static CharacterSheet Nyxara() => new()
+	{
+		Id = "nyxara", Name = "Nyxara the Maledictus", Aliases = new() { "Nyxara" },
+		Look = "young woman knight, long straight silver-lavender hair fading to cyan tips with straight bangs, crimson red eyes, black steel armour covered in green crackle veins, hemispherical black dome pauldrons, thigh-high black armoured high-heeled boots",
+		Must = new() { "Nyxara's sword: one broad black greatsword held point down", "the green crackle-vein pattern on all her armour, boots included" },
+		Never = new() { "wings on Nyxara", "cape on the shoulders", "crown" },
+		Refs = new() { new CharacterRef { File = "1.png", Shows = "Nyxara full body" }, new CharacterRef { File = "8.png", Shows = "Nyxara portrait, face and collar" } },
+	};
+
+	static CharacterSheet Yharim() => new()
+	{
+		Id = "yharim", Name = "Yharim the Fallen", Aliases = new() { "Yharim" },
+		Look = "tall muscular man, black armour, tattered dark cape, glowing purple eyes",
+		Never = new() { "orange eyes" },
+	};
+
+	[Fact]
+	public void RemovingArmourKeepsFaceAndHair()
+	{
+		var n = Nyxara();
+		var ch = Directions.Read( "Remove Nyxara's armor", new[] { n } )["nyxara"];
+		Assert.True( ch.Outfit );
+		Assert.True( ch.OutfitRemovedOnly );
+		var c = Directions.Apply( n, ch );
+		Assert.Contains( "silver-lavender hair", c.Look );
+		Assert.Contains( "crimson red eyes", c.Look );
+		Assert.DoesNotContain( "pauldrons", c.Look );
+		Assert.DoesNotContain( c.Must, m => m.Contains( "crackle" ) );
+		Assert.Contains( c.Must, m => m.Contains( "greatsword" ) );
+		Assert.Contains( "naked", c.Never );
+		Assert.All( c.Refs, r => Assert.Contains( "face", r.Shows ) );
+		Assert.Contains( "armour", n.Look ); // the real sheet is untouched
+	}
+
+	[Fact]
+	public void WhiteDressAndHairUpFollowHerOverTwoSentences()
+	{
+		var n = Nyxara();
+		var ch = Directions.Read( "Nyxara in a garden. Put her in a dress that's white. Put her hair up", new[] { n } )["nyxara"];
+		Assert.True( ch.Outfit );
+		Assert.False( ch.OutfitRemovedOnly );
+		Assert.True( ch.Hair );
+		var c = Directions.Apply( n, ch );
+		Assert.Contains( "silver-lavender hair", c.Look );
+		Assert.DoesNotContain( "long straight", c.Look );
+		Assert.DoesNotContain( "naked", c.Never );
+	}
+
+	[Fact]
+	public void CapeGoesToTheOneWhoGivesIt()
+	{
+		var cast = new[] { Nyxara(), Yharim() };
+		const string text = "Show Yharim removing his cape and giving it over a sleeping Nyxara as a blanket";
+		var all = Directions.Read( text, cast );
+		Assert.True( all["yharim"].Cape );
+		Assert.False( all["nyxara"].Outfit );
+		Assert.True( Directions.IsInteraction( text ) );
+		Assert.False( Directions.IsInteraction( "Nyxara and Yharim standing" ) );
+		var n = Directions.Apply( cast[0], all["nyxara"] );
+		Assert.Contains( "armour", n.Look );
+	}
+}
