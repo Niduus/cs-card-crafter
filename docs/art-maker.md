@@ -88,8 +88,24 @@ armour, colours and face carry over: front view (strength 0.42 plus the Canny ou
 head, found as the thickest column mass at the top, 0.45), outfit (0.45), weapon (0.62), side (0.74) and back (0.78).
 Wide creatures such as dragons use the wide shape. Back and side views are still partly invented; a per-character
 LoRA is what makes those exact. Sheet pictures use no Mastery mood (only the character's own colours), pull
-harder on the reference pictures (at least 0.85) so they follow the card art, and get the same corner clean-up as
-finished pictures.
+harder on the reference pictures (at least 0.85) so they follow the card art.
+
+**Signature clean-up** runs on every picture: rough previews and drafts, sheet pictures, Vary results and before
+any Finish, not only finished pictures. Both bottom corners are repainted as plain continued background.
+
+**Combines** (fusion and Inspired forms) names the characters a form is made of, e.g. Yharim the Inspired Defender
+combines Yharim and Yharon. A form without its own LoRA borrows its parts' LoRAs at half strength.
+
+**Training (on this PC).** A LoRA teaches the model one character's exact look from their reference pictures.
+Everything happens on your PC; nothing is uploaded. **Set up trainer** downloads the training software once (about
+1.5 GB: uv, Python 3.12, PyTorch for the CPU, diffusers, peft). **Train this character** (one at a time) then builds a picture set from the ticked references (originals, mirrors, full-body/upper-body/face crops on
+grey, with captions), trains on the CPU at below-normal priority and installs the result in the sheet (trigger word
+`cs<name>`, weight 0.8, dragons 0.85). Expect roughly 2-4 hours per character on an 8-core desktop, so run it
+overnight. At 25, 50, 75 and 100% it paints two test pictures (full figure and face, the same prompt and seed each
+time, from the LoRA alone with no reference pictures) on the graphics card while the CPU keeps training; they appear
+in the library as training tests, so you can judge them and press **Stop** early. A stopped run continues from its
+last checkpoint next time. More good reference pictures (kept sheet pictures) give a better LoRA. The log is in
+`training/<character>-training.log`.
 
 ![Characters](screenshots/art-characters.png)
 
@@ -97,7 +113,7 @@ finished pictures.
 
 `CSArtMakerMcp.exe` is an MCP server the Claude desktop app starts. It gives Claude the same tools as the app
 (`create`, `fix`, `rework`, `view` with a grid for marking areas, `sketch_guide` for pose/scribble layouts,
-`read_character`, `save_character`, `add_note`, `add_reference`, `make_sheet`, `remove_background`, `make_cutin`, `quality`,
+`read_character`, `save_character`, `add_note`, `add_reference`, `make_sheet`, `train_characters`, `remove_background`, `make_cutin`, `quality`,
 `use_as_card_art`, `history`, `mark`...). Claude
 reads the sheets, writes the prompt, looks at the results and fixes them; your corrections are saved as notes so later
 pictures keep them. Only one picture job runs on the graphics card at a time (`gpu.lock`), app or helper.
@@ -105,7 +121,7 @@ pictures keep them. Only one picture job runs on the graphics card at a time (`g
 ## Limits
 
 - SD 1.5 at 512-768 px is less detailed than some of the existing card art; **Finish** helps. Exact faces need a
-  per-character LoRA (trained elsewhere; the RX 580 can't train). Put its path in the sheet's **LoRA** field.
+  per-character LoRA (Characters > Training, on the CPU overnight; the RX 580 can't train on its graphics card).
 - Expect roughly a minute per picture on an RX 580, more with references and guides.
 
 ## For developers

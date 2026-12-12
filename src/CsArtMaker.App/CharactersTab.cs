@@ -29,6 +29,12 @@ public sealed class CharactersTab : Grid
 	readonly TextBox _must = Ui.Box( "One rule per line, e.g. black greatsword with hooked claw crossguard", true, 90 );
 	readonly TextBox _never = Ui.Box( "One per line, e.g. wings", true, 60 );
 	readonly TextBox _lora = Ui.Box( "Optional: a trained LoRA file for this character" );
+	readonly TextBox _combines = Ui.Box( "Fusion or Inspired forms: who they combine, comma separated (e.g. Nyxara the Maledictus, Yharon)" );
+	readonly TextBlock _trainText = Ui.Hint( "" );
+	readonly LiveTracker _trainTracker = new();
+	readonly List<Button> _trainButtons = new();
+	Button _trainCancel;
+	CancellationTokenSource _training;
 	readonly Slider _refStrength = new() { Minimum = 0.1, Maximum = 1.0, Value = 0.6 };
 	readonly StackPanel _notes = new() { Spacing = 2 };
 	readonly TextBox _newNote = Ui.Box( "Add a correction, e.g. the crossguard prongs curve down, not up" );
@@ -71,6 +77,7 @@ public sealed class CharactersTab : Grid
 		form.Children.Add( Ui.Labelled( "Also called", _aliases ) );
 		form.Children.Add( Ui.Labelled( "Cards", _cards ) );
 		form.Children.Add( Ui.Labelled( "Mastery", _mastery ) );
+		form.Children.Add( Ui.Labelled( "Combines", _combines ) );
 		form.Children.Add( Ui.Labelled( "About", _about ) );
 		form.Children.Add( Ui.Heading( "Look" ) );
 		form.Children.Add( _look );
@@ -105,6 +112,17 @@ public sealed class CharactersTab : Grid
 		form.Children.Add( Ui.Row( _sheetMake, _sheetCancel ) );
 		form.Children.Add( _sheetTracker );
 		form.Children.Add( _sheetResults );
+		form.Children.Add( Ui.Heading( "Training (makes them look like themselves)" ) );
+		form.Children.Add( Ui.Hint( "Teaches the model this character from their reference pictures (card art first, plus sheet pictures you kept), on this PC only. Runs on the processor: a few hours per character, so start it before bed. Leave the app open; the PC stays usable." ) );
+		var setup = Ui.Button( "Set up trainer (once, about 1.5 GB)", () => _ = Training( "Setting up the trainer", SetUpTrainer ) );
+		var trainOne = Ui.Button( "Train this character", () => _ = Training( "Training", c => TrainNow( new List<string> { _sheet.Name }, c ) ) );
+		_trainButtons.AddRange( new[] { setup, trainOne } );
+		_trainCancel = Ui.Button( "Stop", () => _training?.Cancel() );
+		_trainCancel.IsEnabled = false;
+		form.Children.Add( Ui.Row( setup, trainOne, _trainCancel ) );
+		form.Children.Add( Ui.Hint( "One character at a time. Test pictures (same prompt and seed each time, no reference pictures) are painted at 25, 50, 75 and 100% and appear in the library, so you can judge them and press Stop early. A stopped run continues where it left off next time." ) );
+		form.Children.Add( _trainText );
+		form.Children.Add( _trainTracker );
 		form.Children.Add( Ui.Heading( "Notes and corrections" ) );
 		form.Children.Add( _notes );
 		var noteRow = new Grid { ColumnDefinitions = new ColumnDefinitions( "*,Auto" ) };
@@ -148,6 +166,8 @@ public sealed class CharactersTab : Grid
 		_must.Text = string.Join( "\n", sheet.Must );
 		_never.Text = string.Join( "\n", sheet.Never );
 		_lora.Text = sheet.Lora;
+		_combines.Text = string.Join( ", ", sheet.Combines );
+		ShowTraining();
 		_refStrength.Value = sheet.RefStrength;
 		ShowNotes();
 		ShowRefs();
@@ -208,6 +228,7 @@ public sealed class CharactersTab : Grid
 		_sheet.Must = Ui.Lines( _must.Text );
 		_sheet.Never = Ui.Lines( _never.Text );
 		_sheet.Lora = _lora.Text?.Trim() ?? "";
+		_sheet.Combines = Ui.Commas( _combines.Text );
 		_sheet.RefStrength = Math.Round( _refStrength.Value, 2 );
 	}
 
@@ -228,6 +249,79 @@ public sealed class CharactersTab : Grid
 		{
 			_status.Text = "Saved. Making their first sheet pictures below; keep the ones that look right.";
 			_ = MakeSheet();
+		}
+	}
+
+	void ShowTraining()
+	{
+		if ( _sheet is null )
+			return;
+		var ready = CsArtMaker.Training.LocalTrainer.IsInstalled( Studio.Home );
+		var trained = !string.IsNullOrWhiteSpace( _sheet.Lora ) && File.Exists( _sheet.Lora );
+		_trainText.Text = (ready ? "Trainer ready. " : "Trainer not set up yet. ")
+			+ (trained ? $"{_sheet.Name} has a trained LoRA (word: {_sheet.LoraTrigger}); it is used in every picture of them." : $"{_sheet.Name} is not trained yet ({_sheet.Refs.Count} reference pictures).");
+	}
+
+	async Task<string> SetUpTrainer( CancellationToken cancel )
+	{
+		var progress = new UiProgress<string>( line => _trainTracker.Text = line );
+		await CsArtMaker.Training.LocalTrainer.Install( Studio.Home, progress, cancel );
+		return "Trainer ready.";
+	}
+
+	async Task<string> TrainNow( List<string> names, CancellationToken cancel )
+	{
+		if ( !CsArtMaker.Training.LocalTrainer.IsInstalled( Studio.Home ) )
+			return "Set up the trainer first.";
+		if ( names.Count == 1 && names[0] != "all" )
+		{
+			ReadForm();
+			Studio.Characters.Save( _sheet );
+		}
+		var progress = _trainTracker.Start( "Training" );
+		var result = await Task.Run( () => Studio.TrainCharacters( names, progress, cancel ) );
+		return result.Warnings.Count > 0 ? string.Join( "\n", result.Warnings ) : "Nothing to train.";
+	}
+
+	async Task Training( string what, Func<CancellationToken, Task<string>> work )
+	{
+		if ( _training is not null )
+			return;
+		if ( _sheet is null || string.IsNullOrWhiteSpace( _sheet.Id ) )
+		{
+			_trainText.Text = "Save the character first.";
+			return;
+		}
+		_training = new CancellationTokenSource();
+		foreach ( var b in _trainButtons )
+			b.IsEnabled = false;
+		_trainCancel.IsEnabled = true;
+		_trainTracker.Start( what );
+		try
+		{
+			var token = _training.Token;
+			_trainTracker.Stop( await work( token ) );
+		}
+		catch ( OperationCanceledException )
+		{
+			_trainTracker.Stop( "Stopped. Characters that finished keep their LoRA.", false );
+		}
+		catch ( Exception e )
+		{
+			_trainTracker.Stop( e.Message, false );
+			Studio.Home.Log( what + ": " + e );
+		}
+		finally
+		{
+			_training.Dispose();
+			_training = null;
+			foreach ( var b in _trainButtons )
+				b.IsEnabled = true;
+			_trainCancel.IsEnabled = false;
+			var keep = _sheet?.Name;
+			Reload();
+			if ( keep is not null && Studio.Characters.Find( keep ) is CharacterSheet fresh )
+				Show( fresh );
 		}
 	}
 

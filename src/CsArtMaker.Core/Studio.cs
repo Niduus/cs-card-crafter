@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Niduus. All rights reserved.
+using System.Text.Json;
 using CsArtMaker.Characters;
 using CsArtMaker.Engine;
 using CsArtMaker.Game;
@@ -218,7 +219,7 @@ public sealed class Studio
 		AddLoras( job, cast );
 
 		var finish = !r.Draft && (r.Finish ?? q.FinishNew);
-		var clean = !r.Draft && q.CleanCorners && !cutout;
+		var clean = q.CleanCorners && !cutout;
 		if ( r.FinalSize is int fs && fs > 0 )
 		{
 			q.FinalSize = fs;
@@ -240,7 +241,7 @@ public sealed class Studio
 		if ( clean )
 		{
 			for ( var i = 0; i < bases.Count; i++ )
-				await CleanCorners( bases[i], r.Mastery, plan, bases.Count > 1 ? $" ({i + 1} of {bases.Count})" : "", cancel, result );
+				await CleanCorners( bases[i], r.Mastery, plan, bases.Count > 1 ? $" ({i + 1} of {bases.Count})" : "", cancel, result, r.Draft );
 		}
 		if ( finish )
 		{
@@ -264,6 +265,93 @@ public sealed class Studio
 			result.Warnings.Add( $"With background: {string.Join( ", ", painted.Select( b => b.Id ) )}" );
 		}
 		return result;
+	}
+
+	/// <summary>
+	/// Trains LoRAs for the named characters (or "all" without one), one after another, on the CPU.
+	/// Each finished one is installed on its sheet right away, so a cancelled overnight run keeps what finished.
+	/// </summary>
+	public async Task<StudioResult> TrainCharacters( List<string> names, IProgress<EngineProgress> progress, CancellationToken cancel )
+	{
+		var result = new StudioResult();
+		var started = DateTime.UtcNow;
+		var sheets = names.Any( n => n.Equals( "all", StringComparison.OrdinalIgnoreCase ) )
+			? Characters.All().Where( c => string.IsNullOrWhiteSpace( c.Lora ) || !File.Exists( c.Lora ) ).ToList()
+			: names.Select( n => Characters.Find( n ) ?? throw new ArgumentException( $"No character sheet for \"{n}\"." ) ).ToList();
+		for ( var i = 0; i < sheets.Count; i++ )
+		{
+			var outer = progress;
+			var index = i;
+			var each = new Progress<EngineProgress>( p => outer?.Report( p with
+			{
+				Stage = sheets.Count > 1 ? $"{p.Stage} ({index + 1} of {sheets.Count})" : p.Stage,
+				Overall = p.Overall >= 0 ? (index + p.Overall) / sheets.Count : -1,
+			} ) );
+			try
+			{
+				var sheet = sheets[i];
+				var path = await Training.LocalTrainer.Train( Home, Characters, sheet, each, cancel,
+					( lora, step, steps, trigger, weight ) => TestLora( sheet, lora, trigger, weight, step, steps, result, cancel ) );
+				result.Warnings.Add( $"{sheets[i].Name}: LoRA trained and installed ({Path.GetFileName( path )})." );
+			}
+			catch ( Exception e ) when ( e is not OperationCanceledException )
+			{
+				result.Warnings.Add( $"{sheets[i].Name}: {e.Message}" );
+				Home.Log( $"training {sheets[i].Name}: {e}" );
+			}
+		}
+		result.Took = DateTime.UtcNow - started;
+		return result;
+	}
+
+	/// <summary>
+	/// Paints the training test pictures for one checkpoint: the same two prompts and seeds every time (full figure
+	/// and face), from text and the LoRA only (no reference pictures, no card art), so what shows is what the LoRA
+	/// has learned so far. Kind "training-test", Note "step N/M".
+	/// </summary>
+	public async Task TestLora( CharacterSheet sheet, string lora, string trigger, double weight, int step, int steps, StudioResult into, CancellationToken cancel )
+	{
+		var probe = JsonSerializer.Deserialize<CharacterSheet>( JsonSerializer.Serialize( sheet ) )!;
+		probe.Lora = lora;
+		probe.LoraWeight = weight;
+		probe.LoraTrigger = trigger;
+		var q = Quality();
+		var seed = 1000L + Math.Abs( sheet.Id.GetHashCode( StringComparison.Ordinal ) % 100000 );
+		var percent = (int)Math.Round( 100.0 * step / Math.Max( 1, steps ) );
+		foreach ( var view in new[] { SheetViews.Get( "front" ), SheetViews.Get( "face" ) }.Where( v => v is not null ) )
+		{
+			cancel.ThrowIfCancellationRequested();
+			var built = PromptBuilder.Build( $"{sheet.Name}, {view!.Words}, {SheetViews.Backdrop}", "None", new[] { probe }, StyleRules.Load( Home ) );
+			var (w, h) = q.SizeFor( view.Shape );
+			var job = new GenerateJob
+			{
+				Prompt = built.Positive,
+				NegativePrompt = built.Negative,
+				Width = w,
+				Height = h,
+				Steps = q.Steps,
+				Cfg = q.Cfg,
+				Sampler = q.Sampler,
+				Scheduler = q.Scheduler,
+				Attention = q.Attention,
+				Seeds = new List<long> { seed },
+			};
+			job.Loras.Add( new LoraUse( lora, weight ) );
+			var result = new StudioResult();
+			await Run( job, result, null, cancel, ( file, s2 ) => new ArtRecord
+			{
+				Kind = "training-test",
+				By = "trainer",
+				Description = $"{sheet.Name}: training test, {view.Name}, {percent}% (step {step} of {steps})",
+				Mastery = sheet.Mastery,
+				Note = $"step {step}/{steps}",
+			}, keepCharacters: new List<string> { sheet.Name } );
+			lock ( into )
+			{
+				into.Records.AddRange( result.Records );
+				into.Warnings.Add( $"{sheet.Name} test at {percent}% ({view.Name}): {string.Join( ", ", result.Records.Select( r => r.Id ) )}" );
+			}
+		}
 	}
 
 	/// <summary>Words that ask for a plain studio backdrop (no background / sheet pictures).</summary>
@@ -476,7 +564,7 @@ public sealed class Studio
 		if ( r.Draft && !draft )
 			result.Warnings.Add( "Rough drafts need the Fast drafts (LCM) download; painted normally." );
 		var steps = draft ? 6 : q.Steps;
-		var clean = !draft && q.CleanCorners;
+		var clean = q.CleanCorners;
 		var plan = new JobPlan( progress, views.Sum( v => { var (vw, vh) = q.SizeFor( v.Shape ); return JobPlan.Work( vw, vh, steps ) * count; } )
 			+ (clean ? views.Count * count * CornerWork( q ) : 0) );
 		var seed = r.Seed ?? Random.Shared.NextInt64( 1, int.MaxValue );
@@ -533,7 +621,7 @@ public sealed class Studio
 			}, keepCharacters: new List<string> { sheet.Name } );
 			if ( clean )
 				for ( var n = before; n < result.Records.Count; n++ )
-					await CleanCorners( result.Records[n], "None", plan, $" ({view.Name})", cancel, result );
+					await CleanCorners( result.Records[n], "None", plan, $" ({view.Name})", cancel, result, draft );
 		}
 		result.Took = DateTime.UtcNow - started;
 		return result;
@@ -551,7 +639,7 @@ public sealed class Studio
 
 	// ---------------------------------------------------------------- planning (for the live tracker)
 
-	static double CornerWork( QualitySettings q ) => 2 * JobPlan.Work( 640, 400, q.Steps * 0.75 );
+	static double CornerWork( QualitySettings q ) => JobPlan.Work( 768, 528, q.Steps * 0.85 );
 
 	static double FinishWork( QualitySettings q, int w, int h )
 	{
@@ -570,43 +658,61 @@ public sealed class Studio
 	/// Repaints the two bottom corners with plain background, where SD 1.5 likes to invent signatures and
 	/// watermarks. The picture file is updated in place (it is the first picture, before finishing).
 	/// </summary>
-	async Task CleanCorners( ArtRecord record, string mastery, JobPlan plan, string label, CancellationToken cancel, StudioResult result )
+	async Task CleanCorners( ArtRecord record, string mastery, JobPlan plan, string label, CancellationToken cancel, StudioResult result, bool draft = false )
 	{
+		// Both bottom corners in one engine run over the whole picture (the model sees the scene, so the repaint
+		// blends in), only the corner boxes kept from it. SD 1.5 invents signatures there, in drafts too.
 		var path = Library.PngPath( record );
 		var q = Quality();
 		using var source = Pictures.Load( path );
-		var cw = (int)(source.Width * 0.28);
-		var ch = (int)(source.Height * 0.15);
+		var cw = (int)(source.Width * 0.30);
+		var ch = (int)(source.Height * 0.16);
 		var corners = new[]
 		{
-			new Box( 0, source.Height - ch, cw, ch ),
-			new Box( source.Width - cw, source.Height - ch, cw, ch ),
+			new Shape { Kind = "rect", Points = new() { 0, source.Height - ch, cw, ch } },
+			new Shape { Kind = "rect", Points = new() { source.Width - cw, source.Height - ch, cw, ch } },
 		};
 		var style = MasteryStyles.Get( string.IsNullOrWhiteSpace( mastery ) ? record.Mastery : mastery );
-		var prompt = "seamless continuation of the surrounding background scenery, " + (style.Words.Length > 0 ? style.Words + ", " : "") + MasteryStyles.House;
-		var current = source.Copy();
-		try
+		var prompt = "seamless continuation of the surrounding background scenery, clean empty corners, " + (style.Words.Length > 0 ? style.Words + ", " : "") + MasteryStyles.House;
+		var folder = Path.Combine( Home.Jobs, ArtLibrary.NewId() + "-corners" );
+		using var mask = Drawings.Mask( source.Width, source.Height, corners );
+		var w = (int)Math.Round( source.Width / 8.0 ) * 8;
+		var h = (int)Math.Round( source.Height / 8.0 ) * 8;
+		using ( var sized = Pictures.Resize( source, w, h ) )
+			Pictures.SavePng( sized, Path.Combine( folder, "in", "picture.png" ) );
+		using ( var sizedMask = Pictures.Resize( mask, w, h ) )
+			Pictures.SavePng( sizedMask, Path.Combine( folder, "in", "mask.png" ) );
+		var lcm = draft && ModelCatalog.IsInstalled( Home, ModelCatalog.Lcm );
+		var job = new GenerateJob
 		{
-			for ( var c = 0; c < corners.Length; c++ )
-			{
-				var stage = plan.Stage( "Cleaning corners" + label, CornerWork( q ) / 2 );
-				var repainted = await RepaintArea( current, corners[c], prompt, MasteryStyles.HouseAvoid, 0.8, record.Seed + 7 + c, stage, cancel );
-				if ( repainted is null )
-				{
-					result.Warnings.Add( "Corner clean-up skipped (the engine stopped)." );
-					return;
-				}
-				current.Dispose();
-				current = repainted;
-			}
-			Pictures.SavePng( current, path );
-			record.Note = string.IsNullOrWhiteSpace( record.Note ) ? "corners cleaned" : record.Note + "; corners cleaned";
-			Library.Save( record );
-		}
-		finally
+			Prompt = prompt,
+			NegativePrompt = MasteryStyles.HouseAvoid,
+			Width = w,
+			Height = h,
+			Draft = lcm,
+			Steps = lcm ? 6 : q.Steps,
+			Cfg = lcm ? 1.5 : q.Cfg,
+			Sampler = q.Sampler,
+			Scheduler = q.Scheduler,
+			Attention = q.Attention,
+			Seeds = new() { (record.Seed + 7) % int.MaxValue },
+			InitImage = Path.Combine( folder, "in", "picture.png" ),
+			MaskImage = Path.Combine( folder, "in", "mask.png" ),
+			Strength = 0.85,
+		};
+		var stage = plan?.Stage( "Removing signatures" + label, CornerWork( q ) ) ?? new Progress<EngineProgress>();
+		var run = await EngineRunner.Run( Home, job, Path.Combine( folder, "out" ), stage, cancel );
+		if ( run.Images.Count == 0 )
 		{
-			current.Dispose();
+			result.Warnings.Add( "Signature clean-up skipped (the engine stopped)." );
+			return;
 		}
+		using var painted = Pictures.Load( run.Images[0] );
+		using var back = Pictures.Resize( painted, source.Width, source.Height );
+		using var blended = Pictures.KeepOutsideMask( source, back, mask, 10 );
+		Pictures.SavePng( blended, path );
+		record.Note = string.IsNullOrWhiteSpace( record.Note ) ? "corners cleaned" : record.Note + "; corners cleaned";
+		Library.Save( record );
 	}
 
 	/// <summary>Repaints one box of a picture (soft edges) at about 640 px and returns the whole picture, or null.</summary>
@@ -888,7 +994,11 @@ public sealed class Studio
 			finishScale = Math.Clamp( finishScale, 1.0, 4.0 );
 			var planQ = q.Copy();
 			planQ.Scale = finishScale;
-			var plan = new JobPlan( progress, FinishWork( planQ, source.Width, source.Height ) );
+			// An older or imported picture may still carry invented signatures: clean them before enlarging.
+			var cleanFirst = q.CleanCorners && Math.Max( source.Width, source.Height ) <= 1100 && !(parent.Note ?? "").Contains( "corners cleaned" );
+			var plan = new JobPlan( progress, FinishWork( planQ, source.Width, source.Height ) + (cleanFirst ? CornerWork( q ) : 0) );
+			if ( cleanFirst )
+				await CleanCorners( parent, r.Mastery, plan, "", cancel, result );
 			result.Records.Add( await Enhance( parent, prompt, negative, q, finishScale, loras, r.By, plan, "", cancel, result ) );
 			result.Took = DateTime.UtcNow - started;
 			return result;
@@ -920,6 +1030,9 @@ public sealed class Studio
 			By = r.By,
 			Description = string.IsNullOrWhiteSpace( r.Description ) ? parent?.Description ?? "" : r.Description,
 		}, keepCharacters: Names( cast, parent ) );
+		if ( Quality().CleanCorners && w * h <= 1100 * 800 )
+			foreach ( var made in result.Records.ToList() )
+				await CleanCorners( made, r.Mastery, null, "", cancel, result, r.Draft );
 		return result;
 	}
 
@@ -1152,10 +1265,20 @@ public sealed class Studio
 		job.References.AddRange( wanted.Take( 4 ) );
 	}
 
-	static void AddLoras( GenerateJob job, List<CharacterSheet> cast )
+	void AddLoras( GenerateJob job, List<CharacterSheet> cast )
 	{
-		foreach ( var c in cast.Where( c => !string.IsNullOrWhiteSpace( c.Lora ) && File.Exists( c.Lora ) ) )
-			job.Loras.Add( new LoraUse( c.Lora, c.LoraWeight ) );
+		foreach ( var c in cast )
+		{
+			if ( !string.IsNullOrWhiteSpace( c.Lora ) && File.Exists( c.Lora ) )
+				job.Loras.Add( new LoraUse( c.Lora, c.LoraWeight ) );
+			else
+			{
+				// A fusion or Inspired form without its own LoRA borrows its parts' LoRAs, softer.
+				foreach ( var part in c.Combines.Select( Characters.Find ).Where( p => p is not null && !string.IsNullOrWhiteSpace( p.Lora ) && File.Exists( p.Lora ) ) )
+					job.Loras.Add( new LoraUse( part!.Lora, Math.Min( 0.5, part.LoraWeight ) ) );
+			}
+		}
+		job.Loras = job.Loras.GroupBy( l => l.Path ).Select( g => g.First() ).Take( 4 ).ToList();
 	}
 
 	static List<long> Seeds( long? seed, int count )

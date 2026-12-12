@@ -12,5 +12,8 @@
 	</ItemGroup>
 	<ItemGroup>
 		<EmbeddedResource Include="Characters\Seed\*.json" />
+		<!-- The local LoRA trainer's Python scripts, written into the Art Maker folder's trainer/ when used. -->
+		<EmbeddedResource Include="..\..\tools\lora-training\train_lora.py" LogicalName="CsArtMaker.Training.train_lora.py" />
+		<EmbeddedResource Include="..\..\tools\lora-training\run_local.py" LogicalName="CsArtMaker.Training.run_local.py" />
 	</ItemGroup>
 </Project>

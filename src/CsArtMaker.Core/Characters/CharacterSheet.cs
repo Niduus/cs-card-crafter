@@ -58,6 +58,13 @@ public sealed class CharacterSheet
 	/// <summary>A trained add-on for this character (LoRA), when one exists.</summary>
 	public string Lora { get; set; } = "";
 	public double LoraWeight { get; set; } = 0.8;
+	/// <summary>
+	/// For fusion or Inspired forms: the characters this one combines (e.g. The All-Inspiring Nyxara = Nyxara the
+	/// Maledictus + Yharon). Their LoRAs help when this form has none of its own.
+	/// </summary>
+	public List<string> Combines { get; set; } = new();
+	/// <summary>The word the LoRA was trained on (e.g. "csnyxara"); added to prompts whenever the LoRA is used.</summary>
+	public string LoraTrigger { get; set; } = "";
 	public DateTime Updated { get; set; } = DateTime.Now;
 
 	public static string Slug( string name ) =>
