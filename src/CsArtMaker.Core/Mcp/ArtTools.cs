@@ -102,6 +102,14 @@ public sealed class ArtTools
 				("mastery", Str( "" )), ("strength", Num( "0.3 touch up .. 0.75 redraw (default 0.55)" )), ("count", Int( "1-4 (default 2)" )), ("seed", Int( "" )),
 				("draft", Bool( "" )), ("use_references", Bool( "" )), ("reference_strength", Num( "" )), ("extra_references", StrList( "" )),
 				("avoid", Str( "" )), ("padding", Int( "Context pixels around the area (default 64)" )), ("wait_seconds", Int( "" )) ), "image", "area", "description" ),
+		Tool( "compose_scene", "Group art (2-6 characters) made ONE BY ONE so nobody blends into anybody: a background (given or painted), each character painted alone with only their own sheet/refs/LoRA (or an existing picture of them), cut out, placed (x = feet centre 0..1, y = feet line 0..1, height = fraction of the scene), contact shadow + gentle light tint, then only a thin band at each outline is repainted. Use this, not create, whenever 2+ characters must stay 1:1. Afterwards stamp weapons with stamp_weapon and fix small things with fix.",
+			Obj( ("background", Str( "Optional background picture (id or file)" )), ("background_description", Str( "Scene to paint behind them when no background is given" )),
+				("mastery", Str( "" )), ("shape", Str( "card (default), wide, square" )),
+				("figures", Arr( "The characters, back to front", Obj( ("character", Str( "" )), ("description", Str( "Pose/action for them alone, e.g. 'kneeling, head bowed'" )),
+					("picture", Str( "Optional existing picture of them" )), ("x", Num( "Feet centre 0..1" )), ("y", Num( "Feet line 0..1 (default 0.95)" )),
+					("height", Num( "Fraction of the scene height (default 0.8)" )), ("flip", Bool( "" )), ("layer", Int( "Higher = in front" )), ("seed", Int( "" )) ) )),
+				("light_match", Num( "0 exact colours .. 1 scene tint (default 0.3)" )), ("shadows", Bool( "Contact shadows (default true)" )), ("blend_edges", Bool( "Repaint outlines (default true)" )),
+				("draft", Bool( "Fast rough figures" )), ("finish", Bool( "Enlarge + gentle detail afterwards" )), ("wait_seconds", Int( "" )) ), "figures" ),
 		Tool( "stamp_weapon", "Put a character's REAL weapon into a picture, 1:1 with its reference (never redrawn): cut out of the reference, turned/scaled so its hilt and tip land on the given points, then only a thin seam is blended into the light. Use for every picture that shows a character's weapon. View the picture with grid=true first to pick the points. Rotated or mid-slash weapons: tip_scale for angle, swing for a fading slash trail; keep boxes for fingers that wrap the grip.",
 			Obj( ("image", Str( "Library id or file" )), ("character", Str( "Whose weapon" )),
 				("hilt", Arr( "[x, y] where the grip/pommel end goes, picture pixels", Num( "" ) )), ("tip", Arr( "[x, y] where the tip goes", Num( "" ) )),
@@ -168,6 +176,7 @@ public sealed class ArtTools
 				"view" => View( a ),
 				"create" => await StartAndWait( a, "create: " + S( a, "description" ), ( p, c ) => _studio.Create( CreateFrom( a ), p, c ) ),
 				"fix" => await StartAndWait( a, "fix: " + S( a, "description" ), ( p, c ) => _studio.Fix( FixFrom( a ), p, c ) ),
+				"compose_scene" => await StartAndWait( a, "scene: " + string.Join( ", ", (a["figures"] as JsonArray ?? new()).OfType<JsonObject>().Select( f => S( f, "character" ) ) ), ( p, c ) => _studio.Compose( ComposeFrom( a ), p, c ) ),
 				"stamp_weapon" => await StartAndWait( a, $"weapon: {S( a, "character" )}", ( p, c ) => _studio.StampWeapon( StampFrom( a ), p, c ) ),
 				"rework" => await StartAndWait( a, $"{S( a, "kind" )}: {S( a, "image" )}", ( p, c ) => _studio.Rework( ReworkFrom( a ), p, c ) ),
 				"job_status" => await JobStatus( a ),
@@ -624,6 +633,32 @@ public sealed class ArtTools
 		ExtraReferences = (L( a, "extra_references" ) ?? new()).Select( ResolvePicture ).ToList(),
 		Avoid = S( a, "avoid" ),
 		Padding = (int)(N( a, "padding" ) ?? 64),
+		By = "Claude",
+	};
+
+	ComposeRequest ComposeFrom( JsonObject a ) => new()
+	{
+		Background = S( a, "background" ) is { Length: > 0 } bg ? ResolvePicture( bg ) : null,
+		BackgroundDescription = S( a, "background_description" ),
+		Mastery = S( a, "mastery" ),
+		Shape = S( a, "shape" ) is { Length: > 0 } sh ? sh : "card",
+		Figures = (a["figures"] as JsonArray ?? new()).OfType<JsonObject>().Select( f => new ComposeFigure
+		{
+			Character = S( f, "character" ),
+			Description = S( f, "description" ) is { Length: > 0 } d ? d : "standing",
+			Picture = S( f, "picture" ) is { Length: > 0 } pic ? ResolvePicture( pic ) : null,
+			X = N( f, "x" ) ?? 0.5,
+			Y = N( f, "y" ) ?? 0.95,
+			Height = N( f, "height" ) ?? 0.8,
+			Flip = B( f, "flip" ) ?? false,
+			Layer = (int)(N( f, "layer" ) ?? 0),
+			Seed = N( f, "seed" ) is double sd ? (long)sd : null,
+		} ).ToList(),
+		LightMatch = N( a, "light_match" ) ?? 0.3,
+		Shadows = B( a, "shadows" ) ?? true,
+		BlendEdges = B( a, "blend_edges" ) ?? true,
+		Draft = B( a, "draft" ) ?? false,
+		Finish = B( a, "finish" ),
 		By = "Claude",
 	};
 
