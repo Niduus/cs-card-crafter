@@ -892,3 +892,31 @@ public class NudeWordTests
 		Assert.Equal( "a strip of light across the sky", Directions.Rewrite( "a strip of light across the sky", new[] { n } ) );
 	}
 }
+
+public class SheetViewTests
+{
+	[Fact]
+	public void BodyViewsDropTheWeaponAndUseTheirOwnViewPicture()
+	{
+		var lum = new CharacterSheet
+		{
+			Id = "l", Name = "Luminous", Look = "long black hair in a high bun with loose strands glowing blue, glowing blue eyes",
+			Must = new() { "Luminous's scythe: huge black scythe" },
+			Refs = new()
+			{
+				new CharacterRef { File = "a.png", Shows = "Luminous with her scythe", UseAsReference = true },
+				new CharacterRef { File = "b.png", Shows = "Luminous full body, back view, design sheet", UseAsReference = false },
+			},
+		};
+		var back = SheetViews.ForView( lum, "back", out var viewRef );
+		Assert.Equal( "b.png", viewRef.File );
+		Assert.Single( back.Refs, r => r.UseAsReference );
+		Assert.DoesNotContain( back.Must, m => m.Contains( "scythe" ) );
+		Assert.True( lum.Refs[0].UseAsReference ); // the real sheet is untouched
+		Assert.Same( lum, SheetViews.ForView( lum, "face", out _ ) );
+		// The glowing blue strands belong to her hair: blue hair is not kept out.
+		var hair = DesignLocks.Effective( lum ).Single( l => l.Part == "hair" );
+		Assert.DoesNotContain( "blue hair", hair.Avoid );
+		Assert.Contains( "red hair", hair.Avoid );
+	}
+}

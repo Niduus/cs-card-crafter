@@ -1076,15 +1076,20 @@ public sealed class Studio
 		{
 			var view = views[i];
 			var scene = $"{sheet.Name}, {view.Words}, {SheetViews.Backdrop}" + (string.IsNullOrWhiteSpace( r.Extra ) ? "" : ", " + r.Extra.Trim());
-			// No Mastery mood on sheets: the character's own colours matter here (Masterless's black-and-white mood
-			// turned Yharon's opal scales grey).
-			var built = PromptBuilder.Build( scene, "None", new[] { sheet }, StyleRules.Load( Home ) );
+			// Body views are a turnaround: no weapon (it has its own view), and the design-sheet picture of the same
+			// view (when there is one) is the reference, not the card art's action pose.
+			var viewSheet = SheetViews.ForView( sheet, view.Id, out var viewRef );
+			// No Mastery mood and no house style on sheets: the character's own colours on a plain backdrop matter
+			// here (Masterless's black-and-white mood turned Yharon's opal scales grey; the house style's smoke,
+			// mist and "avoid plain background" painted scenery into turnarounds).
+			var built = PromptBuilder.Build( scene, "None", new[] { viewSheet }, StyleRules.Load( Home ), houseStyle: false );
+			built = built with { Positive = built.Positive + ", " + SheetViews.Style };
 			var shape = art is not null && view.Shape == "portrait" && art.Width > art.Height * 1.2 ? "wide" : view.Shape;
 			var (w, h) = q.SizeFor( shape );
 			var job = new GenerateJob
 			{
 				Prompt = built.Positive,
-				NegativePrompt = Join( built.Negative, "monochrome, greyscale, black and white, desaturated, scenery, landscape, busy background, multiple people, multiple characters, cropped head, cropped feet" ),
+				NegativePrompt = Join( built.Negative, SheetViews.Avoid ),
 				Width = w,
 				Height = h,
 				Draft = draft,
@@ -1096,9 +1101,9 @@ public sealed class Studio
 				Seeds = Seeds( seed + i * 10, count ),
 			};
 			// Sheets should look like the card art, so the references pull harder than in scenes.
-			AddReferences( job, new List<CharacterSheet> { sheet }, r.UseReferences, Math.Max( sheet.RefStrength, 0.85 ), null, result );
+			AddReferences( job, new List<CharacterSheet> { viewSheet }, r.UseReferences, Math.Max( sheet.RefStrength, 0.85 ), null, result );
 			AddLoras( job, new List<CharacterSheet> { sheet } );
-			if ( art is not null )
+			if ( art is not null && viewRef is null )
 			{
 				var (crop, strength, outline) = SheetStart( view.Id );
 				using var start = SheetCanvas( art, crop, w, h, view.Id == "face" );

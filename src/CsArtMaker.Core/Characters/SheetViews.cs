@@ -20,6 +20,35 @@ public static class SheetViews
 		new SheetView( "outfit", "Outfit and armour detail", "square", "close-up of the outfit and armour, upper body, detailed materials, engraving and trim" ),
 	};
 
+	/// <summary>Sheet style instead of the house style: a clean render, no scenery or effects.</summary>
+	public const string Style = "clean character design sheet render, highly detailed, sharp focus, best quality";
+
+	/// <summary>What sheet pictures must never have.</summary>
+	public const string Avoid = "(scenery, landscape, background props, rain, smoke, mist, magic effects, action pose, dynamic pose:1.3), " +
+		"monochrome, greyscale, black and white, desaturated, busy background, multiple people, multiple characters, cropped head, cropped feet, " +
+		"blurry, lowres, deformed, bad anatomy, bad hands, extra fingers, extra limbs, poorly drawn face, duplicate, " +
+		"(watermark, signature, text, letters, logo, username:1.4)";
+
+	/// <summary>Body turnaround views (no weapon; their design-sheet picture leads).</summary>
+	static readonly Dictionary<string, string> BodyViews = new() { ["front"] = "front view", ["back"] = "back view", ["side"] = "side view" };
+
+	/// <summary>
+	/// The sheet as one view should use it. Body views drop the weapon (Directions, so its colours and glow go too)
+	/// and, when the character has a design-sheet picture of that view, use it as the only reference.
+	/// </summary>
+	public static CharacterSheet ForView( CharacterSheet sheet, string viewId, out CharacterRef viewRef )
+	{
+		viewRef = null;
+		if ( !BodyViews.TryGetValue( viewId ?? "", out var words ) )
+			return sheet;
+		var copy = CsArtMaker.Prompting.Directions.Apply( sheet, new CsArtMaker.Prompting.Changes { NoWeapon = true } );
+		viewRef = copy.Refs.FirstOrDefault( r => (r.Shows ?? "").ToLowerInvariant().Contains( words ) );
+		if ( viewRef is not null )
+			foreach ( var r in copy.Refs )
+				r.UseAsReference = ReferenceEquals( r, viewRef );
+		return copy;
+	}
+
 	public const string Backdrop = "character reference sheet, true to the original colors, full color, plain neutral mid grey studio background, even soft lighting, centred, no scenery";
 
 	public static SheetView Get( string id ) =>

@@ -33,7 +33,7 @@ public static class Directions
 	static readonly string[] OutfitWords = { "armor", "armour", "dress", "gown", "outfit", "clothes", "clothing", "wearing", "wears", "robe", "suit", "kimono", "uniform", "bikini", "swimsuit", "shirt", "pajamas", "pyjamas", "nightgown", "casual", "undress" };
 	static readonly string[] HairWords = { "hair", "ponytail", "bun", "braid", "pigtails", "twintails" };
 	static readonly string[] CapeWords = { "cape", "cloak", "mantle" };
-	static readonly string[] NoWeaponPhrases = { "without her sword", "without his sword", "without a sword", "without their sword", "no sword", "unarmed", "sheathed", "puts down", "put down", "drops her sword", "drops his sword" };
+	static readonly string[] NoWeaponPhrases = { "without her sword", "without his sword", "without a sword", "without their sword", "no sword", "no weapon", "without a weapon", "without her weapon", "without his weapon", "without her scythe", "without his scythe", "unarmed", "sheathed", "puts down", "put down", "drops her sword", "drops his sword" };
 	static readonly string[] ClothingLookWords = { "armour", "armor", "breastplate", "pauldron", "gauntlet", "boots", "boot", "gorget", "collar", "cuirass", "greaves", "plate", "cape", "cloak", "train", "skirt", "dress", "gown", "robe", "midriff", "corset", "helmet", "tabard", "coat", "sleeve", "glove", "belt", "gem at the throat" };
 	static readonly string[] HairStyleWords = { "long", "short", "straight", "loose", "flowing", "bangs", "down", "bun", "ponytail", "braid", "tied", "high bun" };
 
@@ -157,7 +157,7 @@ public static class Directions
 		var copy = JsonSerializer.Deserialize<CharacterSheet>( JsonSerializer.Serialize( sheet ) )!;
 		var look = (copy.Look ?? "").Split( ',' ).Select( p => p.Trim() ).Where( p => p.Length > 0 ).ToList();
 		bool Clothing( string p ) => ClothingLookWords.Any( w => p.ToLowerInvariant().Contains( w ) );
-		bool Weapon( string p ) => Regex.IsMatch( p.ToLowerInvariant(), @"\b(sword|blade|greatsword|weapon|spear|axe|staff|hilt)\b" );
+		bool Weapon( string p ) => DesignLocks.WeaponWords.IsMatch( p );
 		if ( ch.Outfit )
 		{
 			look = look.Where( p => !Clothing( p ) ).ToList();
