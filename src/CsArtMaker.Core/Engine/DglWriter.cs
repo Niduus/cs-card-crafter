@@ -23,7 +23,9 @@ public static class DglWriter
 		s.AppendLine( "# Written by CS Art Maker" );
 		s.AppendLine();
 		s.AppendLine( "var {" );
-		Var( s, "weights", ModelCatalog.PathOf( home, ModelCatalog.Checkpoint ) );
+		Var( s, "weights", ModelCatalog.PathOf( home, job.Xl ? ModelCatalog.CheckpointXl : ModelCatalog.Checkpoint ) );
+		if ( job.Xl )
+			Var( s, "vae_path", ModelCatalog.PathOf( home, ModelCatalog.VaeXl ) );
 		Var( s, "prompt", job.Prompt );
 		Var( s, "negative_prompt", job.NegativePrompt );
 		Var( s, "output_path", job.OutputPattern );
@@ -184,9 +186,11 @@ public static class DglWriter
 	static (string Unet, string Text) LoadModels( StringBuilder s, GenerateJob job, List<LoraUse> loras )
 	{
 		var attention = job.Attention is "flash" or "off" ? $", attn_type = \"{job.Attention}\"" : "";
-		s.AppendLine( $"    base_unet = load_unet(weights, family = \"sd1\"{attention})" );
-		s.AppendLine( "    base_text = load_text_encoder(weights, family = \"sd1\")" );
-		s.AppendLine( "    vae = load_vae(weights, family = \"sd1\")" );
+		var family = job.Xl ? "sdxl" : "sd1";
+		s.AppendLine( $"    base_unet = load_unet(weights, family = \"{family}\"{attention})" );
+		s.AppendLine( $"    base_text = load_text_encoder(weights, family = \"{family}\")" );
+		// SDXL uses the fp16-fixed decoder (the checkpoint's own one turns black in half precision).
+		s.AppendLine( job.Xl ? "    vae = load_vae(vae_path, family = \"sdxl\", conv_scale = 0.03125)" : "    vae = load_vae(weights, family = \"sd1\")" );
 		var unet = "base_unet";
 		var text = "base_text";
 		for ( var i = 0; i < loras.Count; i++ )
@@ -215,7 +219,9 @@ public static class DglWriter
 		s.AppendLine( "# Written by CS Art Maker (detail pass)" );
 		s.AppendLine();
 		s.AppendLine( "var {" );
-		Var( s, "weights", ModelCatalog.PathOf( home, ModelCatalog.Checkpoint ) );
+		Var( s, "weights", ModelCatalog.PathOf( home, job.Xl ? ModelCatalog.CheckpointXl : ModelCatalog.Checkpoint ) );
+		if ( job.Xl )
+			Var( s, "vae_path", ModelCatalog.PathOf( home, ModelCatalog.VaeXl ) );
 		Var( s, "prompt", job.Prompt );
 		Var( s, "negative_prompt", job.NegativePrompt );
 		Var( s, "output_path", job.OutputPattern );
@@ -325,7 +331,7 @@ public static class DglWriter
 	/// <summary>The add-on models a job needs that are not installed yet (empty = ready to run).</summary>
 	public static List<ModelItem> Missing( GenerateJob job, ArtHome home )
 	{
-		var ids = new List<string> { ModelCatalog.Checkpoint };
+		var ids = job.Xl ? new List<string> { ModelCatalog.CheckpointXl, ModelCatalog.VaeXl } : new List<string> { ModelCatalog.Checkpoint };
 		if ( job.Draft )
 			ids.Add( ModelCatalog.Lcm );
 		if ( job.References.Count > 0 )

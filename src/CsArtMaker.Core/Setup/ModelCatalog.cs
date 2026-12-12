@@ -30,6 +30,8 @@ public static class ModelCatalog
 	public const string Cutout = "cutout";
 	public const string TextDetect = "text-detect";
 	public const string FaceDetect = "face-detect";
+	public const string CheckpointXl = "checkpoint-xl";
+	public const string VaeXl = "vae-xl";
 
 	/// <summary>Items that come inside an archive: the file to take out of it (the rest is thrown away).</summary>
 	public static readonly IReadOnlyDictionary<string, string> ArchiveEntries = new Dictionary<string, string>
@@ -74,6 +76,12 @@ public static class ModelCatalog
 		new ModelItem( TextDetect, "Text finder (PP-OCRv4)", "Finds invented signatures, logos and letters anywhere in a picture so they are painted out.",
 			"removers/ch_PP-OCRv4_det_infer.onnx", 4_700_000, false,
 			"https://files.pythonhosted.org/packages/ba/12/1e5497183bdbe782dbb91bad1d0d2297dba4d2831b2652657f7517bfc6df/rapidocr_onnxruntime-1.4.4-py3-none-any.whl" ),
+		new ModelItem( CheckpointXl, "DreamShaper XL Turbo (SDXL)", "A stronger art model: smoother, more polished faces and light. Paints at about 1024 px in 8 steps; slower per step than DreamShaper 8. Choose it under Settings > Art model.",
+			"checkpoints/DreamShaperXL_Turbo_v2_1.safetensors", 6_939_000_000, false,
+			"https://huggingface.co/Lykon/dreamshaper-xl-v2-turbo/resolve/main/DreamShaperXL_Turbo_v2_1.safetensors" ),
+		new ModelItem( VaeXl, "SDXL picture decoder (fp16 fix)", "Needed with the SDXL art model: turns its latents into pictures without black or speckled results.",
+			"vae/sdxl_vae.safetensors", 334_600_000, false,
+			"https://huggingface.co/madebyollin/sdxl-vae-fp16-fix/resolve/main/sdxl_vae.safetensors" ),
 		new ModelItem( FaceDetect, "Face finder (RetinaFace)", "Finds the face in each new picture so it is repainted from the character's portrait (their face stays 1:1).",
 			"removers/retinaface_mv2.onnx", 12_500_000, false,
 			"https://github.com/yakhyo/uniface/releases/download/weights/retinaface_mv2.onnx" ),

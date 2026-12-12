@@ -59,6 +59,9 @@ public sealed class QualitySettings
 	/// <summary>Repaint the bottom corners of each new picture with plain background (removes invented signatures).</summary>
 	public bool CleanCorners { get; set; } = true;
 
+	/// <summary>"sd15" (DreamShaper 8) or "xl" (DreamShaper XL Turbo, when downloaded).</summary>
+	public string ArtModel { get; set; } = "sd15";
+
 	/// <summary>Find the face in each new picture of one character and repaint it from their portrait reference.</summary>
 	public bool FaceFix { get; set; } = true;
 

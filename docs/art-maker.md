@@ -241,3 +241,9 @@ Captions name only what changes between training pictures (framing, view, backgr
 - Used only when the head looks the same way (difference in nose offset of 0.22 eye-widths or less). Turned heads fall back to the portrait repaint.
 - 0.1.31: the stamped face is shaded by the scene (`FaceStamp.Relight`). Her features and colours stay, while the painted picture's broad light and shadow (blurred over 0.18 eye-widths) and some of its coloured light replace the card art's lighting.
 - 0.1.32: after the stamp and relight, a 0.3-strength face-only painting pass over the head (canonical refs at 0.8) redraws the face in the picture's brushwork, so it doesn't look pasted on.
+
+## SDXL art model (0.1.33)
+
+- Settings > Art model: DreamShaper 8 (SD 1.5, the default) or DreamShaper XL Turbo (SDXL), which has to be downloaded on Setup (6.9 GB checkpoint plus the 335 MB fp16-fix SDXL VAE from Hugging Face).
+- With XL (`Engine/XlModel`), every job gets family `sdxl`, the fp16-fix VAE, 8 steps (5 for drafts), CFG 2 and dpm++2m karras. New pictures and fixes are painted at about one megapixel. IP-Adapter references, ControlNet guides, the LCM draft LoRA and character LoRAs are SD 1.5 only, so they are left out, and the reply says so. The face stamp gives the face.
+- XL scripts pass `sd-cli --check` on the pinned engine (plain, masked and tiles).

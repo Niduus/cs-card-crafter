@@ -39,6 +39,8 @@ public sealed class SettingsTab : ScrollViewer
 	readonly CheckBox _tileGuide = new() { Content = "Use the detail guide (ControlNet Tile) when it is downloaded" };
 	readonly NumericUpDown _guideStrength = Number( 0.2, 1, 0.05, "0.00" );
 	readonly ComboBox _attention = Choice( "auto", "flash", "off" );
+	static readonly string[] ArtModels = { "DreamShaper 8 (SD 1.5)", "DreamShaper XL Turbo (SDXL)" };
+	readonly ComboBox _artModel = new() { ItemsSource = ArtModels, MinWidth = 260 };
 	readonly CheckBox _tiledVae = new() { Content = "Decode big pictures in pieces (keeps memory low)" };
 	bool _loading;
 
@@ -58,6 +60,7 @@ public sealed class SettingsTab : ScrollViewer
 		page.Children.Add( _estimate );
 
 		page.Children.Add( Ui.Heading( "1. First picture" ) );
+		page.Children.Add( Field( "Art model", _artModel, "DreamShaper XL Turbo paints smoother, more polished faces and light at about 1024 px in 8 steps (download it on Setup, about 7 GB). With it, look-alike references, pose guides and character LoRAs are left out (they are SD 1.5 only); faces come from the card-art face stamp." ) );
 		page.Children.Add( Field( "Size (long side, px)", _baseSize, "The first painting. DreamShaper (SD 1.5) composes best at 640-832 px; bigger here tends to repeat heads or bodies. Detail comes from finishing, not from this." ) );
 		page.Children.Add( Field( "Steps", _steps, "How many times the picture is refined. 28-40 is plenty; past 50 changes little." ) );
 		page.Children.Add( Field( "Prompt strength (CFG)", _cfg, "How strictly it follows the description. 6-8 is natural; higher gets harsh, oversaturated colours." ) );
@@ -96,7 +99,13 @@ public sealed class SettingsTab : ScrollViewer
 		_preset.SelectionChanged += ( _, _ ) =>
 		{
 			if ( !_loading && _preset.SelectedItem is string name && name != QualitySettings.Custom )
-				Apply( QualitySettings.Preset( name ) );
+			{
+				// A preset sets quality, not which art model or face rule is used.
+				var preset = QualitySettings.Preset( name );
+				preset.ArtModel = _artModel.SelectedIndex == 1 ? "xl" : "sd15";
+				preset.FaceFix = _faceFix.IsChecked == true;
+				Apply( preset );
+			}
 		};
 		var pc = ArtSettings.Load( Home );
 		_keepResponsive.IsChecked = pc.KeepResponsive;
@@ -106,7 +115,7 @@ public sealed class SettingsTab : ScrollViewer
 		_reserve.ValueChanged += ( _, _ ) => SavePc();
 		foreach ( var n in new[] { _baseSize, _steps, _cfg, _passes, _pop, _strength, _detailSteps, _tileSize, _overlap, _guideStrength } )
 			n.ValueChanged += ( _, _ ) => Changed();
-		foreach ( var c in new[] { _sampler, _scheduler, _upscaler, _attention, _finalSize } )
+		foreach ( var c in new[] { _sampler, _scheduler, _upscaler, _attention, _finalSize, _artModel } )
 			c.SelectionChanged += ( _, _ ) => Changed();
 		foreach ( var c in new[] { _finishNew, _tileGuide, _tiledVae, _cleanCorners, _faceFix } )
 			c.IsCheckedChanged += ( _, _ ) => Changed();
@@ -166,6 +175,7 @@ public sealed class SettingsTab : ScrollViewer
 		_tileGuide.IsChecked = q.TileGuide;
 		_guideStrength.Value = (decimal)q.TileGuideStrength;
 		_attention.SelectedItem = q.Attention;
+		_artModel.SelectedIndex = q.ArtModel == "xl" ? 1 : 0;
 		_tiledVae.IsChecked = q.TiledVae;
 		_loading = false;
 		ShowEstimate( q );
@@ -193,6 +203,7 @@ public sealed class SettingsTab : ScrollViewer
 		TileGuide = _tileGuide.IsChecked == true,
 		TileGuideStrength = (double)(_guideStrength.Value ?? 0.6m),
 		Attention = _attention.SelectedItem as string ?? "auto",
+		ArtModel = _artModel.SelectedIndex == 1 ? "xl" : "sd15",
 		TiledVae = _tiledVae.IsChecked == true,
 	};
 
