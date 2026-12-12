@@ -547,6 +547,29 @@ public sealed class Studio
 		return Library.Add( record, cut );
 	}
 
+	/// <summary>
+	/// Draws the character's design sheet (house format: views, portrait, eye, parts with notes, weapon, palette)
+	/// from their reference pictures and saves it to the library as a "design-sheet" picture. CPU, about a second.
+	/// </summary>
+	public ArtRecord MakeDesignSheet( string character, string by = "Niduus" )
+	{
+		var sheet = Characters.Find( character ) ?? throw new ArgumentException( $"No character sheet for \"{character}\"." );
+		var started = DateTime.Now;
+		using var picture = DesignSheet.Render( sheet, Characters, TitleFont() );
+		return Library.Add( new ArtRecord
+		{
+			Kind = "design-sheet",
+			By = by,
+			Description = $"{sheet.Name}: design sheet",
+			Mastery = sheet.Mastery,
+			Characters = new List<string> { sheet.Name },
+			Width = picture.Width,
+			Height = picture.Height,
+			Seconds = (DateTime.Now - started).TotalSeconds,
+			Note = sheet.Status,
+		}, picture );
+	}
+
 	// ---------------------------------------------------------------- character sheet pictures
 
 	/// <summary>

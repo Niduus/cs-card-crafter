@@ -15,6 +15,28 @@ public sealed class CharacterRef
 	public bool UseAsReference { get; set; } = true;
 }
 
+/// <summary>
+/// One piece of a character's design for the design sheet: an armour piece, a weapon part, a body feature or a
+/// fabric/pattern detail, with short notes ("Hemispherical dome", "Maledictus curse veins").
+/// </summary>
+public sealed class DesignPart
+{
+	public string Name { get; set; } = "";
+	/// <summary>armour, weapon, body or detail. Weapon parts go in the weapon column of the sheet.</summary>
+	public string Group { get; set; } = "armour";
+	public List<string> Notes { get; set; } = new();
+	/// <summary>Optional: the reference picture showing it (its file name, "ref:N", or words from its Shows).</summary>
+	public string Picture { get; set; } = "";
+}
+
+/// <summary>A named colour of the character's palette.</summary>
+public sealed class Swatch
+{
+	public string Name { get; set; } = "";
+	/// <summary>#RRGGBB</summary>
+	public string Hex { get; set; } = "";
+}
+
 /// <summary>A part of a card's art to keep as a reference, e.g. the character's body or their sword up close.</summary>
 public sealed class CardCrop
 {
@@ -65,6 +87,11 @@ public sealed class CharacterSheet
 	public List<string> Combines { get; set; } = new();
 	/// <summary>The word the LoRA was trained on (e.g. "csnyxara"); added to prompts whenever the LoRA is used.</summary>
 	public string LoraTrigger { get; set; } = "";
+	/// <summary>Design sheet: every armour piece, weapon part and detail with notes (see DesignSheet).</summary>
+	public List<DesignPart> Parts { get; set; } = new();
+	public List<Swatch> Palette { get; set; } = new();
+	/// <summary>Design status shown on the sheet: Draft or Approved.</summary>
+	public string Status { get; set; } = "Draft";
 	public DateTime Updated { get; set; } = DateTime.Now;
 
 	public static string Slug( string name ) =>

@@ -29,6 +29,10 @@ public sealed class CharactersTab : Grid
 	readonly TextBox _must = Ui.Box( "One rule per line, e.g. black greatsword with hooked claw crossguard", true, 90 );
 	readonly TextBox _never = Ui.Box( "One per line, e.g. wings", true, 60 );
 	readonly TextBox _lora = Ui.Box( "Optional: a trained LoRA file for this character" );
+	readonly TextBox _parts = Ui.Box( "One part per line: Name (group): note; note. Groups: armour (default), body, detail, weapon. e.g. Dome guard pauldrons: Hemispherical black dome; Maledictus curse veins", true, 140 );
+	readonly TextBox _palette = Ui.Box( "One colour per line: Name #RRGGBB, e.g. Lime-green #8FC020", true, 90 );
+	readonly ComboBox _designStatus = new() { ItemsSource = new[] { "Draft", "Approved" }, SelectedIndex = 0 };
+	readonly TextBlock _designText = Ui.Hint( "" );
 	readonly TextBox _combines = Ui.Box( "Fusion or Inspired forms: who they combine, comma separated (e.g. Nyxara the Maledictus, Yharon)" );
 	readonly TextBlock _trainText = Ui.Hint( "" );
 	readonly LiveTracker _trainTracker = new();
@@ -85,6 +89,13 @@ public sealed class CharactersTab : Grid
 		form.Children.Add( _must );
 		form.Children.Add( Ui.Heading( "Never" ) );
 		form.Children.Add( _never );
+		form.Children.Add( Ui.Heading( "Design sheet" ) );
+		form.Children.Add( Ui.Hint( "Every detail of the design, in the house sheet format: front, 3/4, side and back views, portrait and eye, each armour piece with notes, the weapon, and the palette. Pictures come from the reference pictures (name what they show, e.g. \"side view\", \"gauntlets up close\"); an empty slot names what is missing." ) );
+		form.Children.Add( Ui.Labelled( "Status", _designStatus ) );
+		form.Children.Add( Ui.Labelled( "Parts", _parts ) );
+		form.Children.Add( Ui.Labelled( "Palette", _palette ) );
+		form.Children.Add( Ui.Row( Ui.Button( "Make design sheet picture", MakeDesignSheet ) ) );
+		form.Children.Add( _designText );
 		form.Children.Add( Ui.Heading( "Reference pictures" ) );
 		form.Children.Add( Ui.Hint( "Ticked pictures are shown to the model so the character stays on-model. Close-ups (like a sword) work best unticked unless the scene is about them." ) );
 		form.Children.Add( Ui.Row( Ui.Button( "Add picture...", () => _ = AddPicture() ), Ui.Button( "Add card art", AddCardArt ) ) );
@@ -169,6 +180,10 @@ public sealed class CharactersTab : Grid
 		_never.Text = string.Join( "\n", sheet.Never );
 		_lora.Text = sheet.Lora;
 		_combines.Text = string.Join( ", ", sheet.Combines );
+		_parts.Text = DesignSheet.WriteParts( sheet.Parts );
+		_palette.Text = DesignSheet.WritePalette( sheet.Palette );
+		_designStatus.SelectedIndex = (sheet.Status ?? "").Equals( "Approved", StringComparison.OrdinalIgnoreCase ) ? 1 : 0;
+		_designText.Text = "";
 		ShowTraining();
 		_refStrength.Value = sheet.RefStrength;
 		ShowNotes();
@@ -231,7 +246,33 @@ public sealed class CharactersTab : Grid
 		_sheet.Never = Ui.Lines( _never.Text );
 		_sheet.Lora = _lora.Text?.Trim() ?? "";
 		_sheet.Combines = Ui.Commas( _combines.Text );
+		// Keep each part's picture choice when its name stays the same.
+		var oldPictures = _sheet.Parts.GroupBy( p => p.Name, StringComparer.OrdinalIgnoreCase ).ToDictionary( g => g.Key, g => g.First().Picture, StringComparer.OrdinalIgnoreCase );
+		_sheet.Parts = DesignSheet.ParseParts( _parts.Text );
+		foreach ( var p in _sheet.Parts )
+			if ( oldPictures.TryGetValue( p.Name, out var pic ) )
+				p.Picture = pic;
+		_sheet.Palette = DesignSheet.ParsePalette( _palette.Text );
+		_sheet.Status = _designStatus.SelectedIndex == 1 ? "Approved" : "Draft";
 		_sheet.RefStrength = Math.Round( _refStrength.Value, 2 );
+	}
+
+	void MakeDesignSheet()
+	{
+		if ( _sheet is null || string.IsNullOrWhiteSpace( _name.Text ) )
+			return;
+		try
+		{
+			Save();
+			var record = Studio.MakeDesignSheet( _sheet.Name );
+			var path = Studio.Library.Resolve( record.Id );
+			_designText.Text = $"Saved to the library: {path}";
+			Ui.OpenInExplorer( path );
+		}
+		catch ( Exception e )
+		{
+			_designText.Text = e.Message;
+		}
 	}
 
 	void Save()

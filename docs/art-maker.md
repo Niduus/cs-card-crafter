@@ -93,6 +93,14 @@ harder on the reference pictures (at least 0.85) so they follow the card art.
 **Signature clean-up** runs on every picture: rough previews and drafts, sheet pictures, Vary results and before
 any Finish, not only finished pictures. Both bottom corners are repainted as plain continued background.
 
+**Design sheet** puts every detail of a character in one house-format picture (the format of the old Nyxara5
+sheet): title and status (Draft/Approved), front, 3/4, side and back views, portrait and eye detail, each armour,
+body or pattern part with short notes, the weapon (full view plus close-ups) and the colour palette. Write parts as
+`Name (group): note; note` (groups: armour, body, detail, weapon) and colours as `Name #RRGGBB`. Pictures come from
+the reference pictures by what they show ("side view", "gauntlets up close"), so nothing is invented; an empty
+slot names the picture still missing. **Make design sheet picture** saves it to the library (MCP:
+`make_design_sheet`; `save_character` takes `parts`, `palette`, `status`).
+
 **Combines** (fusion and Inspired forms) names the characters a form is made of, e.g. Yharim the Inspired Defender
 combines Yharim and Yharon. A form without its own LoRA borrows its parts' LoRAs at half strength.
 

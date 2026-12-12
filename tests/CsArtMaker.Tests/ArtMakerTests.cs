@@ -462,3 +462,52 @@ public class TrainingTests
 		Assert.Contains( "CsArtMaker.Training.run_local.py", names );
 	}
 }
+
+public class DesignSheetTests
+{
+	[Fact]
+	public void PartsAndPaletteRoundTrip()
+	{
+		var parts = CsArtMaker.Characters.DesignSheet.ParseParts( "Dome guard pauldrons: Hemispherical black dome; Curse veins\nSword (weapon): Broad black blade\n" );
+		Assert.Equal( 2, parts.Count );
+		Assert.Equal( "armour", parts[0].Group );
+		Assert.Equal( 2, parts[0].Notes.Count );
+		Assert.Equal( "weapon", parts[1].Group );
+		var again = CsArtMaker.Characters.DesignSheet.ParseParts( CsArtMaker.Characters.DesignSheet.WriteParts( parts ) );
+		Assert.Equal( "Sword", again[1].Name );
+		var palette = CsArtMaker.Characters.DesignSheet.ParsePalette( "Lime-green #8fc020\nnot a colour\nPurple #4A1FCC" );
+		Assert.Equal( 2, palette.Count );
+		Assert.Equal( "#8FC020", palette[0].Hex );
+	}
+
+	[Fact]
+	public void RendersTheHouseFormatFromReferences()
+	{
+		var root = Path.Combine( Path.GetTempPath(), "csart-design-" + Guid.NewGuid().ToString( "N" ) );
+		try
+		{
+			var home = new CsArtMaker.ArtHome( root );
+			var store = new CsArtMaker.Characters.CharacterStore( home );
+			var sheet = new CsArtMaker.Characters.CharacterSheet { Id = "tester", Name = "Tester", Status = "Approved" };
+			store.Save( sheet );
+			var src = Path.Combine( root, "src.png" );
+			using ( var bmp = new SkiaSharp.SKBitmap( 200, 400 ) )
+			{
+				bmp.Erase( new SkiaSharp.SKColor( 200, 40, 40 ) );
+				CsArtMaker.Imaging.Pictures.SavePng( bmp, src );
+			}
+			store.AddRef( sheet, src, null, "Tester full body, front view", false );
+			store.AddRef( sheet, src, null, "Tester's gauntlets up close", false );
+			sheet.Parts = CsArtMaker.Characters.DesignSheet.ParseParts( "Gauntlets: Black plate\nSword (weapon): Long" );
+			sheet.Palette = CsArtMaker.Characters.DesignSheet.ParsePalette( "Red #C82828" );
+			Assert.Same( sheet.Refs[1], CsArtMaker.Characters.DesignSheet.PartRef( sheet, sheet.Parts[0] ) );
+			using var picture = CsArtMaker.Characters.DesignSheet.Render( sheet, store );
+			Assert.Equal( 1536, picture.Width );
+			Assert.Equal( 1024, picture.Height );
+		}
+		finally
+		{
+			try { Directory.Delete( root, true ); } catch ( Exception ) { }
+		}
+	}
+}
