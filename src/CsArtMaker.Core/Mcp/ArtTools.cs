@@ -102,6 +102,16 @@ public sealed class ArtTools
 				("mastery", Str( "" )), ("strength", Num( "0.3 touch up .. 0.75 redraw (default 0.55)" )), ("count", Int( "1-4 (default 2)" )), ("seed", Int( "" )),
 				("draft", Bool( "" )), ("use_references", Bool( "" )), ("reference_strength", Num( "" )), ("extra_references", StrList( "" )),
 				("avoid", Str( "" )), ("padding", Int( "Context pixels around the area (default 64)" )), ("wait_seconds", Int( "" )) ), "image", "area", "description" ),
+		Tool( "stamp_weapon", "Put a character's REAL weapon into a picture, 1:1 with its reference (never redrawn): cut out of the reference, turned/scaled so its hilt and tip land on the given points, then only a thin seam is blended into the light. Use for every picture that shows a character's weapon. View the picture with grid=true first to pick the points. Rotated or mid-slash weapons: tip_scale for angle, swing for a fading slash trail; keep boxes for fingers that wrap the grip.",
+			Obj( ("image", Str( "Library id or file" )), ("character", Str( "Whose weapon" )),
+				("hilt", Arr( "[x, y] where the grip/pommel end goes, picture pixels", Num( "" ) )), ("tip", Arr( "[x, y] where the tip goes", Num( "" ) )),
+				("reference", Str( "Optional weapon picture: ref:N, id or file (default: their full-weapon reference)" )),
+				("keep", StrList( "Boxes 'x,y,w,h' that stay on top (fingers around the grip)" )),
+				("tip_scale", Num( "Seen at an angle: tip end width vs hilt, 0.5 pointing away .. 1.5 toward the viewer (default 1)" )),
+				("swing", Num( "Mid-slash: degrees of fading swing trail, sign = direction it came from (default 0)" )),
+				("colour_match", Num( "0 exact reference colours .. 1 tinted by the scene light (default 0.25)" )),
+				("swap_ends", Bool( "Hilt and tip guessed the wrong way round" )), ("blend_seam", Bool( "Repaint the thin seam around it (default true)" )),
+				("wait_seconds", Int( "" )) ), "image", "character", "hilt", "tip" ),
 		Tool( "rework", "kind=vary: a loose redo of a picture. kind=finish: enlarge (Real-ESRGAN) and repaint tile by tile for detail, using the Settings quality (scale/strength override it).",
 			Obj( ("image", Str( "" )), ("kind", Str( "vary or finish" )), ("description", Str( "New description (empty keeps the old prompts)" )),
 				("strength", Num( "vary: 0.3 .. 0.7; finish: detail strength 0.25 .. 0.5" )), ("scale", Num( "finish: 1.0 .. 4.0 (default: Settings)" )), ("final_size", Int( "finish: final long side in px (wins over scale)" )), ("count", Int( "" )), ("seed", Int( "" )),
@@ -158,6 +168,7 @@ public sealed class ArtTools
 				"view" => View( a ),
 				"create" => await StartAndWait( a, "create: " + S( a, "description" ), ( p, c ) => _studio.Create( CreateFrom( a ), p, c ) ),
 				"fix" => await StartAndWait( a, "fix: " + S( a, "description" ), ( p, c ) => _studio.Fix( FixFrom( a ), p, c ) ),
+				"stamp_weapon" => await StartAndWait( a, $"weapon: {S( a, "character" )}", ( p, c ) => _studio.StampWeapon( StampFrom( a ), p, c ) ),
 				"rework" => await StartAndWait( a, $"{S( a, "kind" )}: {S( a, "image" )}", ( p, c ) => _studio.Rework( ReworkFrom( a ), p, c ) ),
 				"job_status" => await JobStatus( a ),
 				"sketch_guide" => SketchGuide( a ),
@@ -615,6 +626,30 @@ public sealed class ArtTools
 		Padding = (int)(N( a, "padding" ) ?? 64),
 		By = "Claude",
 	};
+
+	StampRequest StampFrom( JsonObject a ) => new()
+	{
+		Image = ResolvePicture( S( a, "image" ) ),
+		Character = S( a, "character" ),
+		Reference = S( a, "reference" ) is { Length: > 0 } rf && !rf.StartsWith( "ref:", StringComparison.OrdinalIgnoreCase ) ? ResolvePicture( rf ) : S( a, "reference" ),
+		Hilt = Point( a["hilt"] as JsonArray, "hilt" ),
+		Tip = Point( a["tip"] as JsonArray, "tip" ),
+		Keep = (L( a, "keep" ) ?? new()).Select( ParseBox ).Where( b => b is not null ).Select( b => b!.Value ).ToList(),
+		TipScale = N( a, "tip_scale" ) ?? 1,
+		Swing = N( a, "swing" ) ?? 0,
+		ColourMatch = N( a, "colour_match" ) ?? 0.25,
+		SwapEnds = B( a, "swap_ends" ) ?? false,
+		BlendSeam = B( a, "blend_seam" ) ?? true,
+		By = "Claude",
+	};
+
+	static SKPoint Point( JsonArray arr, string what )
+	{
+		var v = (arr ?? new()).Select( x => x!.GetValue<double>() ).ToList();
+		if ( v.Count != 2 )
+			throw new ArgumentException( $"{what} must be [x, y]." );
+		return new SKPoint( (float)v[0], (float)v[1] );
+	}
 
 	ReworkRequest ReworkFrom( JsonObject a ) => new()
 	{

@@ -526,3 +526,64 @@ public class DesignSheetTests
 		}
 	}
 }
+
+public class WeaponStampTests
+{
+	static SKBitmap Sword()
+	{
+		// A vertical sword on a transparent background: wide crossguard near the top (hilt), thin blade down to the tip.
+		var b = new SKBitmap( new SKImageInfo( 60, 200, SKColorType.Rgba8888, SKAlphaType.Premul ) );
+		using var c = new SKCanvas( b );
+		c.Clear( SKColors.Transparent );
+		using var p = new SKPaint { Color = new SKColor( 200, 30, 220 ) };
+		c.DrawRect( 26, 0, 8, 30, p );   // grip
+		c.DrawRect( 0, 30, 60, 10, p );  // crossguard
+		c.DrawRect( 24, 40, 12, 160, p ); // blade
+		return b;
+	}
+
+	[Fact]
+	public void FindsHiltAtTheWideEnd()
+	{
+		using var sword = Sword();
+		var (hilt, tip) = WeaponStamp.Axis( sword );
+		Assert.True( hilt.Y < 20, $"hilt {hilt}" );
+		Assert.True( tip.Y > 180, $"tip {tip}" );
+	}
+
+	[Fact]
+	public void PlacesTheWeaponExactlyAndKeepsHands()
+	{
+		using var sword = Sword();
+		using var picture = Pictures.Blank( 300, 300, new SKColor( 20, 40, 60 ) );
+		var (hilt, tip) = WeaponStamp.Axis( sword );
+		var fit = WeaponStamp.Fit( hilt, tip, new SKPoint( 150, 50 ) - new SKPoint( 0, 0 ), new SKPoint( 150, 50 + (tip.Y - hilt.Y) ) );
+		var (placed, mask) = WeaponStamp.Place( picture, sword, fit, 0, new[] { new Box( 0, 0, 300, 60 ) } );
+		using ( placed )
+		using ( mask )
+		{
+			// Mid-blade: exact reference colour. Inside the kept box: the picture as it was.
+			Assert.Equal( new SKColor( 200, 30, 220 ), placed.GetPixel( 150, 150 ) );
+			Assert.Equal( new SKColor( 20, 40, 60 ), placed.GetPixel( 150, 52 ) );
+			using var seam = WeaponStamp.Seam( mask );
+			Assert.Equal( 0, seam.GetPixel( 150, 150 ).Red );
+			Assert.True( seam.GetPixel( 150 - 6 - 2, 150 ).Red > 0 || seam.GetPixel( 150 - 8, 150 ).Red > 0 );
+		}
+	}
+
+	[Fact]
+	public void PerspectiveFitLandsHiltAndTip()
+	{
+		var m = WeaponStamp.Fit( new SKPoint( 30, 10 ), new SKPoint( 30, 190 ), new SKPoint( 100, 100 ), new SKPoint( 250, 180 ), 0.6 );
+		var h = m.MapPoint( new SKPoint( 30, 10 ) );
+		var t = m.MapPoint( new SKPoint( 30, 190 ) );
+		Assert.InRange( h.X, 99.5f, 100.5f ); Assert.InRange( h.Y, 99.5f, 100.5f );
+		Assert.InRange( t.X, 249.5f, 250.5f ); Assert.InRange( t.Y, 179.5f, 180.5f );
+	}
+
+	[Theory]
+	[InlineData( 488, 512 )]
+	[InlineData( 704, 704 )]
+	[InlineData( 424, 448 )]
+	public void EngineSizesAlignTo64( int size, int expected ) => Assert.Equal( expected, CsArtMaker.Engine.DglWriter.Align( size ) );
+}

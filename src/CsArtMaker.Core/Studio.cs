@@ -95,6 +95,31 @@ public sealed class FixRequest
 	public string By { get; set; } = "Niduus";
 }
 
+/// <summary>Put a character's real weapon into a picture, unchanged (see <see cref="Studio.StampWeapon"/>).</summary>
+public sealed class StampRequest
+{
+	public string Image { get; set; } = "";
+	public string Character { get; set; } = "";
+	/// <summary>The weapon picture: ref:N, a file or library id; empty = the character's full-weapon reference.</summary>
+	public string Reference { get; set; } = "";
+	/// <summary>Where the hilt (grip end) and the tip go, in picture pixels.</summary>
+	public SKPoint Hilt { get; set; }
+	public SKPoint Tip { get; set; }
+	/// <summary>Areas that stay on top of the weapon (fingers around the grip).</summary>
+	public List<Box> Keep { get; set; } = new();
+	/// <summary>0 = exact reference colours .. 1 = fully tinted by the scene's light (default 0.25).</summary>
+	public double ColourMatch { get; set; } = 0.25;
+	/// <summary>Repaint only a thin seam around the weapon so it sits in the picture (its design is never repainted).</summary>
+	public bool BlendSeam { get; set; } = true;
+	/// <summary>Swap which end of the reference is the hilt (when the automatic guess is wrong).</summary>
+	public bool SwapEnds { get; set; }
+	/// <summary>Seen at an angle: tip end width vs hilt end (below 1 = pointing away, above 1 = toward the viewer).</summary>
+	public double TipScale { get; set; } = 1;
+	/// <summary>Mid-slash: degrees of fading swing trail behind the weapon, turned around the hilt (sign = direction).</summary>
+	public double Swing { get; set; }
+	public string By { get; set; } = "Niduus";
+}
+
 /// <summary>Redo a picture loosely (variation) or at a bigger size with added detail (finish).</summary>
 public sealed class ReworkRequest
 {
@@ -545,6 +570,139 @@ public sealed class Studio
 			Note = "transparent background",
 		};
 		return Library.Add( record, cut );
+	}
+
+	/// <summary>
+	/// Puts the character's real weapon into a picture, pixel for pixel: cut out of its reference (ISNet, or the
+	/// reference's own transparency), turned and scaled so its hilt and tip land on the given points, drawn in, then
+	/// only a thin seam around it is repainted so it sits in the light. The weapon's design is never repainted.
+	/// </summary>
+	public async Task<StudioResult> StampWeapon( StampRequest r, IProgress<EngineProgress> progress, CancellationToken cancel )
+	{
+		var result = new StudioResult();
+		var sheet = Characters.Find( r.Character ) ?? throw new ArgumentException( $"No character sheet for \"{r.Character}\"." );
+		var weaponPath = WeaponReference( sheet, r.Reference );
+		var sourcePath = Library.Resolve( r.Image ) ?? throw new FileNotFoundException( $"No picture called {r.Image}." );
+		var parent = Library.Get( r.Image );
+		using var source = Pictures.Load( sourcePath );
+		using var weapon = SKBitmap.Decode( weaponPath ) ?? throw new InvalidDataException( "The weapon reference isn't a picture." );
+		using var cut = HasTransparency( weapon ) ? weapon.Copy( SKColorType.Rgba8888 ) : CutWeapon( weapon );
+		var (refHilt, refTip) = WeaponStamp.Axis( cut );
+		if ( r.SwapEnds )
+			(refHilt, refTip) = (refTip, refHilt);
+		var fit = WeaponStamp.Fit( refHilt, refTip, r.Hilt, r.Tip, r.TipScale );
+		var (placed, mask) = WeaponStamp.Place( source, cut, fit, r.ColourMatch, r.Keep, r.Swing, r.Hilt );
+		using ( mask )
+		using ( placed )
+		{
+			var stamped = Library.Add( new ArtRecord
+			{
+				Kind = "weapon",
+				Parent = parent?.Id ?? sourcePath,
+				By = r.By,
+				Description = parent?.Description ?? "",
+				Mastery = parent?.Mastery ?? "",
+				Characters = parent?.Characters.ToList() ?? new() { sheet.Name },
+				Prompt = parent?.Prompt ?? "",
+				NegativePrompt = parent?.NegativePrompt ?? "",
+				Seed = parent?.Seed ?? 0,
+				Note = $"{sheet.Name}'s weapon stamped from {Path.GetFileName( weaponPath )}",
+			}, placed );
+			result.Records.Add( stamped );
+			if ( !r.BlendSeam )
+				return result;
+
+			var inputs = Path.Combine( Home.Inputs, ArtLibrary.NewId() + "-seam" );
+			Directory.CreateDirectory( inputs );
+			using var seam = WeaponStamp.Seam( mask );
+			var seamFile = Path.Combine( inputs, "seam.png" );
+			Pictures.SavePng( seam, seamFile );
+			var blend = await Fix( new FixRequest
+			{
+				Image = stamped.Id,
+				MaskFile = seamFile,
+				Description = $"{sheet.Name}'s sword edge blending into the scene's light, glow and shadow",
+				Characters = new() { sheet.Name },
+				Strength = 0.3,
+				Count = 1,
+				Seed = parent?.Seed,
+				UseReferences = false,
+				Padding = 24,
+				By = r.By,
+			}, progress, cancel );
+			// The seam repaint can't reach inside the weapon; put the exact weapon back on top to be sure.
+			foreach ( var rec in blend.Records )
+			{
+				var file = Library.PngPath( rec );
+				using var blended = Pictures.Load( file );
+				using var exact = KeepInside( blended, placed, mask );
+				Pictures.SavePng( exact, file );
+				rec.Kind = "weapon";
+				rec.Note = $"{sheet.Name}'s weapon stamped, seam blended";
+				Library.Save( rec );
+				result.Records.Add( rec );
+			}
+			result.Warnings.AddRange( blend.Warnings );
+		}
+		return result;
+	}
+
+	/// <summary>The weapon reference: ref:N / file / library id, else the sheet's full-weapon close-up.</summary>
+	string WeaponReference( CharacterSheet sheet, string reference )
+	{
+		if ( !string.IsNullOrWhiteSpace( reference ) )
+		{
+			var m = System.Text.RegularExpressions.Regex.Match( reference.Trim(), @"^ref:(?:[^/]+/)?(\d+)$" );
+			if ( m.Success )
+			{
+				var n = int.Parse( m.Groups[1].Value );
+				if ( n < 1 || n > sheet.Refs.Count )
+					throw new ArgumentException( $"{sheet.Name} has no reference {n}." );
+				return Characters.RefPath( sheet, sheet.Refs[n - 1] );
+			}
+			return Library.Resolve( reference ) ?? throw new FileNotFoundException( $"No picture called {reference}." );
+		}
+		static int Score( string shows )
+		{
+			var t = (shows ?? "").ToLowerInvariant();
+			var weapon = t.Contains( "sword" ) || t.Contains( "blade" ) || t.Contains( "weapon" ) || t.Contains( "spear" ) || t.Contains( "axe" ) || t.Contains( "staff" );
+			if ( !weapon || t.Contains( "hilt" ) && !t.Contains( "full" ) ) return weapon ? 1 : 0;
+			return t.Contains( "full" ) ? 3 : 2;
+		}
+		var best = sheet.Refs.Select( x => (Ref: x, Score: Score( x.Shows )) ).Where( x => x.Score > 0 && File.Exists( Characters.RefPath( sheet, x.Ref ) ) )
+			.OrderByDescending( x => x.Score ).FirstOrDefault();
+		if ( best.Ref is null )
+			throw new InvalidOperationException( $"{sheet.Name} has no weapon reference yet. Add one with shows like \"her sword up close, full blade\"." );
+		return Characters.RefPath( sheet, best.Ref );
+	}
+
+	SKBitmap CutWeapon( SKBitmap weapon )
+	{
+		if ( !ModelCatalog.IsInstalled( Home, ModelCatalog.Cutout ) )
+			throw new InvalidOperationException( "The Background remover isn't installed yet (Setup tab); it cuts the weapon out of its reference." );
+		using var cut = BackgroundRemover.Remove( weapon, ModelCatalog.PathOf( Home, ModelCatalog.Cutout ) );
+		return cut.Copy( SKColorType.Rgba8888 );
+	}
+
+	/// <summary>Inside the mask, the exact weapon pixels; outside, the blended picture.</summary>
+	static SKBitmap KeepInside( SKBitmap blended, SKBitmap exact, SKBitmap mask )
+	{
+		using var b = blended.Width == exact.Width && blended.Height == exact.Height ? blended.Copy( SKColorType.Rgba8888 ) : Pictures.Resize( blended, exact.Width, exact.Height );
+		var result = b.Copy( SKColorType.Rgba8888 );
+		using var e = exact.Copy( SKColorType.Rgba8888 );
+		var rp = result.GetPixelSpan().ToArray();
+		var ep = e.GetPixelSpan();
+		var mp = mask.GetPixelSpan();
+		for ( var i = 0; i < mp.Length; i++ )
+		{
+			// Fully covered weapon pixels stay exact; the soft outline belongs to the seam blend.
+			if ( mp[i] < 250 )
+				continue;
+			for ( var c = 0; c < 3; c++ )
+				rp[i * 4 + c] = ep[i * 4 + c];
+		}
+		WeaponStamp.Write( result, rp );
+		return result;
 	}
 
 	/// <summary>
