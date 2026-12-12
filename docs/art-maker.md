@@ -232,3 +232,10 @@ Captions name only what changes between training pictures (framing, view, backgr
 - A fix whose description is about a face ("her face", "eyes", "expression") uses only the sheet's face, eye, skin and hair words, those locks, and the face/portrait references at 0.9 or more. Armour words never reach the skin.
 - Every new picture of one character (create and finish, not drafts or group scenes) goes through the face finder (RetinaFace MobileNetV2 onnx, 12 MB, downloaded once from the uniface GitHub release). The largest face is repainted from the character's portrait at 0.5 strength. The picture from before the repaint is kept, and its id is shown in the notes.
 - Turn it off under Settings > Repaint each character's face from their portrait.
+
+## Face stamp (0.1.30)
+
+- Painting can't reproduce an exact face, so a character's real face is put in from the card art instead, the same way the weapon stamp works.
+- How: the face finder's five landmarks (eyes, nose, mouth corners) line up the canonical face with the new face (move, turn, scale). Colours are matched halfway to the new light, and the face is blended through a soft oval from brows to chin.
+- Canonical face: a reference whose "shows" says "canonical face" or "face from card art" (add_reference with a box around the card-art face).
+- Used only when the head looks the same way (difference in nose offset of 0.22 eye-widths or less). Turned heads fall back to the portrait repaint.

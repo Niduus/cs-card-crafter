@@ -26,7 +26,7 @@ public sealed class SettingsTab : ScrollViewer
 	readonly CheckBox _finishNew = new() { Content = "Finish every new picture right away" };
 	readonly ComboBox _finalSize = new() { ItemsSource = QualitySettings.FinalSizes.Select( v => $"{v} px" ).ToList(), MinWidth = 160 };
 	readonly CheckBox _cleanCorners = new() { Content = "Clean the bottom corners (removes invented signatures and watermarks)" };
-	readonly CheckBox _faceFix = new() { Content = "Repaint each character's face from their portrait (keeps faces 1:1; about a minute per picture)" };
+	readonly CheckBox _faceFix = new() { Content = "Keep each character's face 1:1: put in their card-art face (or repaint from their portrait when the head is turned)" };
 	readonly CheckBox _keepResponsive = new() { Content = "Keep the PC responsive while painting" };
 	readonly NumericUpDown _reserve = Number( 0.5, 3, 0.25, "0.00" );
 	readonly ComboBox _upscaler = Choice( "esrgan", "smooth" );
