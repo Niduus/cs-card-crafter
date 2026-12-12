@@ -100,6 +100,63 @@ public static class FaceStamp
 	}
 
 	/// <summary>
+	/// Shades the stamped face like the painted scene: the stamp's colours and fine detail (every feature) stay, its
+	/// broad light and shadow are replaced by the painted picture's (blurred over <paramref name="radius"/> pixels),
+	/// and a little of the scene's coloured light is mixed in. Only pixels the stamp changed are touched.
+	/// </summary>
+	public static SKBitmap Relight( SKBitmap painted, SKBitmap stamped, float radius, float tint = 0.35f )
+	{
+		using var p = painted.Copy( SKColorType.Rgba8888 );
+		using var s = stamped.Copy( SKColorType.Rgba8888 );
+		using var pb = Blur( p, radius );
+		using var sb = Blur( s, radius );
+		var P = p.GetPixelSpan();
+		var S = s.GetPixelSpan();
+		var PB = pb.GetPixelSpan();
+		var SB = sb.GetPixelSpan();
+		var o = S.ToArray();
+		// Where the stamp changed anything, softened so the edge of the change doesn't show.
+		var changed = new SKBitmap( new SKImageInfo( p.Width, p.Height, SKColorType.Gray8, SKAlphaType.Opaque ) );
+		var ch = new byte[p.Width * p.Height];
+		for ( var i = 0; i < ch.Length; i++ )
+			ch[i] = (byte)(Math.Abs( P[i * 4] - S[i * 4] ) + Math.Abs( P[i * 4 + 1] - S[i * 4 + 1] ) + Math.Abs( P[i * 4 + 2] - S[i * 4 + 2] ) > 1 ? 255 : 0);
+		System.Runtime.InteropServices.Marshal.Copy( ch, 0, changed.GetPixels(), ch.Length );
+		changed.NotifyPixelsChanged();
+		using ( changed )
+		using ( var soft = Blur( changed, 3 ) )
+		{
+			var M = soft.GetPixelSpan();
+			for ( var i = 0; i < ch.Length; i++ )
+			{
+				var m = M[i] / 255f;
+				if ( m <= 0 )
+					continue;
+				var lp = 0.299f * PB[i * 4] + 0.587f * PB[i * 4 + 1] + 0.114f * PB[i * 4 + 2];
+				var ls = 0.299f * SB[i * 4] + 0.587f * SB[i * 4 + 1] + 0.114f * SB[i * 4 + 2];
+				var ratio = Math.Clamp( (lp + 8) / (ls + 8), 0.45f, 1.8f );
+				for ( var c = 0; c < 3; c++ )
+				{
+					var lit = S[i * 4 + c] * ratio + (PB[i * 4 + c] - SB[i * 4 + c] * ratio) * tint;
+					o[i * 4 + c] = (byte)Math.Clamp( Math.Round( S[i * 4 + c] * (1 - m) + lit * m ), 0, 255 );
+				}
+			}
+		}
+		var result = s.Copy();
+		System.Runtime.InteropServices.Marshal.Copy( o, 0, result.GetPixels(), o.Length );
+		result.NotifyPixelsChanged();
+		return result;
+	}
+
+	static SKBitmap Blur( SKBitmap source, float radius )
+	{
+		var result = new SKBitmap( source.Info );
+		using var canvas = new SKCanvas( result );
+		using var paint = new SKPaint { ImageFilter = SKImageFilter.CreateBlur( radius, radius, SKShaderTileMode.Clamp ) };
+		canvas.DrawBitmap( source, 0, 0, paint );
+		return result;
+	}
+
+	/// <summary>
 	/// The picture with the reference face put in. <paramref name="colourMatch"/> 0 keeps the reference colours,
 	/// 1 matches them fully to the new picture's skin light (0.5 by default: her skin tone stays, the scene light
 	/// comes through).

@@ -239,3 +239,4 @@ Captions name only what changes between training pictures (framing, view, backgr
 - How: the face finder's five landmarks (eyes, nose, mouth corners) line up the canonical face with the new face (move, turn, scale). Colours are matched halfway to the new light, and the face is blended through a soft oval from brows to chin.
 - Canonical face: a reference whose "shows" says "canonical face" or "face from card art" (add_reference with a box around the card-art face).
 - Used only when the head looks the same way (difference in nose offset of 0.22 eye-widths or less). Turned heads fall back to the portrait repaint.
+- 0.1.31: the stamped face is shaded by the scene (`FaceStamp.Relight`). Her features and colours stay, while the painted picture's broad light and shadow (blurred over 0.18 eye-widths) and some of its coloured light replace the card art's lighting.

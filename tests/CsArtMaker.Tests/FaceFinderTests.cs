@@ -82,6 +82,7 @@ public class FaceFinderTests
 		var refFace = FaceFinder.Find( refPic, model ).OrderByDescending( f => f.Box.Width * f.Box.Height ).First();
 		Assert.True( FaceStamp.Fits( target, refFace ), $"turn {target.Turn} vs {refFace.Turn}" );
 		using var stamped = FaceStamp.Stamp( pic, target, refPic, refFace );
-		Pictures.SavePng( stamped, output );
+		using var lit = FaceStamp.Relight( pic, stamped, Math.Max( 4, target.EyeDistance * 0.18f ) );
+		Pictures.SavePng( lit, output );
 	}
 }
