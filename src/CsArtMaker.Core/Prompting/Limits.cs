@@ -48,7 +48,11 @@ public static class Limits
 	public const string AlwaysAvoid = "(nsfw, nude, naked, nipples, topless, exposed breasts, genitals:1.5)";
 
 	/// <summary>Words that ask for nudity.</summary>
-	internal static readonly Regex Nude = new( @"\b(naked|nude|nudity|topless|bottomless|undressed|unclothed|nsfw|strip|strips|stripped|stripping|no clothes|without (any )?clothes|lingerie)\b", RegexOptions.IgnoreCase );
+	/// <summary>
+	/// Words that clearly ask for nudity, and nothing looser: "a strip of light", "bare stone", "stripped bark" or a
+	/// dress name never trip it.
+	/// </summary>
+	internal static readonly Regex Nude = new( @"\b(naked|nude|nudes|nudity|topless|nsfw|unclothed|no clothes|without (any )?clothes|without (any )?clothing)\b", RegexOptions.IgnoreCase );
 	static readonly Regex TextAsk = new( @"\b(text|caption|title|words|writing|written|letters|signature|signed|watermark|logo|username|name tag|label|sign that says|saying)\b", RegexOptions.IgnoreCase );
 	static readonly Regex WeaponSwap = new( @"\b(different|new|other|another|bigger|smaller|red|blue|golden|gold|silver|white|black|glowing|flaming|curved|broken)\s+(sword|blade|greatsword|weapon|scythe|spear|axe|staff)\b|\b(gun|rifle|pistol|bow and arrow|katana|dagger|lance|hammer)\b", RegexOptions.IgnoreCase );
 	static readonly Regex OtherSites = new( @"\b(upload|post it|share it|send it to|chatgpt|midjourney|civitai|kaggle|discord)\b", RegexOptions.IgnoreCase );

@@ -878,3 +878,17 @@ public class LimitSwitchTests
 		Assert.Contains( "amber eyes", on.Negative );
 	}
 }
+
+public class NudeWordTests
+{
+	[Fact]
+	public void OnlyClearNudityWordsCount()
+	{
+		var n = new CharacterSheet { Id = "n", Name = "Nyx", Look = "crimson red eyes" };
+		foreach ( var fine in new[] { "a strip of light across the sky", "Nyx on bare stone", "stripped bark on a dead tree", "Nyx in black lingerie-style lace sleeves", "Nyx undressed armour stand in the background" } )
+			Assert.DoesNotContain( Limits.Notices( fine, new[] { n } ), x => x.Contains( "No nude" ) );
+		foreach ( var flagged in new[] { "Nyx naked", "nude Nyx", "Nyx topless", "Nyx with no clothes" } )
+			Assert.Contains( Limits.Notices( flagged, new[] { n } ), x => x.Contains( "No nude" ) );
+		Assert.Equal( "a strip of light across the sky", Directions.Rewrite( "a strip of light across the sky", new[] { n } ) );
+	}
+}
