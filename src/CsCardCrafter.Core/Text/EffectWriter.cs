@@ -875,6 +875,18 @@ public static class EffectWriter
 		{
 			var pair = i + 1 < list.Count ? OracleText.MillThenDamage( list[i], list[i + 1] ) : "";
 			if ( pair.Length > 0 ) { texts.Add( pair ); i++; continue; }
+			// "Give 1 Mend and one Menace Mantle to target enemy: Destroy the next card they Cast, ..." (Menace, game
+			// v0.8.387): a Mend and a Cast Mantle for the same player read as one gift.
+			if ( i + 1 < list.Count && list[i].Op == "OP_GainMend" && list[i + 1].Op == "OP_RegisterMasteryCastNegate"
+				&& BlockRegistry.Get( list[i].Op ) is { } gift && BlockRegistry.Get( list[i + 1].Op ) is { } castMantle
+				&& gift.Value( list[i], "Who" ) == castMantle.Value( list[i + 1], "Who" ) )
+			{
+				var count = Math.Max( 1, gift.Number( list[i], "Count" ) );
+				var mantleText = castMantle.Text( list[i + 1] );
+				texts.Add( $"Give {count} {(count == 1 ? "Mend" : "Mends")} and " + (mantleText.StartsWith( "Give ", StringComparison.Ordinal ) ? mantleText[5..] : mantleText) );
+				i++;
+				continue;
+			}
 			// "You gain 1 Mend and one 500 Shield" (Ward of Old Songs, game v0.8.316): a Mend and a boon for the same player.
 			if ( i + 1 < list.Count && list[i].Op == "OP_GainMend" && BlockRegistry.Get( list[i].Op ) is { } mend
 				&& mend.Value( list[i], "Who" ) is var mendWho && OracleText.ItemWho( list[i + 1] ) == mendWho && OracleText.Item( list[i + 1] ) is { Length: > 0 } boon )

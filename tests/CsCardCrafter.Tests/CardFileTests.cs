@@ -815,6 +815,24 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Menace (Niduus 2026-12-13, game v0.8.387): the Mend and the any-Mastery Cast Mantle for target enemy read as one
+	/// gift, and the Mantle "destroys" rather than "negates". The other Cast Mantles keep their words.
+	/// </summary>
+	[Fact]
+	public void MenaceWritesItsText()
+	{
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		var card = cards.First( c => c.Name == "Menace" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( "{BEG}Give 1 Mend and one Menace Mantle to target enemy: Destroy the next card they Cast, and they get its mana back.{END}", card.Description );
+		Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
+		var fire = cards.First( c => c.Name == "Fire Cast Mantle" );
+		foreach ( var effect in fire.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( fire, effect ) );
+	}
+
+	/// <summary>
 	/// Wyntr the Twin of Bravery / Cyndr the Twin of Courage (Niduus 2026-12-06, game v0.8.261): every line is written by
 	/// the crafter word for word as approved ("also a "Knight" and "Ruler" card", "While this card is Frozen, ...",
 	/// "you can tribute 1 of your Shields" on an answer, "one 300 Shield per ...", the "; ... it hits all enemies
