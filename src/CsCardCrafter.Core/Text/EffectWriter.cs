@@ -126,7 +126,9 @@ public static class EffectWriter
 	public static string DuoLine( CardDefinition card )
 	{
 		var duo = card?.DuoMasteries.Where( m => !string.IsNullOrWhiteSpace( m ) ).Select( m => Masteries.Get( m ).Name ).Distinct().ToList();
-		return duo is { Count: 2 } ? $"This card is {duo[0]} and {duo[1]}." : "";
+		// "This card is Embraced, Ice and Fire." (Family United: Unbreakable Vow, Niduus 2026-12-19): three or more too.
+		return duo is { Count: 2 } ? $"This card is {duo[0]} and {duo[1]}."
+			: duo is { Count: > 2 } ? $"This card is {string.Join( ", ", duo.Take( duo.Count - 1 ) )} and {duo[^1]}." : "";
 	}
 
 	/// <summary>"Once per turn", "Once per round", "Once per Conflict", or empty for an effect with no once-per limit.</summary>
@@ -162,6 +164,9 @@ public static class EffectWriter
 		var notes = new List<string>();
 		var combatNotes = new List<string>();
 		var also = "";
+		// "420 Light, 420 Masterless, 420 Embraced, 420 Ice and 420 Fire damage" (Family United: Unbreakable Vow, game
+		// v0.8.388): more than one extra part reads as one list sharing the word "damage".
+		var alsoParts = new List<(string Amount, string Kind)>();
 		var gapX = false;
 		var instead = false;
 		foreach ( var op in effect.Always )
@@ -178,7 +183,10 @@ public static class EffectWriter
 			}
 			// "Combat: 400 Embraced damage and 600 Light damage to target enemy" (The All-Inspiring Nyxara, game v0.8.68).
 			else if ( op.Op == ChaosSpells.Rules.Blocks.CombatAlsoBlock.OpId && BlockRegistry.Get( op.Op ) is { } second )
+			{
 				also = $"{second.Value( op, "Amount" )} {(Masteries.Get( second.Value( op, "Mastery" ) ).Name is var kind && kind != Masteries.Masterless ? kind + " " : "")}damage";
+				alsoParts.Add( (second.Value( op, "Amount" ), Masteries.Get( second.Value( op, "Mastery" ) ).Name) );
+			}
 			else if ( op.Op == "OP_CombatMastery" && BlockRegistry.Get( op.Op )?.Value( op, "Mastery" ) is { Length: > 0 } own )
 				damage = (own == "Sun" ? "Light" : own) + " damage";
 			else if ( bonus.Length == 0 )
@@ -212,7 +220,12 @@ public static class EffectWriter
 
 		// What the Combat's own target also gets, and crowd control on them.
 		var list = new List<string> { $"{value} {damage}" };
-		if ( also.Length > 0 )
+		if ( alsoParts.Count > 1 && damage.EndsWith( " damage", StringComparison.Ordinal ) && damage != "True Damage" )
+		{
+			var all = new List<string> { $"{value} {damage[..^" damage".Length]}" }.Concat( alsoParts.Select( p => $"{p.Amount} {p.Kind}" ) ).ToList();
+			list[0] = string.Join( ", ", all.Take( all.Count - 1 ) ) + " and " + all[^1] + " damage";
+		}
+		else if ( also.Length > 0 )
 			list.Add( also );
 		var controls = new List<string>();
 		var rest = new List<OperationBlock>();
@@ -453,6 +466,35 @@ public static class EffectWriter
 	/// <summary>An effect that starts on an event or that the player activates: lead, conditions, cost, then what it does.</summary>
 	static string Activated( CardDefinition card, CardEffect effect )
 	{
+		// 'Exclusive Fusion Cast: Fusion Cast this card from your hand, using 1 "Chaos Dragon" card and 2 or more "Knight"
+		// cards ...' (Family United: Unbreakable Vow, game v0.8.388): the game's own words, no "You can" in front.
+		if ( effect.Then.Count == 1 && effect.Then[0].Op == "OP_FusionCastSelf" && effect.Cost.Count == 0
+			&& OracleText.Of( effect.Then[0] ) is var exclusive && exclusive.StartsWith( "Exclusive Fusion Cast: Fusion Cast", StringComparison.Ordinal ) )
+			return Finish( exclusive );
+		// "After this card attacks, you can detach 1 attachment from this card: It can attack again during your next Battle
+		// Stage, and it permanently loses one of its Combat damage types. Choose one — 1) 420 Light damage ..." (Family
+		// United: Unbreakable Vow, game v0.8.388).
+		if ( effect.If.Count == 1 && effect.If[0].Op == ChaosSpells.Rules.Blocks.IfThisAttackedBlock.OpId && effect.When.Any( w => w.Op == "OP_Activate" ) )
+		{
+			var paid = string.Join( " and ", effect.Cost.Select( c => OracleText.Continue( OracleText.Of( c ).TrimEnd( ':' ) ) ).Where( t => t.Length > 0 ) );
+			var steps = new List<string>();
+			string choose = null;
+			foreach ( var op in effect.Then )
+			{
+				if ( op.Op == "OP_Choice" && card is not null && ChaosSpells.Rules.Blocks.ChoiceBlock.Options( op ) is var options
+					&& options.All( o => card.Effects.FirstOrDefault( e => e.Section == EffectSection.Option && e.Text == o ) is { } branch
+						&& branch.Then.Count > 0 && branch.Then.All( t => t.Op == ChaosSpells.Rules.Blocks.LoseCombatPartBlock.OpId ) ) )
+				{
+					steps.Add( "it permanently loses one of its Combat damage types" );
+					choose = OracleText.Of( op );
+				}
+				else if ( OracleText.Of( op ) is { Length: > 0 } step )
+					steps.Add( OracleText.Continue( step.TrimEnd( '.' ) ) );
+			}
+			var did = string.Join( ", and ", steps );
+			var said = $"After this card attacks, {(paid.Length > 0 ? "you can " + paid + ": " : "")}{OracleText.Capitalize( did )}";
+			return Finish( choose is null ? said : said + ". " + choose );
+		}
 		// "You can Enhance Cast this card by tributing 3 of your Shields." (Darkness Enhanced, game v0.8.164): boons pay for it.
 		if ( effect.Then.Count == 1 && effect.Then[0].Op == "OP_EnhanceCast" && effect.Cost.FirstOrDefault( c => c.Op == "OP_TributeBoons" ) is { } boons )
 			return Finish( "You can Enhance Cast this card by " + BlockRegistry.Get( boons.Op ).Text( boons ) );
