@@ -473,7 +473,8 @@ public static class EffectWriter
 			return Finish( exclusive );
 		// "After this card attacks, you can detach 1 attachment from this card: It can attack again during your next Battle
 		// Stage, and it permanently loses one of its Combat damage types. Choose one — 1) 420 Light damage ..." (Family
-		// United: Unbreakable Vow, game v0.8.388).
+		// United: Unbreakable Vow, game v0.8.388). Since v0.8.389 it has no choice: "...and it permanently loses the first
+		// damage type left in its Combat."
 		if ( effect.If.Count == 1 && effect.If[0].Op == ChaosSpells.Rules.Blocks.IfThisAttackedBlock.OpId && effect.When.Any( w => w.Op == "OP_Activate" ) )
 		{
 			var paid = string.Join( " and ", effect.Cost.Select( c => OracleText.Continue( OracleText.Of( c ).TrimEnd( ':' ) ) ).Where( t => t.Length > 0 ) );

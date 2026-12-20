@@ -817,7 +817,7 @@ public class CardFileTests
 	/// <summary>
 	/// Family United: Unbreakable Vow (Niduus 2026-12-19, game v0.8.388): three Masteries in one line, the Exclusive
 	/// Fusion Cast with the different-Masteries rule, one perk line per attached family member, the attack reservation
-	/// with its 5-way Choose one, and five damage types in one Combat list.
+	/// with no choice (it loses the first damage type left, Niduus 2026-12-20, v0.8.389), and five damage types in one Combat list.
 	/// </summary>
 	[Fact]
 	public void FamilyUnitedWritesItsText()
@@ -828,7 +828,7 @@ public class CardFileTests
 		Assert.Contains( "{BEG}This card is Embraced, Ice and Fire.{END}", card.Description );
 		Assert.Contains( "{BEG}Exclusive Fusion Cast: Fusion Cast this card from your hand, using 1 \"Chaos Dragon\" card and 2 or more \"Knight\" cards from your hand or field as materials, 2 of which must be Embraced, Ice or Fire cards of different Masteries.{END}", card.Description );
 		Assert.Contains( "{BEG}While a \"Cyndr\" card is attached to this card, this card's Combat hits every enemy.{END}", card.Description );
-		Assert.Contains( "{BEG}After this card attacks, you can detach 1 attachment from this card: It can attack again during your next Battle Stage, and it permanently loses one of its Combat damage types. Choose one —", card.Description );
+		Assert.Contains( "{BEG}After this card attacks, you can detach 1 attachment from this card: It can attack again during your next Battle Stage, and it permanently loses the first damage type left in its Combat.{END}", card.Description );
 		Assert.Contains( "{BEG}Combat: 420 Light, 420 Masterless, 420 Embraced, 420 Ice and 420 Fire damage to target enemy.{END}", card.Description );
 		Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
 	}
