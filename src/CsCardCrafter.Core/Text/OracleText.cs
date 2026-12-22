@@ -44,6 +44,9 @@ public static class OracleText
 				$"Deal X {Mastery( block.Value( op, "Mastery" ) )}damage to {Object( block.Value( op, "Who" ) )} (X = {block.Value( op, "Per" )} per detached card)",
 			// "they take 200 True Damage" (Screeching Cries, game v0.8.210), "take 700 True Damage": the game's own words.
 			"OP_DealDamage" when block.Value( op, "True" ) == "true" => block.Text( op ),
+			// "then deal 50% of that Ice damage to target ally" (Ice Shattering Discovery, game v0.8.392): the Percent blank.
+			"OP_DealDamage" when ChaosSpells.Rules.Blocks.DealDamageBlock.PercentOf( op ) < 100 =>
+				$"Deal {ChaosSpells.Rules.Blocks.DealDamageBlock.PercentOf( op )}% of {(block.Value( op, "Amount" ) == "that many" ? "that" : block.Value( op, "Amount" ))} {Mastery( block.Value( op, "Mastery" ) )}damage to {Object( block.Value( op, "Who" ) )}",
 			"OP_DealDamage" => $"Deal {block.Value( op, "Amount" )} {Mastery( block.Value( op, "Mastery" ) )}damage to {Object( block.Value( op, "Who" ) )}",
 			"OP_ApplyCrowdControl" => CrowdControl( block, op ),
 			"OP_GainMend" => Mend( block.Value( op, "Who" ), block.Value( op, "Count" ) ),

@@ -286,6 +286,14 @@ public class RevampWordingTests
 	}
 
 	[Fact]
+	public void DealDamagePercentOfAnAmount()
+	{
+		// Ice Shattering Discovery (game v0.8.392): the ally takes 50% of the tributed total.
+		Assert.Equal( "Deal 50% of that Ice damage to target ally", OracleText.Of( Op( "OP_DealDamage", ("Amount", "that many"), ("Mastery", "Ice"), ("Who", "target ally"), ("Percent", "50") ) ) );
+		Assert.Equal( "Deal that many Ice damage to target ally", OracleText.Of( Op( "OP_DealDamage", ("Amount", "that many"), ("Mastery", "Ice"), ("Who", "target ally"), ("Percent", "100") ) ) );
+	}
+
+	[Fact]
 	public void SelectAndDrawOtherThanAName()
 	{
 		Assert.Equal( "Select and Draw 1 card that mentions \"Light Mana\" from your Deck (Excluding this card)",
