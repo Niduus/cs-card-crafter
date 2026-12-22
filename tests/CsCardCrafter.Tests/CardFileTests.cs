@@ -871,9 +871,11 @@ public class CardFileTests
 		Assert.Contains( "+100 per card in every Abyss and Void", bloom.Description );
 		Assert.Contains( "While this card is in your Abyss and \"Twisted Garden\" is the Domain", bloom.Description );
 		Assert.Contains( "its Abyss effect twice per Conflict.", bloom.Description );
-		Assert.Contains( "or 1 card with this card's Declared name", bloom.Description );
+		Assert.Contains( "When this card arrives on the Battlefield: You can Select and Draw", bloom.Description );
+		Assert.Contains( "While this card is on the Battlefield, you can Select and Draw 1 \"Twisted\" card, or 1 card with this card's Declared name, from your Deck or Abyss, then tribute this card.", bloom.Description );
 		var garden = cards.First( c => c.Name == "Twisted Garden" );
 		Assert.Contains( "this card's Domain damage effect once per turn", garden.Description );
+		Assert.DoesNotContain( "Would you like a flower", garden.Description );
 	}
 
 	/// <summary>
