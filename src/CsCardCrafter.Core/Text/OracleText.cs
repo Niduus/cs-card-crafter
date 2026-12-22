@@ -178,6 +178,8 @@ public static class OracleText
 			"Fusion" => "Fusion ", "Fusion or Cast" => "Fusion or Cast type ", "non-Fusion" => "non-Fusion ",
 			// 'Select and Draw 1 Damage type "Creation Dragon" card' (Recreation of a Creation Dragon, game v0.8.231).
 			"Damage type" => "Damage type ",
+			// "Select and Draw 1 Darkness Enhanced card from your Side Deck" (Umbral Wellspring, Beckon, game v0.8.396).
+			"Darkness Enhanced" => "Darkness Enhanced ",
 			// 'Select and Draw 1 "Thousand Eyed" Cast or Quick Cast card' (Thousand Eyed Watcher, game v0.8.179).
 			_ => "",
 		};
@@ -241,6 +243,10 @@ public static class OracleText
 		// from Beyond, game v0.8.325): copies of the card the COST revealed never fit.
 		if ( block.Value( op, "SharesRevealed" ) == "true" )
 			main += " that shares a name with the revealed card (Excluding copies of the revealed card)";
+		// "... from your Side Deck that lists the revealed card's name, series or keyword for its Fusion Cast" (Kindred
+		// Summons, game v0.8.396): a Fusion card that lists the hand card the COST revealed.
+		if ( block.Value( op, "ListsRevealed" ) == "true" )
+			main += " that lists the revealed card's name, series or keyword for its Fusion Cast";
 		// Ymir the Unsanctioned Ruler (game v0.8.110): '; if you have none, Void this card'.
 		if ( block.Value( op, "IfNone" ) == "Void this card" )
 			main += "; if you have none, Void this card";
