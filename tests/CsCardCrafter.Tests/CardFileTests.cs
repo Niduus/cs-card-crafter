@@ -1055,6 +1055,28 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Side Deck drawing (Niduus 2026-12-22, game v0.8.396): Beckon on the Spawns, Call from Below, Kindred Summons and
+	/// Umbral Wellspring write their card text, and the new blocks and blanks are in the crafter.
+	/// </summary>
+	[Theory]
+	[InlineData( "Spawn of Fire" )]
+	[InlineData( "Spawn of Death" )]
+	[InlineData( "Call from Below" )]
+	[InlineData( "Kindred Summons" )]
+	[InlineData( "Umbral Wellspring" )]
+	public void SideDeckDrawingCardsWriteTheirText( string name )
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == name );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ).Replace( "}\n{", "}{" ) );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_Beckon" ) );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_NextDrawFromSideDeck" ) );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_WhenYouGainMana" ) );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_SelectAndDraw" ).Params, p => p.Key == "ListsRevealed" );
+	}
+
+	/// <summary>
 	/// Name families share a name (Niduus 2026-12-11, game v0.8.326): the leading word or one-word stem several card
 	/// names start with ("Tri-", "Conver", "Tempest") counts, quoted anywhere or not; articles and Masteries don't.
 	/// </summary>
