@@ -146,6 +146,8 @@ public static class OracleText
 			CombatPerCountBlock.YourAbyss => each + card + " in your Abyss",
 			CombatPerCountBlock.EveryFieldAndAbyss => each + card + " on the field and in any Abyss",
 			CombatPerCountBlock.EveryAbyss => each + card + " in every Abyss",
+			// "+100 per card in every Abyss and Void" (Twisted Bloom, Niduus 2026-12-22).
+			CombatPerCountBlock.EveryAbyssAndVoid => each + card + " in every Abyss and Void",
 			// As the game's cards print it (Kitharas Mordiael, 2026-11-22).
 			_ => each + card + " on your field and in your Abyss",
 		};
@@ -225,6 +227,10 @@ public static class OracleText
 			: $"Select and Draw {block.Value( op, "Amount" )} {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}{after}card{keyword}{cost}{distinct}{mentions} from {pile}{except}";
 		// "(Excluding this card)" and an optional draw: 'you can Select and Draw 1 "Thousand Eyed" card from your Main Deck
 		// (Excluding this card)' (Spawn of the Thousand Eyed, game v0.8.179).
+		// 'Select and Draw 1 "Twisted" card, or 1 card with this card's Declared name, from your Deck or Abyss' (Twisted Bloom,
+		// Niduus 2026-12-22).
+		if ( block.Value( op, "OrDeclared" ) == "true" && main.EndsWith( " from " + pile, StringComparison.Ordinal ) )
+			main = main[..^(" from " + pile).Length] + ", or 1 card with this card's Declared name, from " + pile;
 		if ( block.Value( op, "Excluding" ) == "true" )
 			main += " (Excluding this card)";
 		if ( block.Value( op, "Optional" ) == "true" )

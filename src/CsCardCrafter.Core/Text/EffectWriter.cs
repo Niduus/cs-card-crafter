@@ -668,6 +668,14 @@ public static class EffectWriter
 			var where = $"While this card is in your {effect.Section}";
 			lead = lead.Length == 0 ? where : $"{where}, {LowerWhen( lead )}";
 		}
+		// "While this card is in your Abyss and "Twisted Garden" is the Domain" (Twisted Bloom, Niduus 2026-12-22): a
+		// "while" condition joins the zone lead with "and" instead of a second "while".
+		if ( conditions.Count > 0 && lead.StartsWith( "While this card is ", StringComparison.Ordinal ) && !lead.Contains( ',' )
+			&& conditions[0].StartsWith( "while ", StringComparison.OrdinalIgnoreCase ) )
+		{
+			lead = $"{lead} and {conditions[0][6..]}";
+			conditions.RemoveAt( 0 );
+		}
 		if ( conditions.Count > 0 )
 			lead = Join( lead, lead.Length == 0 ? OracleText.Capitalize( string.Join( ", ", conditions ) ) : LowerDuring( string.Join( ", ", conditions ) ) );
 
@@ -1124,9 +1132,9 @@ public static class EffectWriter
 		// Effects whose text already prints their limit ("Once per turn, ..." typed by hand) need no note for it.
 		var groups = card.Effects
 			.Where( e => !(e.Section == EffectSection.ImportantTag && IsFamilyLimit( e )) )
-			.Where( e => e.Usage is EffectUsage.OncePerTurn or EffectUsage.OncePerRound or EffectUsage.OncePerConflict )
+			.Where( e => e.Usage is EffectUsage.OncePerTurn or EffectUsage.OncePerRound or EffectUsage.OncePerConflict || Times( e ) is not null )
 			.Where( e => !(string.IsNullOrWhiteSpace( e.Text ) ? (e.HasOperations ? Write( card, e ) : "") : e.Text).Contains( "once per", StringComparison.OrdinalIgnoreCase ) )
-			.GroupBy( e => e.Usage switch { EffectUsage.OncePerTurn => "turn", EffectUsage.OncePerRound => "round", _ => "Conflict" } )
+			.GroupBy( e => Times( e ) ?? e.Usage switch { EffectUsage.OncePerTurn => "once per turn", EffectUsage.OncePerRound => "once per round", _ => "once per Conflict" } )
 			.Select( g => (Self: g.Any( e => IsSelf( card, e ) ), Effects: g.Where( e => !IsSelf( card, e ) ).ToList(), Per: g.Key) )
 			.OrderByDescending( g => g.Self )
 			.ToList();
@@ -1153,20 +1161,20 @@ public static class EffectWriter
 			if ( abilities.Count > 0 && choices.Count == 0 && !self )
 			{
 				var named = names.Count == 0 ? Series( abilities ) : $"{Series( abilities )} and {Series( names )} {noun}";
-				parts.Add( $"{owner} {named} once per {per}" );
+				parts.Add( $"{owner} {named} {per}" );
 				continue;
 			}
 			if ( choices.Count > 0 && !self )
 			{
 				var each = $"each of {owner} {Series( choices )} effect choices";
-				parts.Add( names.Count == 0 ? $"{each} once per {per}" : $"{each}, and its {Series( names )} {noun}, once per {per}" );
+				parts.Add( names.Count == 0 ? $"{each} {per}" : $"{each}, and its {Series( names )} {noun}, {per}" );
 				continue;
 			}
 			// A Cast or Quick Cast card whose limit every copy shares: 'You can only activate 1 "Recreation of a Creation
 			// Dragon" per Conflict.' (game v0.8.160).
 			if ( self && names.Count == 0 && parts.Count == 0 && card.Effects.Where( e => IsSelf( card, e ) ).All( e => e.UsageScope == EffectUsageScope.SameName ) )
 			{
-				parts.Add( $"1 \"{card.Name}\" per {per}" );
+				parts.Add( $"1 \"{card.Name}\" {per.Replace( "once ", "" )}" );
 				continue;
 			}
 			var what = self
@@ -1174,9 +1182,23 @@ public static class EffectWriter
 				: $"{owner} {Series( names )} {noun}";
 			// "You can only activate this card once per turn, and only once every 2 of your turns." (Blood Price, game v0.8.316).
 			var wait = self ? Spacing( card ) : "";
-			parts.Add( $"{what} once per {per}{wait}" );
+			parts.Add( $"{what} {per}{wait}" );
 		}
 		return $"You can only activate {Series( parts )}.";
+	}
+
+	/// <summary>
+	/// "twice per Conflict", "3 times per turn": an effect limited by an OP_TimesPerTurn cost (Twisted Bloom's Abyss effect,
+	/// Niduus 2026-12-22), or null when it has none.
+	/// </summary>
+	static string Times( CardEffect effect )
+	{
+		var op = effect.Cost.FirstOrDefault( o => o.Op == ChaosSpells.Rules.Blocks.TimesPerTurnBlock.OpId );
+		if ( op is null || BlockRegistry.Get( op.Op ) is not { } block )
+			return null;
+		var count = Math.Max( 1, block.Number( op, "Count" ) );
+		var times = count switch { 1 => "once", 2 => "twice", _ => $"{count} times" };
+		return $"{times} per {(block.Value( op, "Per" ) == "Conflict" ? "Conflict" : "turn")}";
 	}
 
 	/// <summary>
@@ -1244,6 +1266,17 @@ public static class EffectWriter
 	/// <summary>"Hand", "Field", "Abyss"..., with an Aura's or Domain's Field effect called after its zone ("Aura").</summary>
 	static string SectionName( CardDefinition card, CardEffect effect )
 	{
+		// "this card's Domain damage effect" (Twisted Garden, Niduus 2026-12-22): a field effect that deals damage, when the
+		// card has more than one effect in that zone. "this card's Cast to the field effect" (Twisted Bloom): one that starts
+		// when the card is Cast.
+		if ( effect.Section == EffectSection.Field && card.Effects.Count( e => e.Section == EffectSection.Field && e.HasOperations && e.When.Count + e.Then.Count > 0 ) > 1 )
+		{
+			var zone = IsAura( card ) ? "Aura" : card?.Types.Contains( "Domain" ) == true ? "Domain" : "Field";
+			if ( effect.When.Count == 1 && effect.When[0].Op == "OP_WhenCast" )
+				return "Cast to the field";
+			if ( effect.Then.Any( o => o.Op == "OP_DealDamage" ) )
+				return zone + " damage";
+		}
 		if ( effect.Section == EffectSection.Field && IsAura( card ) )
 			return "Aura";
 		if ( effect.Section == EffectSection.Field && card?.Types.Contains( "Domain" ) == true )

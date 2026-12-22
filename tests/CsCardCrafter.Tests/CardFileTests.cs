@@ -852,6 +852,31 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Twisted Bloom and Twisted Garden (Niduus 2026-12-22, game v0.8.398): every line is the crafter's own, including the
+	/// Declare block, "in every Abyss and Void", 'or 1 card with this card's Declared name', "While this card is in your
+	/// Abyss and ... is the Domain", and the end note "its Abyss effect twice per Conflict" from an OP_TimesPerTurn cost.
+	/// </summary>
+	[Fact]
+	public void TwistedCardsWriteTheirText()
+	{
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		foreach ( var name in new[] { "Twisted Bloom", "Twisted Garden" } )
+		{
+			var card = cards.First( c => c.Name == name );
+			foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+				Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+			Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
+		}
+		var bloom = cards.First( c => c.Name == "Twisted Bloom" );
+		Assert.Contains( "+100 per card in every Abyss and Void", bloom.Description );
+		Assert.Contains( "While this card is in your Abyss and \"Twisted Garden\" is the Domain", bloom.Description );
+		Assert.Contains( "its Abyss effect twice per Conflict.", bloom.Description );
+		Assert.Contains( "or 1 card with this card's Declared name", bloom.Description );
+		var garden = cards.First( c => c.Name == "Twisted Garden" );
+		Assert.Contains( "this card's Domain damage effect once per turn", garden.Description );
+	}
+
+	/// <summary>
 	/// Wyntr the Twin of Bravery / Cyndr the Twin of Courage (Niduus 2026-12-06, game v0.8.261): every line is written by
 	/// the crafter word for word as approved ("also a "Knight" and "Ruler" card", "While this card is Frozen, ...",
 	/// "you can tribute 1 of your Shields" on an answer, "one 300 Shield per ...", the "; ... it hits all enemies
