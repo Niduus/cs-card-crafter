@@ -85,7 +85,8 @@ public static class KeywordLine
 		// "Guard 725" (Shaang, game v0.8.160): the card's "guardAmount" setting.
 		"Guard" => "Guard " + (card.KeywordParams?.GetValueOrDefault( "guardAmount" ) is { Length: > 0 } g ? g : "725"),
 		// "Incubate 3", "Crescendo 150", "Thaw 2", "Haunt 3" (game v0.8.164): the card's keyword value.
-		"Incubate" or "Crescendo" or "Thaw" or "Haunt" => keyword + " " + (card.KeywordParams?.GetValueOrDefault( ValueKey( keyword ) ) is { Length: > 0 } v ? v : ValueDefault( keyword )),
+		// "Assault 1" (Nyxara the Maledictus, game v0.8.403): extra Combats, the card's "assaultCount" setting.
+		"Incubate" or "Crescendo" or "Thaw" or "Haunt" or "Assault" => keyword + " " + (card.KeywordParams?.GetValueOrDefault( ValueKey( keyword ) ) is { Length: > 0 } v ? v : ValueDefault( keyword )),
 		_ => keyword,
 	};
 
@@ -96,10 +97,11 @@ public static class KeywordLine
 		"Crescendo" => "crescendoAmount",
 		"Thaw" => "thawRounds",
 		"Haunt" => "hauntAmount",
+		"Assault" => "assaultCount",
 		_ => "",
 	};
 
-	static string ValueDefault( string keyword ) => keyword switch { "Crescendo" => "100", "Thaw" => "2", _ => "3" };
+	static string ValueDefault( string keyword ) => keyword switch { "Crescendo" => "100", "Thaw" => "2", "Assault" => "1", _ => "3" };
 
 	/// <summary>
 	/// Reads usage counts typed in the keyword line ("Sanctified 2 Usages", "Sturdy 3 Usages") into the card's keyword

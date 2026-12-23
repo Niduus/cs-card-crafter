@@ -1086,6 +1086,27 @@ public class CardFileTests
 	/// Umbral Wellspring write their card text, and the new blocks and blanks are in the crafter.
 	/// </summary>
 	/// <summary>
+	/// Nyxara the Maledictus rewrite (Niduus 2026-12-23, game v0.8.403): Assault 1 in the keyword line, the "or 1 Select boon"
+	/// tribute, the "card with that card's name" draw, one place for both Combat bonuses and the Twin Knight Abyss call
+	/// write her text, and the new keyword, block and blanks are in the crafter.
+	/// </summary>
+	[Fact]
+	public void NyxaraTheMaledictusWritesHerText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Nyxara the Maledictus" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations && e.Section != EffectSection.Option ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ).Replace( "}\n{", "}{" ) );
+		Assert.Equal( "Assault 1", CsCardCrafter.Core.Text.KeywordLine.Phrase( card, "Assault" ) );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_Assault" ) );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_VoidSelfOrFromAbyss" ) );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_TributeCard" ).Params, p => p.Key == "OrBoon" );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_SelectAndDraw" ).Params, p => p.Key == "NameOfYours" );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_EvadeCastFrom" ).Params, p => p.Key == "AndName" );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_IfCardInAbyss" ).Params, p => p.Key == "Also" );
+	}
+
+	/// <summary>
 	/// The generic Side Deck cards (game v0.8.402): Glimpse, the Oath task "Cast cards that share a Mastery", the "Cast or
 	/// activated" gate, the Fusion or Darkness Enhanced Cast answer and the Darkness-eluding Elude Cast write their text.
 	/// </summary>
