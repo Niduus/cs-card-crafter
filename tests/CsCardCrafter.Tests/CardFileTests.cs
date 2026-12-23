@@ -1085,6 +1085,29 @@ public class CardFileTests
 	/// Side Deck drawing (Niduus 2026-12-22, game v0.8.396): Beckon on the Spawns, Call from Below, Kindred Summons and
 	/// Umbral Wellspring write their card text, and the new blocks and blanks are in the crafter.
 	/// </summary>
+	/// <summary>
+	/// The generic Side Deck cards (game v0.8.402): Glimpse, the Oath task "Cast cards that share a Mastery", the "Cast or
+	/// activated" gate, the Fusion or Darkness Enhanced Cast answer and the Darkness-eluding Elude Cast write their text.
+	/// </summary>
+	[Theory]
+	[InlineData( "Veiled Glimpse" )]
+	[InlineData( "Egg of the Lower Deep" )]
+	[InlineData( "Hollow Courier" )]
+	[InlineData( "Oath of the Hollow Gate" )]
+	[InlineData( "Lantern of the Lower Deep" )]
+	[InlineData( "Answer from Beneath" )]
+	public void GlimpseCardsWriteTheirText( string name )
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == name );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations && e.Section != EffectSection.Option ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description.Replace( "\r\n", "\n" ).Replace( "}\n{", "}{" ), CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: false ).Replace( "}\n{", "}{" ) );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_Glimpse" ) );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_OnlyIfCastOrActivated" ) );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_QuickCastResponse" ).Params, p => p.Key == "Casts" );
+		Assert.Contains( ChaosSpells.Rules.BlockRegistry.Get( "OP_EludeCastChosen" ).Params, p => p.Key == "Eludes" );
+	}
+
 	[Theory]
 	[InlineData( "Spawn of Fire" )]
 	[InlineData( "Spawn of Death" )]
