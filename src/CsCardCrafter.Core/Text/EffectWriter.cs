@@ -606,8 +606,11 @@ public static class EffectWriter
 		// shared one that the limit line prints ("only once every 3 of your turns"), so other Quick Casts read as before.
 		var gateless = ifs.All( op => op.Op != "OP_IfMastery" ) && ifs.Any( op => op.Op == "OP_TurnSpacing" ) && Spacing( card ).Length == 0
 			&& card.Effects.Any( e => e.Section == EffectSection.ImportantTag && e.Text.Contains( "only once every", StringComparison.Ordinal ) );
+		// "When an enemy Casts a Fusion or Darkness Enhanced card, you can reveal this card: ..." (Answer from Beneath, game
+		// v0.8.402): a narrowed Cast answer reads the same way without a gate.
+		var castsNarrowed = effect.When.Any( op => op.Op == "OP_QuickCastResponse" && op.Params.GetValueOrDefault( "Casts" ) is { Length: > 0 } );
 		if ( response && card.IsQuickCast && effect.Section == EffectSection.Hand && EffectEngine.ResponseFrom( effect ) == "Hand"
-			&& (ifs.FirstOrDefault( op => op.Op == "OP_IfMastery" ) is not null || gateless) )
+			&& (ifs.FirstOrDefault( op => op.Op == "OP_IfMastery" ) is not null || gateless || castsNarrowed) )
 		{
 			var gate = ifs.FirstOrDefault( op => op.Op == "OP_IfMastery" );
 			var others = ifs.Where( op => op != gate && op.Op != "OP_TurnSpacing" ).Select( OracleText.Of ).Where( t => t.Length > 0 ).ToList();
