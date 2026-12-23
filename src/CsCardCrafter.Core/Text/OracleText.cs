@@ -202,6 +202,10 @@ public static class OracleText
 			"Any" => "your Deck or Abyss",
 			var other => "your " + other,
 		};
+		// "Select and Draw 1 card with that card's name from your Deck" (Nyxara the Maledictus, game v0.8.403): the name of
+		// the card the condition before it found.
+		if ( block.Value( op, "NameOfYours" ) == "true" )
+			return $"Select and Draw {block.Value( op, "Amount" )} card with that card's name from {pile}";
 		// "... (Excluding this card)": the search leaves out its own card by name (Niduus 2026-12-01, wording audit 2026-12-09).
 		var except = block.Value( op, "Except" ) is { Length: > 0 } x
 			? " (Excluding this card)" : "";

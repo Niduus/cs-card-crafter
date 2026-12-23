@@ -254,7 +254,7 @@ public static class EffectWriter
 		}
 		// Bonuses and the X note sit on the damage: after it when other things join the list ("800 Fire damage (x2 if
 		// their Mastery is Fire) and one 350 Trap to target enemy"), else after the target.
-		var shape = (bonuses.Count > 0 ? " (" + string.Join( " and ", bonuses ) + ")" : "") + inline;
+		var shape = (bonuses.Count > 0 ? " (" + JoinBonuses( bonuses ) + ")" : "") + inline;
 		foreach ( var x in combatNotes )
 			shape += " " + x;
 		if ( list.Count > 1 )
@@ -726,6 +726,12 @@ public static class EffectWriter
 		if ( activated && effect.Section == EffectSection.Battlefield && costs.Count == 0 && conditions.Count == 0 && head.Length > 0 && body.Length > 0
 			&& !body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase ) )
 			return Finish( $"{head}, you can {OracleText.Continue( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
+		// An effect you activate on the Battlefield or from the Abyss with only a condition and nothing to pay is a permission
+		// once that condition holds (Nyxara the Maledictus, game v0.8.403): "While this card is on the Battlefield, if you
+		// control another non-Fusion "Yharim" or "Yharon" card, you can Select and Draw ...".
+		if ( activated && effect.Section is EffectSection.Battlefield or EffectSection.Abyss or EffectSection.Void && costs.Count == 0 && conditions.Count > 0
+			&& head.Length > 0 && body.Length > 0 && !body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase ) && !body.Contains( ':' ) )
+			return Finish( $"{head}, you can {OracleText.Continue( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
 		// A trigger with nothing to pay whose step is optional reads on with a comma (Thousand Eyed Iris, Sanctum of the
 		// Thousand Eyed, game v0.8.179): "..., when a "Thousand Eyed" Fusion card is Fusion Cast on your field, you can ...".
 		comma |= !activated && !response && costs.Count == 0 && when.Count > 0 && body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase );
@@ -775,6 +781,19 @@ public static class EffectWriter
 		if ( text.Length > 0 && lasting.Length > 0 )
 			return Finish( text ) + " " + lasting;
 		return text.Length > 0 ? Finish( text ) : lasting;
+	}
+
+	/// <summary>
+	/// Bonuses joined with "and"; when every one counts in the same place, the place is said once at the end: "+100 per
+	/// "Knight" card and +800 per differently named non-Fusion "Yharim" or "Yharon" card on your field and in your Abyss"
+	/// (Nyxara the Maledictus, game v0.8.403).
+	/// </summary>
+	static string JoinBonuses( List<string> bonuses )
+	{
+		const string place = " on your field and in your Abyss";
+		if ( bonuses.Count > 1 && bonuses.All( b => b.EndsWith( place, StringComparison.Ordinal ) ) )
+			return string.Join( " and ", bonuses.Select( b => b[..^place.Length] ) ) + place;
+		return string.Join( " and ", bonuses );
 	}
 
 	/// <summary>The colours of the Oath line (Niduus, 2026-11-30: navy, petrol and plum, so the three read apart).</summary>
@@ -1052,6 +1071,16 @@ public static class EffectWriter
 				continue;
 			}
 			if ( i > 0 && parts[i - 1].StartsWith( "you can not Cast it", StringComparison.Ordinal ) && parts[i].StartsWith( "cards you control with its name", StringComparison.Ordinal ) )
+			{
+				text += ", and " + parts[i];
+				joined++;
+				continue;
+			}
+			// "Evade Cast 1 Select "Twin" "Knight" card from your hand or Side Deck, and it gains Final Will, then Void this card
+			// or 1 Select "Yhar" card from your Abyss" (Nyxara the Maledictus, game v0.8.403): what the cast card gains
+			// finishes the cast when the price follows, so the price still gets "then".
+			if ( i > 0 && i < parts.Count - 1 && parts[i].StartsWith( "it gains ", StringComparison.Ordinal ) && parts[i - 1].Contains( " Cast ", StringComparison.Ordinal )
+				&& parts[i + 1].StartsWith( "Void this card or ", StringComparison.Ordinal ) )
 			{
 				text += ", and " + parts[i];
 				joined++;
