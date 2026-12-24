@@ -1107,6 +1107,23 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Yharim the Fallen rework (Niduus 2026-12-24, game v0.8.404): Guard 850 in the keyword line, the "Always." effect
+	/// ("While this card is on the Battlefield, when a "Nyxara" card ...") and the Twin Knight Abyss call write his text.
+	/// His Combat line keeps its typed "Mastery damage".
+	/// </summary>
+	[Fact]
+	public void YharimTheFallenWritesHisText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Yharim the Fallen" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations && e.Section is not (EffectSection.Option or EffectSection.Combat) ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( "Guard 850", CsCardCrafter.Core.Text.KeywordLine.Phrase( card, "Guard" ) );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_TakeLeaveInstead" ) );
+		var always = card.Effects.First( e => e.Always.Any( o => o.Op == "OP_TakeLeaveInstead" ) );
+		Assert.StartsWith( "While this card is on the Battlefield, when a \"Nyxara\" card you control would leave the field", CsCardCrafter.Core.Text.EffectWriter.Write( card, always ) );
+	}
+
+	/// <summary>
 	/// The generic Side Deck cards (game v0.8.402): Glimpse, the Oath task "Cast cards that share a Mastery", the "Cast or
 	/// activated" gate, the Fusion or Darkness Enhanced Cast answer and the Darkness-eluding Elude Cast write their text.
 	/// </summary>
