@@ -460,7 +460,9 @@ public static class EffectWriter
 	static string LowerFirst( string text )
 	{
 		var first = text.Split( ' ', 2 )[0];
-		return first is "You" or "Only" or "All" or "Your" or "If" ? char.ToLowerInvariant( text[0] ) + text[1..] : text;
+		// "While this card is on the Battlefield, when a "Nyxara" card you control would leave the field ..." (Yharim the
+		// Fallen, game v0.8.404).
+		return first is "You" or "Only" or "All" or "Your" or "If" or "When" or "Whenever" ? char.ToLowerInvariant( text[0] ) + text[1..] : text;
 	}
 
 	/// <summary>An effect that starts on an event or that the player activates: lead, conditions, cost, then what it does.</summary>
