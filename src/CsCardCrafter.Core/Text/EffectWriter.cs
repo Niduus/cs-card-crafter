@@ -571,6 +571,13 @@ public static class EffectWriter
 			lead += ", " + OracleText.Of( fused );
 			ifs.Remove( fused );
 			readsOn = true;
+			// "... this turn and controls no Fusion card, they take 200 True Damage" (Screeching Cries, game v0.8.408): a
+			// second condition on that player joins the first with "and".
+			foreach ( var more in ifs.Where( op => OracleText.Of( op ).StartsWith( "if that player ", StringComparison.Ordinal ) ).ToList() )
+			{
+				lead += " and " + OracleText.Of( more )["if that player ".Length..];
+				ifs.Remove( more );
+			}
 		}
 		// "When an enemy activates a card that Portrays or Assumes Fire": the Quick Cast's filter reads on from its trigger.
 		var response = effect.When.Any( w => w.Op == "OP_QuickCastResponse" );
@@ -663,7 +670,7 @@ public static class EffectWriter
 			lead = lead.Length == 0 ? "While this card is your Aura" : $"While this card is your Aura, {LowerWhen( lead )}";
 		// An effect works only from the zone it names (wording audit, Niduus 2026-12-09): an activated Field effect with no
 		// lead says so (Shaang: "While this card is on the field, you can detach 1: Move the Seal to another Reality.").
-		else if ( effect.Section == EffectSection.Field && activated && lead.Length == 0 && !IsAura( card ) && effect.Cost.Count > 0 && effect.If.Count == 0 )
+		else if ( effect.Section == EffectSection.Field && activated && lead.Length == 0 && !IsAura( card ) && (effect.Cost.Count > 0 || IsDomain( card )) && effect.If.Count == 0 )
 			lead = "While this card is on the field";
 		// Effects that work from the Abyss or Void say so first, unless the trigger is this card arriving there.
 		// "When an enemy Exorcises this card" happens as the card lands in your Abyss (game v0.8.164).
@@ -721,7 +728,10 @@ public static class EffectWriter
 			|| !activated && !response && costs.Count == 0 && conditions.Count == 0 && effect.When.Count == 1 && IsSelfFusionCast( effect.When[0] );
 		comma |= readsOn;
 		// An optional effect with nothing to pay says "you can" before what it does ("While this card is your Aura, you can ...").
-		if ( fromAura && costs.Count == 0 && conditions.Count == 0 && head.Length > 0 && body.Length > 0 )
+		// A Domain's free activated effect reads the same way (Screeching Cries' search, game v0.8.408): "While this card is
+		// on the field, you can Select and Draw 1 Fusion card from your Side Deck; ...".
+		if ( (fromAura || activated && effect.Section == EffectSection.Field && IsDomain( card ) && lead == "While this card is on the field")
+			&& costs.Count == 0 && conditions.Count == 0 && head.Length > 0 && body.Length > 0 && !body.StartsWith( "you can ", StringComparison.OrdinalIgnoreCase ) )
 			return Finish( $"{head}, you can {OracleText.Continue( body )}" ) + (lasting.Length > 0 ? " " + lasting : "");
 		// A Battlefield effect you activate with nothing to pay is a permission (Malundus All-Seeing Thousand Eyed Dragon,
 		// game v0.8.179): "While this card is on the Battlefield, you can attach up to X ...".
@@ -871,6 +881,8 @@ public static class EffectWriter
 		op.Op == "OP_WhenFusionCast" && BlockRegistry.Get( op.Op )?.Value( op, "Card" ) == "this card";
 
 	static string OnWhat( CardEffect effect ) => effect.Section == EffectSection.Battlefield ? "on the Battlefield" : "on the field";
+
+	static bool IsDomain( CardDefinition card ) => card?.Types.Any( t => t == "Domain" ) == true;
 
 	static bool IsAura( CardDefinition card ) => card?.Types.Any( t => t is "PositiveAura" or "NegativeAura" or "Aura" ) == true;
 
