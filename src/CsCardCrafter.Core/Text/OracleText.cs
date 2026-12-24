@@ -409,6 +409,9 @@ public static class OracleText
 	static string DiscardMatching( Block block, OperationBlock op )
 	{
 		var except = block.Value( op, "Except" ) is { Length: > 0 } e ? $"non-\"{e}\" " : "";
+		// "discard 1 other "Thousand Eyed" card" (Thousand Eyed Rootgaze, game v0.8.416): the game block writes it.
+		if ( block.Value( op, "Name" ) is { Length: > 0 } )
+			return block.Text( op );
 		// "discard 1 other Shadow card" (Thousand Eyed Watcher, game v0.8.179).
 		if ( block.Value( op, "Other" ) == "true" )
 			return $"discard {block.Value( op, "Amount" )} other Select {except}{Masteries( block.Value( op, "Mastery" ) )}card";
