@@ -766,6 +766,20 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Kitharas Duos (Niduus 2026-12-25, game v0.8.419): the Elude discard takes any other Crimson or Mastery card
+	/// (Kitharas cards too) and the Elude Cast self NoCombat switch prints "and it can not declare Combat this turn".
+	/// </summary>
+	[Fact]
+	public void KitharasDuoEludeNoCombatWritesItsText()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Kitharas Wraith" );
+		var elude = card.Effects.First( e => e.Section == EffectSection.Hand && e.Then.Any( t => t.Op is "OP_EludeCastSelf" ) );
+		var text = CsCardCrafter.Core.Text.EffectWriter.Write( card, elude );
+		Assert.StartsWith( "You can discard 1 other Select Crimson or ", text );
+		Assert.EndsWith( "and it can not declare Combat this turn.", text );
+	}
+
+	/// <summary>
 	/// Endymion, Defender of the Skies (Niduus 2026-12-05, game v0.8.258): every effect is written from its blocks,
 	/// the optional "sent to the Abyss" trigger keeps its colon ("...: You can ..."), and the new blocks are there.
 	/// </summary>
