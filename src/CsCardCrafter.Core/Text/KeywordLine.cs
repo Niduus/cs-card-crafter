@@ -28,7 +28,7 @@ public static class KeywordLine
 
 	static bool IsCardKeyword( string name ) =>
 		CardKeywords.Glossary.TryGetValue( name, out var meaning )
-		&& !meaning.Contains( "Mend protects from Crowd Control", StringComparison.Ordinal )
+		&& CardKeywords.GroupOf( name ) != "Crowd Control"
 		&& name is not ("Crowd Control" or "Healing" or "Overhealing" or "Detonate" or "Intercept" or "Seal" or "Reality"
 			// Effect words, not keyword-line keywords (game v0.8.164): Oath has its own line, the rest are in effects.
 			or "Oath" or "Possess" or "Frozen" or "Exorcise")
