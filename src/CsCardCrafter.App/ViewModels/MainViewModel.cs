@@ -621,7 +621,7 @@ public sealed partial class MainViewModel : ObservableObject
 	/// (Crowd Control: Stun, Silence...) and healing terms are effects, not card keywords, so they aren't offered.
 	/// </summary>
 	public static KeywordOption[] AllKeywords { get; } = CardKeywords.Glossary
-		.Where( k => !k.Value.Contains( "Mend protects from Crowd Control", StringComparison.Ordinal )
+		.Where( k => CardKeywords.GroupOf( k.Key ) != "Crowd Control"
 			// Exclusive Fusion Cast labels an effect: it is the Exclusive option on the "Fusion Cast this card" block.
 			&& k.Key is not ("Crowd Control" or "Healing" or "Overhealing" or "Detonate" or "Exclusive Fusion Cast")
 			// Intercept labels a response, and Seal / Reality are what the "Seal 1 Reality" block does (Shaang, game v0.8.160).
