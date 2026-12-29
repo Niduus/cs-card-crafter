@@ -1103,7 +1103,10 @@ public static class EffectWriter
 			// A gate that reads on ("Then, if 1 or more of them are Duo-Mastery,") takes the next part without a connector.
 			if ( text.EndsWith( ',' ) )
 			{
+				// "...; if it is a "Twin" card, Evade Cast it, then if another ..." (Twin Conflictions, game v0.8.423): the part
+				// a gate reads on into uses no connector up, so the next one still says "then".
 				text += " " + OracleText.Continue( parts[i] );
+				joined++;
 				continue;
 			}
 			var n = (first ? i - 1 : i) - joined;

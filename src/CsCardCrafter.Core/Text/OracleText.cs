@@ -235,6 +235,11 @@ public static class OracleText
 		// Niduus 2026-12-22).
 		if ( block.Value( op, "OrDeclared" ) == "true" && main.EndsWith( " from " + pile, StringComparison.Ordinal ) )
 			main = main[..^(" from " + pile).Length] + ", or 1 card with this card's Declared name, from " + pile;
+		// "Select and Draw 1 card of the opposite Mastery from your Deck (Ice for a Fire card, Fire for an Ice card)" (Twin
+		// Conflictions, game v0.8.423): the opposite of the Voided card's Mastery.
+		if ( block.Value( op, "OppositeVoided" ) == "true" && main.EndsWith( " from " + pile, StringComparison.Ordinal ) )
+			main = main[..^(" from " + pile).Length].Replace( " card", " card of the opposite Mastery" ) + " from " + pile
+				+ " (" + string.Join( ", ", ChaosSpells.Rules.Blocks.SelectAndDrawBlock.Opposites.SelectMany( p => new[] { $"{p.B} for {Article( p.A )} {p.A} card", $"{p.A} for {Article( p.B )} {p.B} card" } ) ) + ")";
 		if ( block.Value( op, "Excluding" ) == "true" )
 			main += " (Excluding this card)";
 		if ( block.Value( op, "Optional" ) == "true" )
@@ -673,4 +678,7 @@ public static class OracleText
 		var first = text.Split( ' ', 2 )[0];
 		return PlainVerbs.Contains( first ) ? char.ToLower( text[0], CultureInfo.InvariantCulture ) + text[1..] : text;
 	}
+
+	/// <summary>"an" before a vowel sound ("an Ice card"), else "a".</summary>
+	static string Article( string word ) => word.Length > 0 && "AEIOU".Contains( char.ToUpperInvariant( word[0] ) ) ? "an" : "a";
 }
