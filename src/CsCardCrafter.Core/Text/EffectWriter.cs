@@ -1206,12 +1206,14 @@ public static class EffectWriter
 			// "Choose one" options with their own limit (Umbra, the Ruler of Rulers, game v0.8.123) are named by the effect
 			// that holds the choice: 'each of "Umbra, the Ruler of Rulers"'s Hand effect choices, and its Battlefield and
 			// Abyss effects, once per Conflict'.
-			var choices = all.Where( e => e.Section == EffectSection.Option ).Select( e => ChoiceHolder( card, e ) ).Where( e => e is not null )
+			// An option that shares a named count with other effects (Phoenix Domain's Void choice and Abyss Void effect,
+			// Niduus 2026-12-31) prints under that name with them: "and its Void effects once per Conflict".
+			var choices = all.Where( e => e.Section == EffectSection.Option && SharedName( e ) is null ).Select( e => ChoiceHolder( card, e ) ).Where( e => e is not null )
 				.Select( e => SectionName( card, e ) ).Distinct().ToList();
 			// An effect printed under its own ability name ("Intercept: When an enemy ...", Shaang) is named by it:
 			// "You can only activate this card's Intercept once per Conflict and its Field effect once per turn."
 			var abilities = all.Where( e => e.Section != EffectSection.Option ).Select( AbilityName ).Where( n => n is not null ).Distinct().ToList();
-			var effects = all.Where( e => e.Section != EffectSection.Option && AbilityName( e ) is null ).ToList();
+			var effects = all.Where( e => (e.Section != EffectSection.Option || SharedName( e ) is not null) && AbilityName( e ) is null ).ToList();
 			var names = effects.Select( e => SharedName( e ) ?? SectionName( card, e ) ).Distinct().ToList();
 			var noun = (effects.Any( e => SharedName( e ) is not null ) ? names.Count : effects.Count) == 1 ? "effect" : "effects";
 			// A limit every copy shares (Usage scope "Same name") names the card: 'You can only activate "Carnage"'s Aura and
