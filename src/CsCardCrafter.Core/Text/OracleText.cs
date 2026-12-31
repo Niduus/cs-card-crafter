@@ -86,6 +86,8 @@ public static class OracleText
 			"OP_TributeFlatShields" => $"Tribute 1 or more of your {(block.Value( op, "Select" ) == "Select" ? "Select " : "")}flat Shields, paying 1 Light Mana each",
 			"OP_NegateNameUntilDraw" => "Until the start of your next Draw Stage, cards with the same name as the voided card are negated"
 				+ (block.Value( op, "Also" ) != "false" ? " (including cards with this card's name)" : ""),
+			"OP_Anchored" when block.Value( op, "Turns" ) == "true" && block.Number( op, "Rounds" ) > 0
+				=> $"Anchored {block.Value( op, "Rounds" )} of your turn{(block.Number( op, "Rounds" ) == 1 ? "" : "s")}",
 			"OP_Anchored" => block.Number( op, "Rounds" ) > 0 ? $"Anchored {block.Value( op, "Rounds" )} Rounds" : "Anchored",
 			"OP_Frontline" => block.Number( op, "Value" ) > 0 ? $"Frontline {block.Value( op, "Count" )} ({block.Value( op, "Value" )} each)" : $"Frontline {block.Value( op, "Count" )}",
 			"OP_Exclusive" => "Exclusive: " + string.Join( ", ", block.Value( op, "Masteries" ).Split( '/', ',' ).Select( m => Title( Mastery( m.Trim() ).Trim() ) ).Where( m => m.Length > 0 ) ),

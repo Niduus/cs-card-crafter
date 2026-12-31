@@ -519,7 +519,7 @@ public sealed partial class MainViewModel : ObservableObject
 		nameof( Name ), nameof( Id ), nameof( Mastery ), nameof( DuoMasteries ), nameof( CardType ), nameof( ExtraTypes ), nameof( Deck ),
 		nameof( MaxCopies ), nameof( Combat ), nameof( CombatTarget ), nameof( BladeValue ), nameof( MantleValue ), nameof( ShieldValue ),
 		nameof( TrapValue ), nameof( LifestealFlat ), nameof( LifestealPercent ), nameof( SpiritLimit ), nameof( SpiritUses ),
-		nameof( PermanentAnchored ), nameof( AnchoredRounds ), nameof( Keywords ), nameof( Series ), nameof( OnlyOne ), nameof( Mythic ), nameof( NoReshuffle ),
+		nameof( PermanentAnchored ), nameof( AnchoredRounds ), nameof( AnchoredTurns ), nameof( Keywords ), nameof( Series ), nameof( OnlyOne ), nameof( Mythic ), nameof( NoReshuffle ),
 		nameof( FusionMark ), nameof( FooterLeft ), nameof( FooterRight ), nameof( Artwork ), nameof( Description ), nameof( IsDev ), nameof( IsTutorial ), nameof( Staple ), nameof( BestUse ), nameof( Title ),
 	};
 
@@ -614,6 +614,16 @@ public sealed partial class MainViewModel : ObservableObject
 	public int SpiritUses { get => Card?.SpiritUses ?? 0; set => Set( SpiritUses, value, v => Card.SpiritUses = v ); }
 	public bool PermanentAnchored { get => Card?.PermanentAnchored ?? false; set => Set( PermanentAnchored, value, v => Card.PermanentAnchored = v ); }
 	public int AnchoredRounds { get => Card?.AnchoredRounds ?? 0; set => SetValue( AnchoredRounds, value, v => Card.AnchoredRounds = v ); }
+	/// <summary>"Anchored 2 of your turns" (game v0.8.458): the card's "anchoredTurns" setting, read with the OP_Anchored Turns switch.</summary>
+	public bool AnchoredTurns
+	{
+		get => Card?.KeywordParams?.GetValueOrDefault( "anchoredTurns" ) == "true";
+		set => Set( AnchoredTurns, value, v =>
+		{
+			Card.KeywordParams ??= new();
+			if ( v ) Card.KeywordParams["anchoredTurns"] = "true"; else Card.KeywordParams.Remove( "anchoredTurns" );
+		} );
+	}
 	public string Keywords { get => string.Join( ", ", Card?.Keywords ?? new() ); set => Set( Keywords, value ?? "", v => Card.Keywords = SplitList( v ) ); }
 
 	/// <summary>
