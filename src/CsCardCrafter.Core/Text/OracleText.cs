@@ -214,6 +214,11 @@ public static class OracleText
 		// "... (Excluding this card)": the search leaves out its own card by name (Niduus 2026-12-01, wording audit 2026-12-09).
 		var except = block.Value( op, "Except" ) is { Length: > 0 } x
 			? " (Excluding this card)" : "";
+		// 'Select and Draw 1 "Phoenix" card from your Deck (Excluding "The Loyal Phoenix" and this card)' (Revival of the
+		// Phoenix, Niduus 2026-12-31): other names left out as well as this card.
+		var excludingBoth = except.Length > 0 && block.Value( op, "Excluding" ) == "true";
+		if ( excludingBoth )
+			except = $" (Excluding {string.Join( " and ", block.Value( op, "Except" ).Split( '|' ).Select( n => $"\"{n.Trim()}\"" ) )} and this card)";
 		// A whole card's name ("Kitharas Mordiael", or several split by |) reads as that card: 'Select and Draw 1
 		// "Kitharas Mordiael" or "Kitharas Sentence" from your Main Deck' (game v0.8.52).
 		var name = block.Value( op, "Name" );
@@ -251,7 +256,7 @@ public static class OracleText
 		if ( block.Value( op, "OppositeVoided" ) == "true" && main.EndsWith( " from " + pile, StringComparison.Ordinal ) )
 			main = main[..^(" from " + pile).Length].Replace( " card", " card of the opposite Mastery" ) + " from " + pile
 				+ " (" + string.Join( ", ", ChaosSpells.Rules.Blocks.SelectAndDrawBlock.Opposites.SelectMany( p => new[] { $"{p.B} for {Article( p.A )} {p.A} card", $"{p.A} for {Article( p.B )} {p.B} card" } ) ) + ")";
-		if ( block.Value( op, "Excluding" ) == "true" )
+		if ( block.Value( op, "Excluding" ) == "true" && !excludingBoth )
 			main += " (Excluding this card)";
 		if ( block.Value( op, "Optional" ) == "true" )
 			main = "you can " + main;
