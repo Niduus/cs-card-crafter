@@ -707,7 +707,10 @@ public static class EffectWriter
 		// A Cast card's own "Tribute ...:" is its cost as printed; an effect you choose to activate says "you can tribute".
 		// "When this card arrives on the Battlefield, you can pay 1000 HP: Possess ..." (Stolen Silhouette, game v0.8.164).
 		var arrives = effect.When.Count == 1 && effect.When[0].Op == "OP_WhenArrives";
-		if ( cost.Length > 0 && (activated || response || arrives || handTrigger || effect.Section is EffectSection.Abyss or EffectSection.Void) && (!cost.StartsWith( "Tribute", StringComparison.Ordinal ) || activated
+		// "While this card is on the field, when ..., you can discard 2 ...: ..." (Phoenix Domain, Niduus 2026-12-31): a Domain's
+		// trigger with a cost is optional too.
+		var domainTrigger = effect.Section == EffectSection.Field && when.Count > 0 && !activated && !response && IsDomain( card );
+		if ( cost.Length > 0 && (activated || response || arrives || handTrigger || domainTrigger || effect.Section is EffectSection.Abyss or EffectSection.Void) && (!cost.StartsWith( "Tribute", StringComparison.Ordinal ) || activated
 			// 'when an enemy targets a "Yharon" card you control, you can tribute 1 of your Shields' (Wyntr, game v0.8.261).
 			|| response && effect.Section is EffectSection.Battlefield or EffectSection.Field) )
 			cost = (lead.Length == 0 || lead.EndsWith( "[qc]", StringComparison.Ordinal ) ? "You can " : "you can ") + (cost.StartsWith( "Tribute", StringComparison.Ordinal ) ? "t" + cost[1..] : OracleText.Continue( cost ));
@@ -1209,8 +1212,8 @@ public static class EffectWriter
 			// "You can only activate this card's Intercept once per Conflict and its Field effect once per turn."
 			var abilities = all.Where( e => e.Section != EffectSection.Option ).Select( AbilityName ).Where( n => n is not null ).Distinct().ToList();
 			var effects = all.Where( e => e.Section != EffectSection.Option && AbilityName( e ) is null ).ToList();
-			var names = effects.Select( e => SectionName( card, e ) ).Distinct().ToList();
-			var noun = effects.Count == 1 ? "effect" : "effects";
+			var names = effects.Select( e => SharedName( e ) ?? SectionName( card, e ) ).Distinct().ToList();
+			var noun = (effects.Any( e => SharedName( e ) is not null ) ? names.Count : effects.Count) == 1 ? "effect" : "effects";
 			// A limit every copy shares (Usage scope "Same name") names the card: 'You can only activate "Carnage"'s Aura and
 			// Abyss effects once per Conflict.' (Niduus 2026-11-27).
 			var shared = all.Count > 0 && all.All( e => e.UsageScope == EffectUsageScope.SameName );
@@ -1262,6 +1265,17 @@ public static class EffectWriter
 		if ( per == "Conflict" && own is not null )
 			return $"{own} and {times} per Conflict";
 		return $"{times} per {per}";
+	}
+
+	/// <summary>
+	/// The word effects that share one OP_TimesPerTurn count print under ("its Void effect once per Conflict": Phoenix
+	/// Domain's Void effect works from the Domain zone and from the Abyss, Niduus 2026-12-31), or null.
+	/// </summary>
+	static string SharedName( CardEffect effect )
+	{
+		var op = effect.Cost.FirstOrDefault( o => o.Op == ChaosSpells.Rules.Blocks.TimesPerTurnBlock.OpId );
+		var shared = op?.Params.GetValueOrDefault( "Shared" )?.Trim() ?? "";
+		return shared.Length == 0 ? null : char.ToUpperInvariant( shared[0] ) + shared[1..];
 	}
 
 	/// <summary>
