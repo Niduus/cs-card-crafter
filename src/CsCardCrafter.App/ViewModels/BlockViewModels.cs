@@ -150,6 +150,12 @@ public sealed partial class BlockViewModel : ObservableObject
 	public string Name => Block?.Name ?? Op.Op;
 	public string Id => Op.Op;
 	public bool Known => Block is not null;
+
+	/// <summary>
+	/// The block works its number out in a duel (game v0.8.429 live numbers): cards made with it show what it comes to
+	/// right now, as a gold pill on the card and a "Right now" line in the Card Inspector.
+	/// </summary>
+	public bool ShowsLive => LiveBlocks.Shows( Block );
 	public ObservableCollection<ParamViewModel> Params { get; } = new();
 
 	[ObservableProperty] string _reads = "";
