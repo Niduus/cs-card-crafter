@@ -891,6 +891,32 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// The Phoenix support Quick Casts (Niduus 2026-12-31): Calling, Desperate Calling and Destruction of the Phoenix write
+	/// every line themselves, including 'Draw 1 "The Loyal Phoenix"' (a whole card's name reads as that card, not "Select
+	/// and Draw"), the Combat window's "after its boons resolve" and the negate of only your share of that Combat.
+	/// </summary>
+	[Fact]
+	public void PhoenixSupportWritesItsText()
+	{
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		foreach ( var name in new[] { "Calling of the Phoenix", "Desperate Calling of the Phoenix", "Destruction of the Phoenix", "Opening of the Phoenix", "Tributes to the Phoenix", "Taming the Phoenix", "Mending from the Phoenix" } )
+		{
+			var card = cards.First( c => c.Name == name );
+			foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+				Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+			Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
+		}
+		foreach ( var id in new[] { "OP_IfThenCanAct", "OP_IfCombatMasteryUndeclared", "OP_NegateCombatAgainstYou", "OP_ChosenGainsCombatPercentHp", "OP_ChosenEndStageToAbyss", "OP_IfActivatedThisTurn", "OP_NamedCombatsThenTribute", "OP_CostRevealHandCards", "OP_TributeRevealedDeclared", "OP_HealTributedCombat" } )
+			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
+		var calling = cards.First( c => c.Name == "Calling of the Phoenix" );
+		Assert.Contains( "During a Combat that would hit you, after its boons resolve: Choose one", calling.Description );
+		Assert.Contains( "2) Draw 1 \"The Loyal Phoenix\" from your Deck or Abyss.", calling.Description );
+		Assert.Contains( "Select and Draw up to 2 \"Phoenix\" cards from your Deck or Abyss (Excluding this card) and reveal them; if \"The Loyal Phoenix\" was among them,", cards.First( c => c.Name == "Opening of the Phoenix" ).Description );
+		Assert.Contains( "(Excluding \"The Loyal Phoenix\")", cards.First( c => c.Name == "Tributes to the Phoenix" ).Description );
+		Assert.Contains( "up to 3 differently named \"Phoenix\" Quick Cast cards", cards.First( c => c.Name == "Taming the Phoenix" ).Description );
+	}
+
+	/// <summary>
 	/// Twisted Bloom and Twisted Garden (Niduus 2026-12-22, game v0.8.398): every line is the crafter's own, including the
 	/// Declare block, "in every Abyss and Void", 'or 1 card with this card's Declared name', "While this card is in your
 	/// Abyss and ... is the Domain", and the end note "its Abyss effect twice per Conflict" from an OP_TimesPerTurn cost.

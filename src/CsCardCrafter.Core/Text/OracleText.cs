@@ -223,7 +223,9 @@ public static class OracleText
 			// A pick from the Abyss is targeting (Niduus 2026-12-03); "Select and Draw" is for the Deck (wording audit 2026-12-09).
 			return pile == "your Abyss"
 				? $"Return {block.Value( op, "Amount" )} target {names} card from your Abyss to your hand"
-				: $"Select and Draw {block.Value( op, "Amount" )} {names} from {pile}{except}";
+								// 'Draw 1 "The Loyal Phoenix" from your Deck or Abyss' (Niduus 2026-12-31): a whole card's name reads "Draw 1
+				// "X"", which works the same as Select and Draw; "Select and Draw" is for broader names ('1 "Kitharas" card').
+				: $"Draw {block.Value( op, "Amount" )} {names} from {pile}{except}";
 		}
 		// "1 card with a listed cost of 7 Light Mana" (Kitharas Umbella, game v0.8.140).
 		var cost = block.Number( op, "ExactLight" ) > 0 ? $" with a listed cost of {block.Number( op, "ExactLight" )} Light Mana"
@@ -233,7 +235,11 @@ public static class OracleText
 		var keyword = block.Value( op, "Keyword" ) is { Length: > 0 } kw ? $" with {kw}" : "";
 		var main = pile == "your Abyss" && except.Length == 0
 			? $"Return {block.Value( op, "Amount" )} target {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}{after}card{keyword}{cost}{distinct}{mentions} from your Abyss to your hand"
-			: $"Select and Draw {block.Value( op, "Amount" )} {kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}{after}card{keyword}{cost}{distinct}{mentions} from {pile}{except}";
+			// "up to 3 differently named "Phoenix" Quick Cast cards" (Taming the Phoenix, Niduus 2026-12-31).
+			: $"Select and Draw {(block.Value( op, "UpTo" ) == "true" ? "up to " : "")}{block.Value( op, "Amount" )} {(block.Value( op, "DifferentNames" ) == "true" ? "differently named " : "")}{kind}{Flag( block, op, "Duo", "Duo-Mastery" )}{Mastery( block.Value( op, "Mastery" ) )}{Named( block, op )}{after}card{keyword}{cost}{distinct}{mentions} from {pile}{except}";
+		// "up to 3 differently named "Phoenix" Quick Cast cards": too many words before "card" for Tidy's plural.
+		if ( block.Value( op, "DifferentNames" ) == "true" && block.Number( op, "Amount" ) > 1 )
+			main = Regex.Replace( main, @"(differently named .*?\bcard)\b(?!s)", "$1s" );
 		// "(Excluding this card)" and an optional draw: 'you can Select and Draw 1 "Thousand Eyed" card from your Main Deck
 		// (Excluding this card)' (Spawn of the Thousand Eyed, game v0.8.179).
 		// 'Select and Draw 1 "Twisted" card, or 1 card with this card's Declared name, from your Deck or Abyss' (Twisted Bloom,
