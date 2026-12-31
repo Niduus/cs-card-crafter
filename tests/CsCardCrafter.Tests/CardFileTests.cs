@@ -928,6 +928,8 @@ public class CardFileTests
 		Assert.DoesNotContain( "Fusion material", domain );
 		Assert.Contains( "You can only activate this card's Domain effect once per turn and its Void effect once per Conflict.", domain );
 		Assert.DoesNotContain( "Evade Cast this card", domain );
+		Assert.Contains( "While this card is on the field, you can choose one —\n1) Tribute 1 Select card of your \"The Loyal Phoenix\"'s Declared Mastery", domain );
+		Assert.Contains( "\n2) Void this card and discard 2 other Select cards: Select and Draw up to 3", domain );
 	}
 
 	/// <summary>Replication (game v0.8.477): copies another Quick Cast's effect by Voiding it; its own name fills "[name]".</summary>
