@@ -24,6 +24,9 @@ public static class EffectWriter
 	{
 		FillBlankChoices( card, effect );
 		var text = CapitalAfterColons( WriteRaw( card, effect ) );
+		// An option is printed as its own line ("1) Destroy all Amp boons on yourself: ...", Armaments of the Phoenix).
+		if ( effect?.Section == EffectSection.Option && effect.Cost.Count > 0 && text.Length > 0 && char.IsLower( text[0] ) )
+			text = char.ToUpperInvariant( text[0] ) + text[1..];
 		// A blank left as "[name]" means this card's own name ('(Excluding "Replication")', game v0.8.477).
 		return card is null || string.IsNullOrEmpty( card.Name ) ? text : text.Replace( "[name]", card.Name );
 	}
