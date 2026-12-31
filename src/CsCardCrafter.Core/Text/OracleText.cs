@@ -137,6 +137,9 @@ public static class OracleText
 		// "+100 per Death card in your Abyss" (Charon the Unpaid Ferryman): cards of a Mastery.
 		var mastery = block.Value( op, "Mastery" ) is { Length: > 0 } m ? Mastery( m ).Trim() + " " : "";
 		var card = $"{Flag( block, op, "NonFusion", "non-Fusion" )}{Flag( block, op, "Duo", "Duo-Mastery" )}{mastery}{Named( block, op )}card";
+		// "+125 per card of the Declared Mastery in every Abyss and Void" (The Loyal Phoenix, game v0.8.456).
+		if ( block.Value( op, "Declared" ) == "true" )
+			card += " of the Declared Mastery";
 		return block.Value( op, "Where" ) switch
 		{
 			// "+400 per card you Possess" (Marionette Sovereign, game v0.8.169).
