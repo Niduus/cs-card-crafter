@@ -924,7 +924,8 @@ public class CardFileTests
 		Assert.Contains( "you can Void this card and sacrifice 25% of your HP: Return 1 target \"The Loyal Phoenix\" from your Void to your Deck.", blessings );
 		var domain = cards.First( c => c.Name == "Phoenix Domain" ).Description;
 		Assert.Contains( "While 1 or more \"The Loyal Phoenix\" is on the Battlefield, this card can not leave the field.", domain );
-		Assert.Contains( "when an activation of a \"Phoenix\" card you control would be negated (Excluding this card)", domain );
+		Assert.DoesNotContain( "would be negated", domain );
+		Assert.DoesNotContain( "Fusion material", domain );
 		Assert.Contains( "once per turn and its Void effect once per Conflict.", domain );
 	}
 
