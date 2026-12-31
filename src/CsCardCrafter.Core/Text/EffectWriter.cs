@@ -189,6 +189,9 @@ public static class EffectWriter
 			}
 			else if ( op.Op == "OP_CombatMastery" && BlockRegistry.Get( op.Op )?.Value( op, "Mastery" ) is { Length: > 0 } own )
 				damage = (own == "Sun" ? "Light" : own) + " damage";
+			// "Combat: 0 Declared Mastery damage" (The Loyal Phoenix, game v0.8.456): it hits as the Mastery it Declared.
+			else if ( op.Op == ChaosSpells.Rules.Blocks.CombatDeclaredMasteryBlock.OpId )
+				damage = "Declared Mastery damage";
 			else if ( bonus.Length == 0 )
 				continue;
 			// A Combat of 0 that is all X reads "X Crimson damage to target enemy (X = difference in HP ...)" (Ahziael, game v0.8.159).

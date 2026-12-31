@@ -870,6 +870,24 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// The Loyal Phoenix (Niduus 2026-12-31, game v0.8.456): every line is the crafter's own: the keyword line with timed
+	/// Anchored and Sanctified, "Declare 1 Mastery ...; if you can not, you lose the Conflict", the Combat soak, the
+	/// "card of the Declared Mastery" tribute, "Declared Mastery damage (+125 per card of the Declared Mastery in every
+	/// Abyss and Void)" and the Abyss comeback, and the joined end note.
+	/// </summary>
+	[Fact]
+	public void LoyalPhoenixWritesItsText()
+	{
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		var card = cards.First( c => c.Name == "The Loyal Phoenix" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
+		foreach ( var id in new[] { "OP_DeclareMastery", "OP_SoakWithCombat", "OP_CombatDeclaredMastery", "OP_GainTributedCombat", "OP_WhenDeclaredMasterySentToAbyss", "OP_EvadeCastOrReturnSelf" } )
+			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
+	}
+
+	/// <summary>
 	/// Twisted Bloom and Twisted Garden (Niduus 2026-12-22, game v0.8.398): every line is the crafter's own, including the
 	/// Declare block, "in every Abyss and Void", 'or 1 card with this card's Declared name', "While this card is in your
 	/// Abyss and ... is the Domain", and the end note "its Abyss effect twice per Conflict" from an OP_TimesPerTurn cost.
