@@ -77,9 +77,9 @@ public static class KeywordLine
 		"Bound" => (BoundForConflict( card ) ? "Bound for the Conflict: " : "Bound: ") + BoundTo( card ),
 		// "Sub Cast Shields 2" (Icesheet, game v0.8.208): the boon, then the number, from the card's OP_SubCast block.
 		"Sub Cast" => SubCast( card ),
-		// "Anchored 2 of your turns" (The Loyal Phoenix, game v0.8.458): the card's "anchoredTurns" setting counts its owner's turns.
+		// "Anchored 2 turns" (The Loyal Phoenix, game v0.8.458): the card's "anchoredTurns" setting counts its owner's turns.
 		"Anchored" when !card.PermanentAnchored && card.AnchoredRounds > 0 && card.KeywordParams?.GetValueOrDefault( "anchoredTurns" ) == "true"
-			=> $"Anchored {card.AnchoredRounds} of your turn{(card.AnchoredRounds == 1 ? "" : "s")}",
+			=> $"Anchored {card.AnchoredRounds} turn{(card.AnchoredRounds == 1 ? "" : "s")}",
 		"Anchored" when !card.PermanentAnchored && card.AnchoredRounds > 0 => $"Anchored {card.AnchoredRounds} Rounds",
 		"Lifesteal" when card.LifestealFlat > 0 && card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealFlat} + {card.LifestealPercent}%",
 		"Lifesteal" when card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealPercent}%",
@@ -135,7 +135,7 @@ public static class KeywordLine
 			}
 			if ( keyword is not ("Sturdy" or "Rooted" or "Sanctified" or "Tethered") )
 				continue;
-			var match = Regex.Match( text, @"(\d+)\s+Usages?", RegexOptions.IgnoreCase );
+			var match = Regex.Match( text, @"(\d+)(?:\s+Usages?)?\s*$", RegexOptions.IgnoreCase );
 			var key = char.ToLowerInvariant( keyword[0] ) + keyword[1..] + "Usages";
 			if ( match.Success && int.TryParse( match.Groups[1].Value, out var n ) && n > 1 )
 				card.KeywordParams[key] = n.ToString();
@@ -178,8 +178,15 @@ public static class KeywordLine
 	{
 		var key = char.ToLowerInvariant( keyword[0] ) + keyword[1..] + "Usages";
 		var count = card.KeywordParams is not null && card.KeywordParams.TryGetValue( key, out var text ) && int.TryParse( text, out var n ) && n > 0 ? n : 1;
+		// "Sanctified 1" (The Loyal Phoenix, Niduus 2026-12-31): the card's keyword block prints the count alone.
+		if ( CountOnly( card, keyword ) )
+			return $"{keyword} {count}";
 		return $"{keyword} {count} Usage" + (count == 1 ? "" : "s");
 	}
+
+	/// <summary>Whether the card's own keyword block (OP_Sanctified ...) has its "Usage" word turned off.</summary>
+	public static bool CountOnly( CardDefinition card, string keyword ) =>
+		(card?.Effects ?? new()).SelectMany( e => e.Always ).Any( o => o.Op == "OP_" + keyword && ChaosSpells.Rules.Blocks.UsageKeywordBlock.CountOnly( o ) );
 
 	/// <summary>
 	/// The description with every keyword of the card in its keyword line: missing ones are added at the end of the
