@@ -899,14 +899,14 @@ public class CardFileTests
 	public void PhoenixSupportWritesItsText()
 	{
 		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
-		foreach ( var name in new[] { "Calling of the Phoenix", "Desperate Calling of the Phoenix", "Destruction of the Phoenix", "Opening of the Phoenix", "Tributes to the Phoenix", "Taming the Phoenix", "Mending from the Phoenix", "Last Rites of the Phoenix", "Armaments of the Phoenix", "Blessings of the Phoenix", "Phoenix Domain", "The Loyal Phoenix" } )
+		foreach ( var name in new[] { "Calling of the Phoenix", "Desperate Calling of the Phoenix", "Destruction of the Phoenix", "Opening of the Phoenix", "Tributes to the Phoenix", "Taming the Phoenix", "Mending from the Phoenix", "Last Rites of the Phoenix", "Armaments of the Phoenix", "Blessings of the Phoenix", "Phoenix Domain", "The Loyal Phoenix", "Revival of the Phoenix" } )
 		{
 			var card = cards.First( c => c.Name == name );
 			foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
 				Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
 			Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
 		}
-		foreach ( var id in new[] { "OP_IfThenCanAct", "OP_IfCombatMasteryUndeclared", "OP_NegateCombatAgainstYou", "OP_ChosenGainsCombatPercentHp", "OP_ChosenEndStageToAbyss", "OP_IfActivatedThisTurn", "OP_NamedCombatsThenTribute", "OP_CostRevealHandCards", "OP_TributeRevealedDeclared", "OP_HealTributedCombat", "OP_TributeToVoidThenReturn", "OP_CostDestroyAmpBoons", "OP_GiveBoonsTributedCombat", "OP_IfDeclaredMatchSentThisTurn", "OP_AnchoredGrowsOnCast", "OP_ImmovableWhileNamed", "OP_WhenNamedUsedAsMaterial", "OP_DetachAndEvadeCastIt", "OP_CostDomainSelf", "OP_SelectAndDrawIncluding" } )
+		foreach ( var id in new[] { "OP_IfThenCanAct", "OP_IfCombatMasteryUndeclared", "OP_NegateCombatAgainstYou", "OP_ChosenGainsCombatPercentHp", "OP_ChosenEndStageToAbyss", "OP_IfActivatedThisTurn", "OP_NamedCombatsThenTribute", "OP_CostRevealHandCards", "OP_TributeRevealedDeclared", "OP_HealTributedCombat", "OP_TributeToVoidThenReturn", "OP_CostDestroyAmpBoons", "OP_GiveBoonsTributedCombat", "OP_IfDeclaredMatchSentThisTurn", "OP_AnchoredGrowsOnCast", "OP_ImmovableWhileNamed", "OP_WhenNamedUsedAsMaterial", "OP_DetachAndEvadeCastIt", "OP_CostDomainSelf", "OP_SelectAndDrawIncluding", "OP_SendNamedToAbyss", "OP_DiscardHandExcept" } )
 			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
 		var calling = cards.First( c => c.Name == "Calling of the Phoenix" );
 		Assert.Contains( "During a Combat that would hit you, after its boons resolve: Choose one", calling.Description );
@@ -927,6 +927,9 @@ public class CardFileTests
 		Assert.DoesNotContain( "would be negated", domain );
 		Assert.DoesNotContain( "Fusion material", domain );
 		Assert.Contains( "You can only activate this card's Domain effect once per turn and its Void effect once per Conflict.", domain );
+		var revival = cards.First( c => c.Name == "Revival of the Phoenix" ).Description;
+		Assert.Contains( "1) Send 1 \"The Loyal Phoenix\" from your hand or Main Deck to the Abyss, then Select and Draw 1 \"Phoenix\" card from your Deck (Excluding \"The Loyal Phoenix\" and this card).", revival );
+		Assert.Contains( "2) Return 1 \"The Loyal Phoenix\" from your Abyss to your hand, then discard all cards in your hand except it and 1 other Select card.", revival );
 		Assert.DoesNotContain( "Evade Cast this card", domain );
 		Assert.Contains( "While this card is on the field, you can choose one —\n1) Tribute 1 Select card of your \"The Loyal Phoenix\"'s Declared Mastery", domain );
 		Assert.Contains( "\n2) Void this card and discard 2 other Select cards: Select and Draw up to 3", domain );
