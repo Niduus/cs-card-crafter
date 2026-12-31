@@ -926,7 +926,8 @@ public class CardFileTests
 		Assert.Contains( "While 1 or more \"The Loyal Phoenix\" is on the Battlefield, this card can not leave the field.", domain );
 		Assert.DoesNotContain( "would be negated", domain );
 		Assert.DoesNotContain( "Fusion material", domain );
-		Assert.Contains( "once per turn and its Void effect once per Conflict.", domain );
+		Assert.Contains( "You can only activate this card's Domain effect once per turn and its Void effect once per Conflict.", domain );
+		Assert.DoesNotContain( "Evade Cast this card", domain );
 	}
 
 	/// <summary>Replication (game v0.8.477): copies another Quick Cast's effect by Voiding it; its own name fills "[name]".</summary>
