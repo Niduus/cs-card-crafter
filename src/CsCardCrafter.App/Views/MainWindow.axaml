@@ -326,6 +326,7 @@
 																							<TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
 																						</DockPanel>
 																						<TextBlock Text="{Binding Reads}" FontStyle="Italic" TextWrapping="Wrap" Opacity="0.85" FontSize="12" />
+																						<TextBlock IsVisible="{Binding ShowsLive}" Text="Live number: in a duel the card shows what this comes to right now." Foreground="#E2B85C" TextWrapping="Wrap" FontSize="11" />
 																						<ItemsControl ItemsSource="{Binding Params}">
 																							<ItemsControl.ItemTemplate>
 																								<DataTemplate x:DataType="vm:ParamViewModel">
