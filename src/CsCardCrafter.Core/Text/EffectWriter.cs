@@ -1250,7 +1250,13 @@ public static class EffectWriter
 			return null;
 		var count = Math.Max( 1, block.Number( op, "Count" ) );
 		var times = count switch { 1 => "once", 2 => "twice", _ => $"{count} times" };
-		return $"{times} per {(block.Value( op, "Per" ) == "Conflict" ? "Conflict" : "turn")}";
+		var per = block.Value( op, "Per" ) == "Conflict" ? "Conflict" : "turn";
+		// "once per turn and twice per Conflict" (Last Rites of the Phoenix, Niduus 2026-12-31): a per-Conflict count on
+		// top of the effect's own once-per limit.
+		var own = effect.Usage switch { EffectUsage.OncePerTurn => "once per turn", EffectUsage.OncePerRound => "once per round", _ => null };
+		if ( per == "Conflict" && own is not null )
+			return $"{own} and {times} per Conflict";
+		return $"{times} per {per}";
 	}
 
 	/// <summary>
