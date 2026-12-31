@@ -209,7 +209,7 @@
 							<StackPanel Grid.Row="2" Grid.Column="4" Orientation="Horizontal" Spacing="8">
 								<CheckBox IsChecked="{Binding PermanentAnchored}" Content="Always" />
 								<NumericUpDown Value="{Binding AnchoredRounds}" Minimum="0" Maximum="99" FormatString="0" Width="120" ToolTip.Tip="Rounds, when not always" />
-								<CheckBox IsChecked="{Binding AnchoredTurns}" Content="Your turns" ToolTip.Tip="Counts only your own turns: prints &quot;Anchored 2 of your turns&quot; instead of Rounds" />
+								<CheckBox IsChecked="{Binding AnchoredTurns}" Content="Your turns" ToolTip.Tip="Counts only your own turns: prints &quot;Anchored 2 turns&quot; instead of Rounds" />
 							</StackPanel>
 
 							<TextBlock Grid.Row="3" Classes="label" Text="Keywords" />

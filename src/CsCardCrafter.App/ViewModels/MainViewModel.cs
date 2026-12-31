@@ -614,7 +614,7 @@ public sealed partial class MainViewModel : ObservableObject
 	public int SpiritUses { get => Card?.SpiritUses ?? 0; set => Set( SpiritUses, value, v => Card.SpiritUses = v ); }
 	public bool PermanentAnchored { get => Card?.PermanentAnchored ?? false; set => Set( PermanentAnchored, value, v => Card.PermanentAnchored = v ); }
 	public int AnchoredRounds { get => Card?.AnchoredRounds ?? 0; set => SetValue( AnchoredRounds, value, v => Card.AnchoredRounds = v ); }
-	/// <summary>"Anchored 2 of your turns" (game v0.8.458): the card's "anchoredTurns" setting, read with the OP_Anchored Turns switch.</summary>
+	/// <summary>"Anchored 2 turns" (game v0.8.458): the card's "anchoredTurns" setting, read with the OP_Anchored Turns switch.</summary>
 	public bool AnchoredTurns
 	{
 		get => Card?.KeywordParams?.GetValueOrDefault( "anchoredTurns" ) == "true";

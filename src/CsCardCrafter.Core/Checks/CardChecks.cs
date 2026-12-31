@@ -129,7 +129,8 @@ public static class CardChecks
 		// House wording (wording pass, 2026-12-03): the forms every card uses, so a typed text reads like the rest.
 		var all = (card.Description ?? "") + " " + string.Join( " ", card.Effects.Select( e => e.Text ) );
 		foreach ( var (pattern, advice) in HouseWording )
-			if ( System.Text.RegularExpressions.Regex.IsMatch( all, pattern ) )
+			if ( System.Text.RegularExpressions.Regex.IsMatch( all, pattern ) && !(pattern.Contains( "(?! Usage)" )
+				&& new[] { "Sturdy", "Rooted", "Tethered", "Sanctified" }.Any( k => CsCardCrafter.Core.Text.KeywordLine.CountOnly( card, k ) )) )
 				Warn( advice );
 		// Niduus 2026-11-23: "When this card arrives" is a Battlefield effect (Battlefield is a child of Field).
 		foreach ( var (effect, i) in card.Effects.Select( (e, i) => (e, i) ) )
