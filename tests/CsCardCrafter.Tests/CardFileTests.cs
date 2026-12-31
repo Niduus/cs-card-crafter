@@ -917,6 +917,21 @@ public class CardFileTests
 		Assert.Contains( "up to 3 differently named \"Phoenix\" Quick Cast cards", cards.First( c => c.Name == "Taming the Phoenix" ).Description );
 	}
 
+	/// <summary>Replication (game v0.8.477): copies another Quick Cast's effect by Voiding it; its own name fills "[name]".</summary>
+	[Fact]
+	public void ReplicationWritesItsText()
+	{
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		var card = cards.First( c => c.Name == "Replication" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
+		Assert.Contains( "You can Void 1 Select Quick Cast card from your hand or Abyss (Excluding \"Replication\"): Activate that card's effect as this card's effect.", card.Description );
+		Assert.Contains( "You can only activate this card once per turn and 3 times per Conflict.", card.Description );
+		foreach ( var id in new[] { "OP_Replicate", "OP_VoidReplicated" } )
+			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
+	}
+
 	/// <summary>
 	/// Twisted Bloom and Twisted Garden (Niduus 2026-12-22, game v0.8.398): every line is the crafter's own, including the
 	/// Declare block, "in every Abyss and Void", 'or 1 card with this card's Declared name', "While this card is in your

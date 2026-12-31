@@ -23,7 +23,9 @@ public static class EffectWriter
 	public static string Write( CardDefinition card, CardEffect effect )
 	{
 		FillBlankChoices( card, effect );
-		return CapitalAfterColons( WriteRaw( card, effect ) );
+		var text = CapitalAfterColons( WriteRaw( card, effect ) );
+		// A blank left as "[name]" means this card's own name ('(Excluding "Replication")', game v0.8.477).
+		return card is null || string.IsNullOrEmpty( card.Name ) ? text : text.Replace( "[name]", card.Name );
 	}
 
 	/// <summary>
