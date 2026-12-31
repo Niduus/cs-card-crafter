@@ -77,6 +77,9 @@ public static class KeywordLine
 		"Bound" => (BoundForConflict( card ) ? "Bound for the Conflict: " : "Bound: ") + BoundTo( card ),
 		// "Sub Cast Shields 2" (Icesheet, game v0.8.208): the boon, then the number, from the card's OP_SubCast block.
 		"Sub Cast" => SubCast( card ),
+		// "Anchored 2 of your turns" (The Loyal Phoenix, game v0.8.458): the card's "anchoredTurns" setting counts its owner's turns.
+		"Anchored" when !card.PermanentAnchored && card.AnchoredRounds > 0 && card.KeywordParams?.GetValueOrDefault( "anchoredTurns" ) == "true"
+			=> $"Anchored {card.AnchoredRounds} of your turn{(card.AnchoredRounds == 1 ? "" : "s")}",
 		"Anchored" when !card.PermanentAnchored && card.AnchoredRounds > 0 => $"Anchored {card.AnchoredRounds} Rounds",
 		"Lifesteal" when card.LifestealFlat > 0 && card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealFlat} + {card.LifestealPercent}%",
 		"Lifesteal" when card.LifestealPercent > 0 => $"Lifesteal: {card.LifestealPercent}%",

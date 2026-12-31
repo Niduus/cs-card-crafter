@@ -885,6 +885,9 @@ public class CardFileTests
 		Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
 		foreach ( var id in new[] { "OP_DeclareMastery", "OP_SoakWithCombat", "OP_CombatDeclaredMastery", "OP_GainTributedCombat", "OP_WhenDeclaredMasterySentToAbyss", "OP_EvadeCastOrReturnSelf" } )
 			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
+		// "Anchored 2 of your turns" (game v0.8.458): the keyword line and the OP_Anchored Turns switch agree.
+		Assert.StartsWith( "Unbound, Anchored 2 of your turns,", card.Effects[0].Text );
+		Assert.Equal( "Anchored 2 of your turns", CsCardCrafter.Core.Text.KeywordLine.Phrase( card, "Anchored" ) );
 	}
 
 	/// <summary>
