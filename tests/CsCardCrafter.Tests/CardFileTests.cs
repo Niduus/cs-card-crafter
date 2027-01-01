@@ -932,9 +932,15 @@ public class CardFileTests
 		}
 		foreach ( var id in new[] { "OP_IfThenCanAct", "OP_IfCombatMasteryUndeclared", "OP_NegateCombatAgainstYou", "OP_ChosenGainsCombatPercentHp", "OP_ChosenEndStageToAbyss", "OP_IfActivatedThisTurn", "OP_NamedCombatsThenTribute", "OP_CostRevealHandCards", "OP_TributeRevealedDeclared", "OP_HealTributedCombat", "OP_TributeToVoidThenReturn", "OP_CostDestroyAmpBoons", "OP_GiveBoonsTributedCombat", "OP_IfDeclaredMatchSentThisTurn", "OP_AnchoredGrowsOnCast", "OP_ImmovableWhileNamed", "OP_WhenNamedUsedAsMaterial", "OP_DetachAndEvadeCastIt", "OP_CostDomainSelf", "OP_SelectAndDrawIncluding", "OP_SendNamedToAbyss", "OP_DiscardHandExcept", "OP_RevealDrawnPayReturn", "OP_CostSendNamedToAbyss", "OP_GainSentFieldCombat", "OP_AnyMoment" } )
 			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
+		// The series rewrite (game v0.8.523, Niduus 2027-01-01).
+		foreach ( var id in new[] { "OP_DestroyNamedForCombat", "OP_SaveNamedByVoiding", "OP_NegatedReturnsToHand", "OP_SplitToDeckAndHand", "OP_OnlyIfYouControlNamed" } )
+			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
 		var calling = cards.First( c => c.Name == "Calling of the Phoenix" );
-		Assert.Contains( "During a Combat that would hit you, after its boons resolve: Choose one", calling.Description );
-		Assert.Contains( "2) Draw 1 \"The Loyal Phoenix\" from your Deck or Abyss.", calling.Description );
+		Assert.Contains( "You can tribute 2 Select cards in your hand: Evade Cast 1 \"The Loyal Phoenix\" from your hand, Deck or Abyss.", calling.Description );
+		Assert.Contains( "While this card is in your hand, if a \"The Loyal Phoenix\" you control would be destroyed or its Cast negated, you can Void this card instead.", calling.Description );
+		Assert.Contains( "If the Cast of this card is negated, discard 1 card, then return this card to your hand instead.", cards.First( c => c.Name == "The Loyal Phoenix" ).Description );
+		Assert.Contains( "then deal damage equal to its Combat to all enemies, as its Declared Mastery damage.", cards.First( c => c.Name == "Destruction of the Phoenix" ).Description );
+		Assert.Contains( "return 1 to your Deck and the other to your hand, then you draw 1 card.", cards.First( c => c.Name == "Mending the Phoenix" ).Description );
 		Assert.Contains( "Select and Draw up to 2 \"Phoenix\" cards from your Deck or Abyss (Excluding this card) and reveal them; if \"The Loyal Phoenix\" was among them,", cards.First( c => c.Name == "Temple of the Phoenix" ).Description );
 		Assert.Contains( "(Excluding \"The Loyal Phoenix\")", cards.First( c => c.Name == "Tributes to the Phoenix" ).Description );
 		Assert.Contains( "You can only activate this card once per turn and twice per Conflict.", cards.First( c => c.Name == "Last Rites of the Phoenix" ).Description );
@@ -944,24 +950,18 @@ public class CardFileTests
 		Assert.Contains( "of different Card Types from your Deck", armaments );
 		Assert.Contains( "once per turn and 3 times per Conflict.", armaments );
 		var blessings = cards.First( c => c.Name == "Blessings of the Phoenix" ).Description;
-		Assert.Contains( "this card gains 1 Anchored Round (up to 9 Rounds left)", blessings );
-		Assert.Contains( "you can Void this card and sacrifice 25% of your HP: Return 1 target \"The Loyal Phoenix\" from your Void to your Deck.", blessings );
+		Assert.DoesNotContain( "Anchored Round (up to", blessings );
+		Assert.Contains( "you can Void this card and sacrifice 16% of your HP: Return 1 target \"The Loyal Phoenix\" from your Void to your Deck.", blessings );
 		var domain = cards.First( c => c.Name == "Phoenix Domain" ).Description;
-		Assert.Contains( "each for themselves, and while 1 or more \"The Loyal Phoenix\" is on the Battlefield, this card can not leave the field.", domain );
-		Assert.Contains( "you can Void this card and 2 other non-\"Phoenix\" Select cards from your Abyss: Select and Draw 2 \"Phoenix\" cards of different Card Types from your Deck or Abyss (Excluding this card), then you can reveal them and pay 2000 HP to Return 1 \"The Loyal Phoenix\" from your Void to your hand.", domain );
-		Assert.DoesNotContain( "would be negated", domain );
-		Assert.DoesNotContain( "Fusion material", domain );
-		Assert.Contains( "You can only activate this card's Domain effect once per turn and its Abyss effect once per Conflict.", domain );
+		Assert.Contains( "While this card is your Domain, you can tribute this card: Evade Cast 1 \"The Loyal Phoenix\" from your hand, Deck or Abyss.", domain );
+		Assert.Contains( "Select and Draw up to 3 differently named \"Phoenix\" cards from your Deck or Abyss that were not Cast or activated this turn.", domain );
+		Assert.Contains( "You can only activate 1 of this card's effects per turn.", domain );
+		Assert.DoesNotContain( "can not leave the field", domain );
 		var blaze = cards.First( c => c.Name == "Blaze of the Phoenix" ).Description;
-		Assert.Contains( "During a Combat that would hit you, you can send 1 \"The Loyal Phoenix\" from your hand, Deck or field to the Abyss: Reflect that Combat at target enemy, then if that \"The Loyal Phoenix\" was sent from the field, you gain HP equal to its Combat.", blaze );
-		Assert.Contains( "Void this card and 1 other Select \"Phoenix\" card from your Abyss (Excluding \"The Loyal Phoenix\"): Return 1 target \"The Loyal Phoenix\" from your Abyss to your hand.", blaze );
+		Assert.Contains( "then if that \"The Loyal Phoenix\" was sent from the field, Heal X (X = its Combat).", blaze );
 		var revival = cards.First( c => c.Name == "Revival of the Phoenix" ).Description;
-		Assert.Contains( "1) Send 1 \"The Loyal Phoenix\" from your hand or Main Deck to the Abyss, then Select and Draw 1 \"Phoenix\" card from your Deck (Excluding \"The Loyal Phoenix\" and this card).", revival );
-		Assert.Contains( "2) Return 1 \"The Loyal Phoenix\" from your Abyss to your hand, then discard all cards in your hand except it and 1 other Select card.", revival );
-		Assert.DoesNotContain( "Evade Cast this card", domain );
-		Assert.Contains( "While this card is on the field, you can tribute 1 Select card of your \"The Loyal Phoenix\"'s Declared Mastery", domain );
-		Assert.DoesNotContain( "Overtime counts", domain );
-		Assert.DoesNotContain( "choose one", domain );
+		Assert.Contains( "You can send 1 \"The Loyal Phoenix\" from your hand or Main Deck to the Abyss, then Select and Draw 1 \"Phoenix\" card from your Deck (Excluding \"The Loyal Phoenix\" and this card).", revival );
+		Assert.Contains( "then if you control \"The Loyal Phoenix\", return up to 1 target Quick Cast card from your Void to your Deck.", revival );
 	}
 
 	/// <summary>Replication (game v0.8.477): copies another Quick Cast's effect by Voiding it; its own name fills "[name]".</summary>
