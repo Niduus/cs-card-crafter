@@ -908,6 +908,10 @@ public class CardFileTests
 		Assert.NotNull( block );
 		var noPenalty = new ChaosSpells.Cards.OperationBlock { Op = "OP_SpeakName", Params = { ["Penalty"] = "false" } };
 		Assert.DoesNotContain( "Void every copy", block.Text( noPenalty ) );
+		// Niduus 2027-01-01: the other players reveal first; you can only once at least 1 of them did.
+		Assert.Contains( "each other player, in turn order", card.Effects[0].Text );
+		Assert.Contains( "If at least 1 did, you can do the same", card.Effects[0].Text );
+		Assert.Contains( "If no other player revealed a card", card.Effects[0].Text );
 	}
 
 	/// <summary>
