@@ -933,6 +933,7 @@ public class CardFileTests
 		Assert.Contains( "2) Return 1 \"The Loyal Phoenix\" from your Abyss to your hand, then discard all cards in your hand except it and 1 other Select card.", revival );
 		Assert.DoesNotContain( "Evade Cast this card", domain );
 		Assert.Contains( "While this card is on the field, you can tribute 1 Select card of your \"The Loyal Phoenix\"'s Declared Mastery", domain );
+		Assert.DoesNotContain( "Overtime counts", domain );
 		Assert.DoesNotContain( "choose one", domain );
 	}
 
