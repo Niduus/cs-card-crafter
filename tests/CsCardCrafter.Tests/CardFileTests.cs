@@ -906,7 +906,7 @@ public class CardFileTests
 				Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
 			Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
 		}
-		foreach ( var id in new[] { "OP_IfThenCanAct", "OP_IfCombatMasteryUndeclared", "OP_NegateCombatAgainstYou", "OP_ChosenGainsCombatPercentHp", "OP_ChosenEndStageToAbyss", "OP_IfActivatedThisTurn", "OP_NamedCombatsThenTribute", "OP_CostRevealHandCards", "OP_TributeRevealedDeclared", "OP_HealTributedCombat", "OP_TributeToVoidThenReturn", "OP_CostDestroyAmpBoons", "OP_GiveBoonsTributedCombat", "OP_IfDeclaredMatchSentThisTurn", "OP_AnchoredGrowsOnCast", "OP_ImmovableWhileNamed", "OP_WhenNamedUsedAsMaterial", "OP_DetachAndEvadeCastIt", "OP_CostDomainSelf", "OP_SelectAndDrawIncluding", "OP_SendNamedToAbyss", "OP_DiscardHandExcept" } )
+		foreach ( var id in new[] { "OP_IfThenCanAct", "OP_IfCombatMasteryUndeclared", "OP_NegateCombatAgainstYou", "OP_ChosenGainsCombatPercentHp", "OP_ChosenEndStageToAbyss", "OP_IfActivatedThisTurn", "OP_NamedCombatsThenTribute", "OP_CostRevealHandCards", "OP_TributeRevealedDeclared", "OP_HealTributedCombat", "OP_TributeToVoidThenReturn", "OP_CostDestroyAmpBoons", "OP_GiveBoonsTributedCombat", "OP_IfDeclaredMatchSentThisTurn", "OP_AnchoredGrowsOnCast", "OP_ImmovableWhileNamed", "OP_WhenNamedUsedAsMaterial", "OP_DetachAndEvadeCastIt", "OP_CostDomainSelf", "OP_SelectAndDrawIncluding", "OP_SendNamedToAbyss", "OP_DiscardHandExcept", "OP_RevealDrawnPayReturn" } )
 			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
 		var calling = cards.First( c => c.Name == "Calling of the Phoenix" );
 		Assert.Contains( "During a Combat that would hit you, after its boons resolve: Choose one", calling.Description );
@@ -923,16 +923,17 @@ public class CardFileTests
 		Assert.Contains( "this card gains 1 Anchored Round (up to 9 Rounds left)", blessings );
 		Assert.Contains( "you can Void this card and sacrifice 25% of your HP: Return 1 target \"The Loyal Phoenix\" from your Void to your Deck.", blessings );
 		var domain = cards.First( c => c.Name == "Phoenix Domain" ).Description;
-		Assert.Contains( "While 1 or more \"The Loyal Phoenix\" is on the Battlefield, this card can not leave the field.", domain );
+		Assert.Contains( "each for themselves, and while 1 or more \"The Loyal Phoenix\" is on the Battlefield, this card can not leave the field.", domain );
+		Assert.Contains( "you can Void this card and 2 other non-\"Phoenix\" Select cards from your Abyss: Select and Draw 2 \"Phoenix\" cards of different Card Types from your Deck or Abyss (Excluding this card), then you can reveal them and pay 2000 HP to Return 1 \"The Loyal Phoenix\" from your Void to your hand.", domain );
 		Assert.DoesNotContain( "would be negated", domain );
 		Assert.DoesNotContain( "Fusion material", domain );
-		Assert.Contains( "You can only activate this card's Domain effect once per turn and its Void effect once per Conflict.", domain );
+		Assert.Contains( "You can only activate this card's Domain effect once per turn and its Abyss effect once per Conflict.", domain );
 		var revival = cards.First( c => c.Name == "Revival of the Phoenix" ).Description;
 		Assert.Contains( "1) Send 1 \"The Loyal Phoenix\" from your hand or Main Deck to the Abyss, then Select and Draw 1 \"Phoenix\" card from your Deck (Excluding \"The Loyal Phoenix\" and this card).", revival );
 		Assert.Contains( "2) Return 1 \"The Loyal Phoenix\" from your Abyss to your hand, then discard all cards in your hand except it and 1 other Select card.", revival );
 		Assert.DoesNotContain( "Evade Cast this card", domain );
-		Assert.Contains( "While this card is on the field, you can choose one —\n1) Tribute 1 Select card of your \"The Loyal Phoenix\"'s Declared Mastery", domain );
-		Assert.Contains( "\n2) Void this card and discard 2 other Select cards: Select and Draw up to 3", domain );
+		Assert.Contains( "While this card is on the field, you can tribute 1 Select card of your \"The Loyal Phoenix\"'s Declared Mastery", domain );
+		Assert.DoesNotContain( "choose one", domain );
 	}
 
 	/// <summary>Replication (game v0.8.477): copies another Quick Cast's effect by Voiding it; its own name fills "[name]".</summary>

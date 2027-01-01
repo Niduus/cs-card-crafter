@@ -440,7 +440,8 @@ public static class EffectWriter
 	static string LowerStatement( string text )
 	{
 		var first = text.Split( ' ', 2 )[0];
-		return first is "You" or "Only" or "All" or "Your" or "If" or "Its" or "It" or "Cards" or "Attachments" or "This"
+		// "..., and while 1 or more "The Loyal Phoenix" is on the Battlefield, ..." (Phoenix Domain, Niduus 2026-12-31).
+		return first is "You" or "Only" or "All" or "Your" or "If" or "Its" or "It" or "Cards" or "Attachments" or "This" or "While"
 			? char.ToLowerInvariant( text[0] ) + text[1..] : text;
 	}
 
@@ -704,6 +705,9 @@ public static class EffectWriter
 		// "detach 1 attachment from a card you control, then tribute this card" (Grandmaster of the Abyssal Seal, game v0.8.160).
 		if ( costs.Count > 1 && costs[^1].StartsWith( "tribute this card", StringComparison.OrdinalIgnoreCase ) )
 			cost = string.Join( " and ", costs.Take( costs.Count - 1 ) ) + ", then " + OracleText.Continue( costs[^1] );
+		// 'Void this card and 2 other non-"Phoenix" Select cards from your Abyss' (Phoenix Domain, Niduus 2026-12-31): two
+		// Voids share one verb.
+		cost = cost.Replace( "Void this card and Void ", "Void this card and " );
 		// A Cast card's own "Tribute ...:" is its cost as printed; an effect you choose to activate says "you can tribute".
 		// "When this card arrives on the Battlefield, you can pay 1000 HP: Possess ..." (Stolen Silhouette, game v0.8.164).
 		var arrives = effect.When.Count == 1 && effect.When[0].Op == "OP_WhenArrives";
