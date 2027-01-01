@@ -891,6 +891,26 @@ public class CardFileTests
 	}
 
 	/// <summary>
+	/// Speak My Name (Niduus's Spirit, 2026-12-31): its one OP_SpeakName block writes the whole text, and the Penalty
+	/// switch drops the Void line.
+	/// </summary>
+	[Fact]
+	public void SpeakMyNameWritesItsText()
+	{
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		var card = cards.First( c => c.Name == "Speak My Name" );
+		Assert.Equal( 2, card.SpiritPoints );
+		Assert.Equal( 1, card.SpiritUses );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
+		var block = ChaosSpells.Rules.BlockRegistry.Get( "OP_SpeakName" );
+		Assert.NotNull( block );
+		var noPenalty = new ChaosSpells.Cards.OperationBlock { Op = "OP_SpeakName", Params = { ["Penalty"] = "false" } };
+		Assert.DoesNotContain( "Void every copy", block.Text( noPenalty ) );
+	}
+
+	/// <summary>
 	/// The Phoenix support Quick Casts (Niduus 2026-12-31): Calling, Desperate Calling and Destruction of the Phoenix write
 	/// every line themselves, including 'Draw 1 "The Loyal Phoenix"' (a whole card's name reads as that card, not "Select
 	/// and Draw"), the Combat window's "after its boons resolve" and the negate of only your share of that Combat.
