@@ -680,7 +680,10 @@ public static class EffectWriter
 		// An effect works only from the zone it names (wording audit, Niduus 2026-12-09): an activated Field effect with no
 		// lead says so (Shaang: "While this card is on the field, you can detach 1: Move the Seal to another Reality.").
 		else if ( effect.Section == EffectSection.Field && activated && lead.Length == 0 && !IsAura( card ) && (effect.Cost.Count > 0 || IsDomain( card )) && effect.If.Count == 0 )
-			lead = "While this card is on the field";
+			// A Domain that pays by sending itself from its zone (Phoenix Domain, Niduus 2027-01-01): "While this card is your
+			// Domain". One whose token copies share its effects (Twisted Garden) keeps "on the field": every copy can use it.
+			lead = IsDomain( card ) && effect.Cost.Any( c => c.Op is "OP_TributeSelf" or "OP_CostDomainSelf" )
+				&& !card.Effects.Any( e => e.Always.Any( o => o.Op == "OP_SharedDomain" ) ) ? "While this card is your Domain" : "While this card is on the field";
 		// Effects that work from the Abyss or Void say so first, unless the trigger is this card arriving there.
 		// "When an enemy Exorcises this card" happens as the card lands in your Abyss (game v0.8.164).
 		if ( effect.Section is EffectSection.Abyss or EffectSection.Void && !effect.When.Any( w => w.Op is "OP_WhenSentTo" or "OP_WhenExorcised" ) )
@@ -1193,6 +1196,12 @@ public static class EffectWriter
 	{
 		if ( card.Effects.Any( e => e.Section == EffectSection.ImportantTag && !IsInnate( e ) && !IsFamilyLimit( e ) ) )
 			return "";
+		// Every limited effect shares one "once per turn" count (Phoenix Domain, Niduus 2027-01-01: "You can only activate
+		// each effects once per turn and once that turn"): "You can only activate 1 of this card's effects per turn."
+		var sharing = card.Effects.Where( e => e.Cost.Any( o => o.Op == ChaosSpells.Rules.Blocks.TimesPerTurnBlock.OpId ) ).ToList();
+		if ( sharing.Count >= 2 && SharedName( sharing[0] ) is { } one && sharing.All( e => SharedName( e ) == one && Times( e ) == "once per turn" )
+			&& card.Effects.Where( e => e.Usage is EffectUsage.OncePerTurn or EffectUsage.OncePerRound or EffectUsage.OncePerConflict || Times( e ) is not null ).All( sharing.Contains ) )
+			return "You can only activate 1 of this card's effects per turn.";
 		// Effects whose text already prints their limit ("Once per turn, ..." typed by hand) need no note for it.
 		var groups = card.Effects
 			.Where( e => !(e.Section == EffectSection.ImportantTag && IsFamilyLimit( e )) )

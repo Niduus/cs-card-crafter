@@ -245,6 +245,9 @@ public static class OracleText
 		// "up to 3 differently named "Phoenix" Quick Cast cards": too many words before "card" for Tidy's plural.
 		if ( block.Value( op, "DifferentNames" ) == "true" && block.Number( op, "Amount" ) > 1 )
 			main = Regex.Replace( main, @"(differently named .*?\bcard)\b(?!s)", "$1s" );
+		// '... from your Deck or Abyss that were not Cast or activated this turn' (Phoenix Domain, Niduus 2027-01-01).
+		if ( block.Value( op, "Fresh" ) == "true" )
+			main += block.Number( op, "Amount" ) > 1 ? " that were not Cast or activated this turn" : " that was not Cast or activated this turn";
 		// "(Excluding this card)" and an optional draw: 'you can Select and Draw 1 "Thousand Eyed" card from your Main Deck
 		// (Excluding this card)' (Spawn of the Thousand Eyed, game v0.8.179).
 		// 'Select and Draw 1 "Twisted" card, or 1 card with this card's Declared name, from your Deck or Abyss' (Twisted Bloom,
