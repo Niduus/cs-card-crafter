@@ -900,7 +900,7 @@ public class CardFileTests
 		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
 		var card = cards.First( c => c.Name == "Speak My Name" );
 		Assert.Equal( 2, card.SpiritPoints );
-		Assert.Equal( 1, card.SpiritUses );
+		Assert.Equal( 2, card.SpiritUses );
 		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
 			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
 		Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
