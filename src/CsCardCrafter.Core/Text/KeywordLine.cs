@@ -184,9 +184,12 @@ public static class KeywordLine
 		return $"{keyword} {count} Usage" + (count == 1 ? "" : "s");
 	}
 
-	/// <summary>Whether the card's own keyword block (OP_Sanctified ...) has its "Usage" word turned off.</summary>
+	/// <summary>
+	/// Whether the keyword's count prints alone ("Sturdy 1"): always, unless the card's own keyword block turns the
+	/// "Usage" word back on (Niduus 2027-01-01: no "Usage" on any card).
+	/// </summary>
 	public static bool CountOnly( CardDefinition card, string keyword ) =>
-		(card?.Effects ?? new()).SelectMany( e => e.Always ).Any( o => o.Op == "OP_" + keyword && ChaosSpells.Rules.Blocks.UsageKeywordBlock.CountOnly( o ) );
+		!(card?.Effects ?? new()).SelectMany( e => e.Always ).Any( o => o.Op == "OP_" + keyword && !ChaosSpells.Rules.Blocks.UsageKeywordBlock.CountOnly( o ) );
 
 	/// <summary>
 	/// The description with every keyword of the card in its keyword line: missing ones are added at the end of the

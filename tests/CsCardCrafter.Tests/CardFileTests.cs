@@ -268,7 +268,7 @@ public class CardFileTests
 		typed.KeywordParams.Clear();
 		CsCardCrafter.Core.Text.KeywordLine.ReadUsages( typed );
 		Assert.Equal( "2", typed.KeywordParams["sanctifiedUsages"] );
-		typed.Description = typed.Description.Replace( "Sanctified 2 Usages", "Sanctified 1 Usage" );
+		typed.Description = typed.Description.Replace( "Sanctified 2", "Sanctified 1" );
 		CsCardCrafter.Core.Text.KeywordLine.ReadUsages( typed );
 		Assert.False( typed.KeywordParams.ContainsKey( "sanctifiedUsages" ) );
 	}

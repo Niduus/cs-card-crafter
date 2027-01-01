@@ -215,7 +215,7 @@ public class KeywordLineTests
 	public void StartsALineWhenThereIsNone()
 	{
 		var text = "{BEG}Combat: 100 Ice damage to target enemy.{END}\n{BEG}You draw 1.{END}";
-		Assert.Equal( "{BEG}Final Will, Sturdy 1 Usage.{END}\n" + text, KeywordLine.Ensure( Card( text, "FinalWill", "Sturdy" ), text ) );
+		Assert.Equal( "{BEG}Final Will, Sturdy 1.{END}\n" + text, KeywordLine.Ensure( Card( text, "FinalWill", "Sturdy" ), text ) );
 		Assert.Equal( "{BEG}Exclusive: Ice.{END}", KeywordLine.Ensure( Card( "", "MasteryCast" ), "" ) );
 		var innate = "{BEG}Activate only if your mastery is Life.{END}{BEG}You draw 1.{END}";
 		Assert.Equal( "{BEG}Activate only if your mastery is Life.{END}{BEG}Regenerate.{END}{BEG}You draw 1.{END}", KeywordLine.Ensure( Card( innate, "Regenerate" ), innate ) );
