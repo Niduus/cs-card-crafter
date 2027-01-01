@@ -686,7 +686,8 @@ public static class EffectWriter
 				&& !card.Effects.Any( e => e.Always.Any( o => o.Op == "OP_SharedDomain" ) ) ? "While this card is your Domain" : "While this card is on the field";
 		// Effects that work from the Abyss or Void say so first, unless the trigger is this card arriving there.
 		// "When an enemy Exorcises this card" happens as the card lands in your Abyss (game v0.8.164).
-		if ( effect.Section is EffectSection.Abyss or EffectSection.Void && !effect.When.Any( w => w.Op is "OP_WhenSentTo" or "OP_WhenExorcised" ) )
+		// "When an enemy effect sends this card from your hand or Deck to the Abyss" (Temple of the Phoenix, game v0.8.526) too.
+		if ( effect.Section is EffectSection.Abyss or EffectSection.Void && !effect.When.Any( w => w.Op is "OP_WhenSentTo" or "OP_WhenExorcised" or ChaosSpells.Rules.Blocks.WhenEnemySendsToAbyssBlock.OpId ) )
 		{
 			// "in your Abyss": only you can use your own card's Abyss effects ("in the Abyss" would read as anyone's, Niduus 2026-11-27).
 			var where = $"While this card is in your {effect.Section}";
@@ -719,10 +720,15 @@ public static class EffectWriter
 		var domainTrigger = effect.Section == EffectSection.Field && when.Count > 0 && !activated && !response && IsDomain( card );
 		if ( cost.Length > 0 && (activated || response || arrives || handTrigger || domainTrigger || effect.Section is EffectSection.Abyss or EffectSection.Void) && (!cost.StartsWith( "Tribute", StringComparison.Ordinal ) || activated
 			// 'when an enemy targets a "Yharon" card you control, you can tribute 1 of your Shields' (Wyntr, game v0.8.261).
-			|| response && effect.Section is EffectSection.Battlefield or EffectSection.Field) )
+			|| response && effect.Section is EffectSection.Battlefield or EffectSection.Field
+			// "When an enemy targets you, ..., you can tribute 2 Select cards in your hand: ..." (Calling of the Phoenix, game v0.8.526).
+			|| response && effect.Section == EffectSection.Hand && EffectEngine.AnswersTargeting( effect )) )
 			cost = (lead.Length == 0 || lead.EndsWith( "[qc]", StringComparison.Ordinal ) ? "You can " : "you can ") + (cost.StartsWith( "Tribute", StringComparison.Ordinal ) ? "t" + cost[1..] : OracleText.Continue( cost ));
 
 		var head = Join( lead, cost );
+		// A Hand answer that opens with its trigger starts the sentence ("When an enemy targets you, ...", Calling of the Phoenix).
+		if ( response && effect.Section == EffectSection.Hand && head.Length > 0 && char.IsLower( head[0] ) && EffectEngine.AnswersTargeting( effect ) )
+			head = OracleText.Capitalize( head );
 		if ( head.Length == 0 && activated && effect.Section == EffectSection.Hand && effect.Then.Count > 0 )
 			head = "You can";
 		var body = Chain( effect.Then, first: true ).TrimStart( ',', ' ' );
@@ -1194,7 +1200,9 @@ public static class EffectWriter
 	/// </summary>
 	public static string UsageLine( CardDefinition card )
 	{
-		if ( card.Effects.Any( e => e.Section == EffectSection.ImportantTag && !IsInnate( e ) && !IsFamilyLimit( e ) ) )
+		// A rule line made of blocks ("If this card's activation is negated, return it to your hand instead", the Phoenix
+		// Quick Casts, game v0.8.526) is not a hand-typed limit line: the card still gets its once-per note.
+		if ( card.Effects.Any( e => e.Section == EffectSection.ImportantTag && !IsInnate( e ) && !IsFamilyLimit( e ) && e.Always.Count == 0 ) )
 			return "";
 		// Every limited effect shares one "once per turn" count (Phoenix Domain, Niduus 2027-01-01: "You can only activate
 		// each effects once per turn and once that turn"): "You can only activate 1 of this card's effects per turn."
