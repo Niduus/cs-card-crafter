@@ -161,6 +161,10 @@ public static class OracleText
 	/// <summary>"you have a non-Fusion "Kitharas" Damage type card on the field or in your hand".</summary>
 	static string HaveCard( Block block, OperationBlock op )
 	{
+		// 'While you control "The Loyal Phoenix"', 'While this card and "The Loyal Phoenix" are in your Abyss' (Phoenix
+		// Strike, game v0.8.527): a whole card's name reads as that card.
+		if ( block.Value( op, "Whole" ) == "true" && block.Value( op, "Where" ) is ChaosSpells.Rules.Blocks.IfHaveCardBlock.YouControl or "Abyss" )
+			return block.Text( op );
 		// 'anyone controls a "Creation Dragon" card' (Recreation of a Creation Dragon, game v0.8.160).
 		// 'While no one controls a "Creation Dragon" card' (Recreation of a Creation Dragon, game v0.8.231).
 		if ( block.Value( op, "Where" ) is ChaosSpells.Rules.Blocks.IfHaveCardBlock.AnyoneControls or ChaosSpells.Rules.Blocks.IfHaveCardBlock.NoOneControls )

@@ -695,6 +695,14 @@ public static class EffectWriter
 		}
 		// "While this card is in your Abyss and "Twisted Garden" is the Domain" (Twisted Bloom, Niduus 2026-12-22): a
 		// "while" condition joins the zone lead with "and" instead of a second "while".
+		// 'While this card and "The Loyal Phoenix" are in your Abyss' (Phoenix Strike, game v0.8.527): a condition that
+		// already names this card's zone takes the lead's place.
+		if ( conditions.Count > 0 && lead == $"While this card is in your {effect.Section}"
+			&& conditions[0].StartsWith( "while this card and ", StringComparison.OrdinalIgnoreCase ) && conditions[0].EndsWith( $"in your {effect.Section}", StringComparison.Ordinal ) )
+		{
+			lead = OracleText.Capitalize( conditions[0] );
+			conditions.RemoveAt( 0 );
+		}
 		if ( conditions.Count > 0 && lead.StartsWith( "While this card is ", StringComparison.Ordinal ) && !lead.Contains( ',' )
 			&& conditions[0].StartsWith( "while ", StringComparison.OrdinalIgnoreCase ) )
 		{
