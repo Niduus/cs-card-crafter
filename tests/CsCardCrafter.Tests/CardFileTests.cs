@@ -976,6 +976,20 @@ public class CardFileTests
 	}
 
 	[Fact]
+	public void DomainOfTheSkyGodWritesItsText()
+	{
+		// The Domain of the Sky God (Niduus 2027-01-02, game v0.8.536/537): the cast Combat loss block.
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		var card = cards.First( c => c.Name == "The Domain of the Sky God" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
+		Assert.StartsWith( "{BEG}<i>\"Xezerist\"</i>{END}", card.Description );
+		Assert.Contains( "each time a Damage type card is Cast, it loses 800 Combat. If its Combat is 0 or drops to 0, return it to its owner's Hand, or Negate it instead if it was Evade Cast or Elude Cast.", card.Description );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_CastLosesCombat" ) );
+	}
+
+	[Fact]
 	public void PhoenixSupportWritesItsText()
 	{
 		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
