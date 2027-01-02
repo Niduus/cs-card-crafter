@@ -641,6 +641,14 @@ public static class EffectWriter
 		}
 		// The card's own every-N-rounds wait prints in its limit line ("..., and only once every 3 of your rounds"), not
 		// as a lead (A Pact with The Lady of Death, a Cast card with "once every 3 of your rounds", game v0.8.324).
+		// "If this card is Evade Cast from your Abyss, it gains 125 Combat ..." (The Loyal Phoenix, game v0.8.534): the
+		// condition is the whole lead; its arrival is understood.
+		if ( effect.When.Count == 1 && effect.When[0].Op == "OP_WhenArrives" && ifs.FirstOrDefault( op => op.Op == ChaosSpells.Rules.Blocks.IfRoseFromAbyssBlock.OpId ) is { } rose )
+		{
+			lead = OracleText.Of( rose );
+			ifs.Remove( rose );
+			readsOn = true;
+		}
 		if ( Spacing( card ).Length > 0 )
 			ifs.RemoveAll( op => op.Op == "OP_TurnSpacing" );
 		var conditions = ifs.Select( OracleText.Of ).Where( t => t.Length > 0 ).Select( Condition ).ToList();

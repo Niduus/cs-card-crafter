@@ -680,7 +680,7 @@ public static class OracleText
 	/// <summary>Plain verbs that drop to lower case after a connector ("Then give", "Also you gain"); mechanic names keep theirs ("Then Stun", "Then Void").</summary>
 	static readonly HashSet<string> PlainVerbs = new( StringComparer.Ordinal )
 	{
-		"Give", "You", "Deal", "Draw", "Discard", "Destroy", "Pay", "Gain", "Heal", "Send", "Send", "Return", "Add", "Attach",
+		"Give", "You", "It", "Deal", "Draw", "Discard", "Destroy", "Pay", "Gain", "Heal", "Send", "Send", "Return", "Add", "Attach",
 		"Select", "Steal", "Convert", "Detonate", "Reveal", "Target", "Halve", "Call", "Choose", "Negate", "Reflect", "They", "Take",
 		// "...; if the revealed card is a "Havoc" card, each enemy draws ..." (Grandmaster of the Abyssal Seal, wording audit).
 		"Each",
