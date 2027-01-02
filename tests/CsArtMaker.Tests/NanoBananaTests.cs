@@ -96,6 +96,7 @@ public class NanoBananaTests
 		using var t = new TempHome();
 		var settings = ArtSettings.Load( t.Home );
 		settings.Quality.ArtModel = "nano";
+		settings.Quality.NanoCheck = false;
 		settings.Save( t.Home );
 		NanoBanana.SaveKey( t.Home, "test-key-123" );
 		Assert.True( NanoBanana.Active( t.Home ) );
@@ -123,7 +124,8 @@ public class NanoBananaTests
 			var result = await studio.Create( new CreateRequest { Description = "Testnyx standing proudly", Characters = new() { "Testnyx" }, Count = 1 }, null, CancellationToken.None );
 			Assert.Single( result.Records );
 			Assert.Equal( 96, result.Records[0].Width );
-			Assert.Contains( result.Warnings, w => w.Contains( "Nano Banana Pro" ) );
+			Assert.Contains( result.Warnings, w => w.Contains( "Nano Banana" ) );
+			Assert.Contains( result.Warnings, w => w.Contains( "This month:" ) );
 
 			var call = Assert.Single( fake.Calls );
 			Assert.Contains( "gemini-nano-banana-3:generateContent", call.Request.RequestUri!.ToString() );
@@ -137,6 +139,8 @@ public class NanoBananaTests
 			Assert.Contains( "NO weapon", text );
 			Assert.Contains( "purple armour", text );
 			Assert.Contains( "no text", text );
+			Assert.EndsWith( CsArtMaker.Prompting.NanoRules.FinalCheck, text );
+			Assert.Contains( "IDENTITY IS LOCKED", doc.RootElement.GetProperty( "systemInstruction" ).GetProperty( "parts" )[0].GetProperty( "text" ).GetString() );
 			Assert.Equal( "image/jpeg", parts[1].GetProperty( "inlineData" ).GetProperty( "mimeType" ).GetString() );
 			var config = doc.RootElement.GetProperty( "generationConfig" );
 			Assert.Equal( "IMAGE", config.GetProperty( "responseModalities" )[0].GetString() );
@@ -164,6 +168,7 @@ public class NanoBananaTests
 		using var t = new TempHome();
 		var settings = ArtSettings.Load( t.Home );
 		settings.Quality.ArtModel = "nano";
+		settings.Quality.NanoCheck = false;
 		settings.Save( t.Home );
 		NanoBanana.SaveKey( t.Home, "k" );
 		var studio = new Studio( t.Home );
@@ -210,5 +215,149 @@ public class NanoBananaTests
 	{
 		Assert.Contains( "\"background\":\"TRANSPARENT\"", NanoBanana.Body( "x", Array.Empty<string>(), "3:4", "2K", true ) );
 		Assert.DoesNotContain( "background", NanoBanana.Body( "x", Array.Empty<string>(), "3:4", "2K" ) );
+	}
+
+	static string Said( string text ) => JsonSerializer.Serialize( new
+	{
+		candidates = new[] { new { content = new { parts = new object[] { new { text } } }, finishReason = "STOP" } },
+		usageMetadata = new { promptTokenCount = 3000, candidatesTokenCount = 200 },
+	} );
+
+	static string Verdict( int score, string difference ) =>
+		Said( "```json\n" + JsonSerializer.Serialize( new { characters = new[] { new { name = "Testnyx", score, differences = difference is null ? Array.Empty<string>() : new[] { difference } } }, anatomy_ok = true, text_found = false, unasked_weapon = false } ) + "\n```" );
+
+	static (TempHome Home, Studio Studio) OnlineHome( Action<QualitySettings> tweak = null )
+	{
+		var t = new TempHome();
+		var settings = ArtSettings.Load( t.Home );
+		settings.Quality.ArtModel = "nano";
+		tweak?.Invoke( settings.Quality );
+		settings.Save( t.Home );
+		NanoBanana.SaveKey( t.Home, "k" );
+		var studio = new Studio( t.Home );
+		var sheet = new CharacterSheet { Id = "testnyx", Name = "Testnyx", Look = "black armour with lime-green veins" };
+		Directory.CreateDirectory( studio.Characters.RefsFolder( sheet.Id ) );
+		using var bmp = new SKBitmap( 48, 48 );
+		bmp.Erase( SKColors.Gray );
+		Pictures.SavePng( bmp, Path.Combine( studio.Characters.RefsFolder( sheet.Id ), "card.png" ) );
+		sheet.Refs.Add( new CharacterRef { File = "card.png", Shows = "card art, full body" } );
+		studio.Characters.Save( sheet );
+		return (t, studio);
+	}
+
+	[Fact]
+	public async Task DriftingPicturesArePaintedAgainWithTheFixes()
+	{
+		var (t, studio) = OnlineHome();
+		using var _ = t;
+		var fake = new FakeGoogle();
+		var checks = 0;
+		fake.Answer = () => fake.Calls.Last().Body.Contains( "\"IMAGE\"" )
+			? Answer( Png( 64, 96, SKColors.Green ) )
+			: ++checks == 1 ? Verdict( 55, "pauldrons must be smooth black domes, not spiked purple ones" ) : Verdict( 92, null );
+		NanoBanana.Handler = fake;
+		try
+		{
+			var result = await studio.Create( new CreateRequest { Description = "Testnyx standing", Characters = new() { "Testnyx" }, Count = 1 }, null, CancellationToken.None );
+			Assert.Equal( 4, fake.Calls.Count );
+			Assert.Contains( "gemini-flash-latest:generateContent", fake.Calls[1].Request.RequestUri!.ToString() );
+			Assert.DoesNotContain( "CORRECTIONS", fake.Calls[0].Body );
+			Assert.Contains( "CORRECTIONS", fake.Calls[2].Body );
+			Assert.Contains( "smooth black domes", fake.Calls[2].Body );
+			var kept = Assert.Single( result.Records );
+			Assert.Contains( "likeness 92/100", kept.Note );
+			Assert.Contains( studio.Library.List(), x => x.Kind == "drifted" && x.Note.Contains( "55" ) );
+			var spend = NanoSpend.ThisMonth( t.Home );
+			Assert.Equal( 2, spend.Count( x => x.Kind == "paint" ) );
+			Assert.Equal( 2, spend.Count( x => x.Kind == "check" ) );
+			Assert.Equal( 0.10, spend.Where( x => x.Kind == "paint" ).Sum( x => x.Cost ), 3 );
+		}
+		finally
+		{
+			NanoBanana.Handler = null;
+		}
+	}
+
+	[Fact]
+	public async Task RepaintsStopAtTheLimitAndKeepTheBest()
+	{
+		var (t, studio) = OnlineHome( q => q.NanoRetries = 1 );
+		using var _ = t;
+		var fake = new FakeGoogle();
+		var checks = 0;
+		fake.Answer = () => fake.Calls.Last().Body.Contains( "\"IMAGE\"" )
+			? Answer( Png( 64, 96, SKColors.Green ) )
+			: ++checks == 1 ? Verdict( 70, "eyes must be crimson" ) : Verdict( 40, "face is someone else" );
+		NanoBanana.Handler = fake;
+		try
+		{
+			var result = await studio.Create( new CreateRequest { Description = "Testnyx standing", Characters = new() { "Testnyx" }, Count = 1 }, null, CancellationToken.None );
+			Assert.Equal( 4, fake.Calls.Count );
+			Assert.Contains( "likeness 70/100", Assert.Single( result.Records ).Note );
+			Assert.Contains( result.Warnings, w => w.Contains( "below the pass score" ) );
+		}
+		finally
+		{
+			NanoBanana.Handler = null;
+		}
+	}
+
+	[Fact]
+	public async Task TheMonthlyCapStopsBeforeSending()
+	{
+		var (t, studio) = OnlineHome( q => q.NanoMonthlyCap = 0.07 );
+		using var _ = t;
+		var fake = new FakeGoogle();
+		fake.Answer = () => fake.Calls.Last().Body.Contains( "\"IMAGE\"" ) ? Answer( Png( 64, 96, SKColors.Green ) ) : Verdict( 30, "wrong armour" );
+		NanoBanana.Handler = fake;
+		try
+		{
+			// First picture fits; its repaint would pass the cap, so the first is kept.
+			var result = await studio.Create( new CreateRequest { Description = "Testnyx standing", Characters = new() { "Testnyx" }, Count = 1 }, null, CancellationToken.None );
+			Assert.Equal( 2, fake.Calls.Count );
+			Assert.Single( result.Records );
+			Assert.Contains( result.Warnings, w => w.Contains( "monthly cap" ) );
+			// A batch stops at the cap and keeps what it has; the next picture would pass the cap: nothing is sent at all.
+			await Assert.ThrowsAsync<SpendCapException>( () => studio.Create( new CreateRequest { Description = "Testnyx", Characters = new() { "Testnyx" }, Count = 1 }, null, CancellationToken.None ) );
+			Assert.Equal( 2, fake.Calls.Count );
+		}
+		finally
+		{
+			NanoBanana.Handler = null;
+		}
+	}
+
+	[Fact]
+	public async Task OnlineSheetViewsThatPassBecomeReferences()
+	{
+		var (t, studio) = OnlineHome();
+		using var _ = t;
+		var fake = new FakeGoogle();
+		fake.Answer = () => fake.Calls.Last().Body.Contains( "\"IMAGE\"" ) ? Answer( Png( 64, 96, SKColors.Green ) ) : Verdict( 90, null );
+		NanoBanana.Handler = fake;
+		try
+		{
+			var result = await studio.MakeSheet( new SheetRequest { Character = "Testnyx", Views = new() { "front" } }, null, CancellationToken.None );
+			Assert.Equal( 2, fake.Calls.Count );
+			Assert.Contains( "design sheet", fake.Calls[0].Body );
+			Assert.Equal( "sheet", Assert.Single( result.Records ).Kind );
+			Assert.Equal( 2, studio.Characters.Find( "Testnyx" ).Refs.Count );
+		}
+		finally
+		{
+			NanoBanana.Handler = null;
+		}
+	}
+
+	[Fact]
+	public void CheckAnswersAreReadLeniently()
+	{
+		var report = NanoCheck.Parse( "Here you go:\n```json\n{\"characters\":[{\"name\":\"A\",\"score\":\"72\",\"differences\":[\"hair must be silver\"]}],\"anatomy_ok\":false}\n```" );
+		Assert.NotNull( report );
+		Assert.Equal( 57, report.Score );
+		Assert.Contains( report.Fixes(), f => f.Contains( "silver" ) );
+		Assert.Null( NanoCheck.Parse( "sorry, I can't" ) );
+		Assert.Equal( 0.05, NanoSpend.PicturePrice( "gemini-nano-banana-3", "2K" ) );
+		Assert.Equal( 0.2, NanoSpend.PicturePrice( "gemini-nano-banana-3", "2K", 0.2 ) );
 	}
 }

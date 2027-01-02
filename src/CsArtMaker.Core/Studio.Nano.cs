@@ -11,10 +11,10 @@ using SkiaSharp;
 
 namespace CsArtMaker;
 
-/// <summary>Painting through Nano Banana Pro (Google's online image model) when Settings > Art model chooses it.</summary>
+/// <summary>Painting through Nano Banana (Google's online image model) when Settings > Art model chooses it.</summary>
 public sealed partial class Studio
 {
-	public const string NanoName = "Nano Banana Pro";
+	public const string NanoName = "Nano Banana";
 
 	/// <summary>Turns "(soft oval face:1.2)" prompt weights into plain words for a model that reads sentences.</summary>
 	public static string Plain( string text ) =>
@@ -48,7 +48,7 @@ public sealed partial class Studio
 	}
 
 	/// <summary>The instructions for Google: scene, each character's locked design, the house rules, the references.</summary>
-	public string NanoPrompt( string scene, string mastery, List<CharacterSheet> cast, List<NanoReference> refs, bool noBackground, string avoid, string editing = null )
+	public string NanoPrompt( string scene, string mastery, List<CharacterSheet> cast, List<NanoReference> refs, bool noBackground, string avoid, string editing = null, string corrections = null )
 	{
 		var sb = new StringBuilder();
 		if ( editing is null )
@@ -87,6 +87,11 @@ public sealed partial class Studio
 		sb.AppendLine( "Rules: correct human anatomy (two arms, two legs, five fingers per hand); everyone fully clothed; no text, letters, numbers, signatures, watermarks, logos or card frames anywhere in the picture; healthy, muscular dragons." );
 		if ( !string.IsNullOrWhiteSpace( avoid ) )
 			sb.AppendLine( $"Avoid: {Plain( avoid )}" );
+		if ( !string.IsNullOrWhiteSpace( corrections ) )
+		{
+			sb.AppendLine();
+			sb.AppendLine( corrections.Trim() );
+		}
 		if ( refs.Count > 0 )
 		{
 			sb.AppendLine();
@@ -94,6 +99,8 @@ public sealed partial class Studio
 			for ( var i = 0; i < refs.Count; i++ )
 				sb.AppendLine( $"{i + 1}. {refs[i].Label}" );
 		}
+		sb.AppendLine();
+		sb.AppendLine( NanoRules.FinalCheck );
 		return sb.ToString().Trim();
 	}
 
@@ -112,19 +119,32 @@ public sealed partial class Studio
 			refs = refs.Where( x => x.Label == "extra reference" ).ToList();
 		var scene = Directions.Rewrite( r.Description, cast );
 		var start = string.IsNullOrWhiteSpace( r.StartFrom ) ? null : Library.Resolve( r.StartFrom );
-		var prompt = NanoPrompt( scene, r.Mastery, cast, refs, r.NoBackground, r.Avoid,
-			start is null ? null : $"Repaint it as described below, keeping its composition and pose{(r.Strength < 0.5 ? " and changing as little as possible" : "")}." );
+		var prompt = "";
 		var pictures = refs.Select( x => x.Path ).ToList();
 		if ( start is not null )
 			pictures.Add( start );
 		var aspect = NanoBanana.AspectFor( w, h );
 		var count = Math.Clamp( r.Count, 1, 4 );
 		var started = DateTime.UtcNow;
+		var label = cast.Count == 0 ? "a picture" : string.Join( " and ", cast.Select( c => c.Name ) );
 		for ( var i = 0; i < count; i++ )
 		{
-			progress?.Report( new EngineProgress { Stage = $"Painting with {NanoName} online" + (count > 1 ? $" ({i + 1} of {count})" : ""), Overall = (double)i / count } );
-			var bytes = await NanoBanana.Paint( Home, q.NanoModel, prompt, pictures, aspect, q.NanoSize, cancel, r.NoBackground );
-			using var picture = SKBitmap.Decode( bytes ) ?? throw new InvalidOperationException( "Google's picture couldn't be read." );
+			NanoPainted painted;
+			try
+			{
+				painted = await PaintChecked( q, label + (count > 1 ? $" ({i + 1} of {count})" : ""), cast, refs,
+				fixes => NanoPrompt( scene, r.Mastery, cast, refs, r.NoBackground, r.Avoid,
+					start is null ? null : $"Repaint it as described below, keeping its composition and pose{(r.Strength < 0.5 ? " and changing as little as possible" : "")}.", fixes ),
+				pictures, aspect, r.NoBackground, !cast.All( c => c.WeaponHidden ), result, progress, (double)i / count, 1.0 / count, cancel,
+				( bytes, note ) => SaveNano( bytes, note ) );
+			}
+			catch ( SpendCapException e ) when ( result.Records.Count > 0 )
+			{
+				result.Warnings.Add( e.Message + $" Kept the {result.Records.Count} picture(s) already painted." );
+				break;
+			}
+			prompt = painted.Prompt;
+			using var picture = SKBitmap.Decode( painted.Bytes ) ?? throw new InvalidOperationException( "Google's picture couldn't be read." );
 			var cutByGoogle = r.NoBackground && HasTransparency( picture );
 			var record = new ArtRecord
 			{
@@ -140,6 +160,8 @@ public sealed partial class Studio
 				Seconds = Math.Round( (DateTime.UtcNow - started).TotalSeconds / (i + 1), 1 ),
 				Note = cutByGoogle ? "transparent background" : "",
 			};
+			if ( painted.Verdict.Length > 0 )
+				record.Note = (record.Note + "; " + painted.Verdict).TrimStart( ';', ' ' );
 			record.Characters.AddRange( cast.Select( c => c.Name ) );
 			result.Records.Add( Library.Add( record, picture ) );
 		}
@@ -147,7 +169,8 @@ public sealed partial class Studio
 		result.Took = DateTime.UtcNow - started;
 		result.Warnings.Add( $"Painted online with {NanoName} ({q.NanoModel}, {q.NanoSize}, {refs.Count} reference picture(s)); Google bills your key per picture." );
 		// The text finder repaints with the local engine, which would flatten a transparent figure: those skip it.
-		foreach ( var record in result.Records.Where( x => x.Note != "transparent background" ).ToList() )
+		result.Warnings.Add( NanoSpend.Summary( Home, q ) );
+		foreach ( var record in result.Records.Where( x => !x.Note.StartsWith( "transparent background" ) ).ToList() )
 			await ScrubText( record, progress, cancel, result );
 		if ( r.NoBackground )
 		{
@@ -156,7 +179,7 @@ public sealed partial class Studio
 			result.Records.Clear();
 			for ( var i = 0; i < painted.Count; i++ )
 			{
-				if ( painted[i].Note == "transparent background" )
+				if ( painted[i].Note.StartsWith( "transparent background" ) )
 				{
 					result.Records.Add( painted[i] );
 					continue;
@@ -191,7 +214,8 @@ public sealed partial class Studio
 		for ( var i = 0; i < count; i++ )
 		{
 			progress?.Report( new EngineProgress { Stage = $"Fixing with {NanoName} online" + (count > 1 ? $" ({i + 1} of {count})" : ""), Overall = (double)i / count } );
-			var bytes = await NanoBanana.Paint( Home, q.NanoModel, prompt, pictures, NanoBanana.AspectFor( source.Width, source.Height ), q.NanoSize, cancel );
+			var bytes = await NanoBanana.Paint( Home, q.NanoModel, prompt, pictures, NanoBanana.AspectFor( source.Width, source.Height ), q.NanoSize, cancel,
+				system: NanoRules.Current( q ), spendFor: "a fix" );
 			using var answer = SKBitmap.Decode( bytes ) ?? throw new InvalidOperationException( "Google's picture couldn't be read." );
 			using var back = Pictures.Resize( answer, source.Width, source.Height );
 			using var whole = Pictures.KeepOutsideMask( source, back, mask, 4 );
@@ -213,6 +237,7 @@ public sealed partial class Studio
 		result.Prompt = prompt;
 		result.Took = DateTime.UtcNow - started;
 		result.Warnings.Add( $"Fixed online with {NanoName}: only the marked area was taken from Google's picture." );
+		result.Warnings.Add( NanoSpend.Summary( Home, q ) );
 		await ScrubAll( result, progress, cancel );
 		return result;
 	}
@@ -301,6 +326,176 @@ public sealed partial class Studio
 		result.Warnings.Add( $"Layered scene: background painted alone, then {string.Join( ", ", cast.Select( c => c.Name ) )} each alone on a transparent layer with only their own references, then placed side by side (adjust places in Group scene). Layers are kept as separate files next to the picture." );
 		if ( r.Count > 1 )
 			result.Warnings.Add( "Layered scenes make one picture per run." );
+		return result;
+	}
+
+	// ---------------------------------------------------------------- likeness check + retries
+
+	/// <summary>A picture painted online and what the likeness check said about it.</summary>
+	sealed record NanoPainted( byte[] Bytes, string Prompt, CheckReport Report, int Tries, string Verdict );
+
+	/// <summary>
+	/// Paints one picture online, then (Settings > Online painting) has a cheap Google text model compare it with
+	/// each character's references. A picture under the pass score is painted again with the check's concrete
+	/// fixes added, at most NanoRetries more times, and the best-scoring try is kept. Drifted tries are saved to
+	/// the library too (they were paid for), marked as such. The monthly cap can stop a retry; the best try so
+	/// far is kept then.
+	/// </summary>
+	async Task<NanoPainted> PaintChecked( QualitySettings q, string label, List<CharacterSheet> cast, List<NanoReference> refs,
+		Func<string, string> promptFor, List<string> pictures, string aspect, bool transparent, bool weaponAsked,
+		StudioResult result, IProgress<EngineProgress> progress, double from, double span, CancellationToken cancel,
+		Action<byte[], string> keepDrifted )
+	{
+		var checking = q.NanoCheck && cast.Count > 0 && refs.Any( x => x.Label != "extra reference" );
+		var retries = checking ? Math.Clamp( q.NanoRetries, 0, 5 ) : 0;
+		var system = NanoRules.Current( q );
+		NanoPainted best = null;
+		var tried = new List<NanoPainted>();
+		string fixes = null;
+		for ( var attempt = 0; attempt <= retries; attempt++ )
+		{
+			var tryText = retries > 0 ? $", try {attempt + 1} of up to {retries + 1}" : "";
+			progress?.Report( new EngineProgress { Stage = $"Painting {label} with {NanoName} online{tryText}", Overall = from + span * attempt / (retries + 1.0) } );
+			var prompt = promptFor( fixes );
+			byte[] bytes;
+			try
+			{
+				bytes = await NanoBanana.Paint( Home, q.NanoModel, prompt, pictures, aspect, q.NanoSize, cancel, transparent, system, label + tryText );
+			}
+			catch ( SpendCapException e ) when ( best is not null )
+			{
+				result.Warnings.Add( e.Message + " Kept the best try so far." );
+				break;
+			}
+			if ( !checking )
+				return new NanoPainted( bytes, prompt, null, 1, "" );
+			progress?.Report( new EngineProgress { Stage = $"Checking {label} against the references{tryText}", Overall = from + span * (attempt + 0.8) / (retries + 1.0) } );
+			CheckReport report;
+			try
+			{
+				report = await CheckLikeness( bytes, cast, refs, weaponAsked, label + tryText, cancel );
+			}
+			catch ( Exception e ) when ( e is not OperationCanceledException )
+			{
+				result.Warnings.Add( $"The likeness check couldn't run ({e.Message}), so this picture wasn't checked. Settings > Online painting > Check model; Check key lists the models your key has." );
+				return best ?? new NanoPainted( bytes, prompt, null, attempt + 1, "" );
+			}
+			var painted = new NanoPainted( bytes, prompt, report, attempt + 1, report is null ? "" : report.Short() );
+			tried.Add( painted );
+			if ( report is null )
+			{
+				result.Warnings.Add( "The likeness check gave no readable answer, so this picture wasn't checked." );
+				return painted;
+			}
+			if ( best?.Report is null || report.Score > best.Report.Score )
+				best = painted;
+			if ( report.Score >= q.NanoPassScore )
+				break;
+			fixes = NanoCheck.Corrections( report );
+		}
+		best ??= tried.Last();
+		foreach ( var t in tried.Where( t => !ReferenceEquals( t, best ) ) )
+			keepDrifted?.Invoke( t.Bytes, $"drifted try {t.Tries} ({t.Verdict}); the best try was kept" );
+		var passed = best.Report is not null && best.Report.Score >= q.NanoPassScore;
+		var verdict = $"{best.Report?.Short()}, {(passed ? "passed" : "below the pass score")} after {tried.Count} tr{(tried.Count == 1 ? "y" : "ies")}";
+		result.Warnings.Add( $"{label}: {verdict}." + (passed ? "" : " Still off: " + string.Join( "; ", best.Report?.Fixes().Take( 4 ) ?? new List<string>() ) + ". Raise Repaints in Settings, or fix the area by hand.") );
+		return best with { Verdict = verdict };
+	}
+
+	/// <summary>Saves a paid-for picture that wasn't kept as the result, so it can still be looked at.</summary>
+	void SaveNano( byte[] bytes, string note )
+	{
+		using var picture = SKBitmap.Decode( bytes );
+		if ( picture is null )
+			return;
+		Library.Add( new ArtRecord { Kind = "drifted", By = "Nano Banana", Description = note, Note = note }, picture );
+	}
+
+	/// <summary>Asks Google's check model how closely a new picture keeps each character's references.</summary>
+	async Task<CheckReport> CheckLikeness( byte[] bytes, List<CharacterSheet> cast, List<NanoReference> refs, bool weaponAsked, string label, CancellationToken cancel )
+	{
+		var q = Quality();
+		var temp = Path.Combine( Path.GetTempPath(), $"cs-art-check-{Guid.NewGuid():N}.png" );
+		await File.WriteAllBytesAsync( temp, bytes, cancel );
+		try
+		{
+			// Up to four references per character (card-art face and card art first), at most 12 in all.
+			var checkRefs = cast.SelectMany( c => refs.Where( x => x.Label.StartsWith( c.Name + ":" ) ).Take( 4 ) ).Take( 12 ).ToList();
+			var notes = new List<string>();
+			foreach ( var c in cast )
+			{
+				if ( !string.IsNullOrWhiteSpace( c.Look ) )
+					notes.Add( $"{c.Name}: {Plain( c.Look )}" );
+				var (keep, _) = DesignLocks.ForPrompt( c, cast.Where( o => o != c ), weaponAsked );
+				notes.AddRange( keep.Take( 6 ).Select( k => $"{c.Name}: {Plain( k )}" ) );
+			}
+			var question = NanoCheck.Question( cast.Select( c => c.Name ), checkRefs.Select( x => x.Label ).ToList(), notes, weaponAsked );
+			var answer = await NanoBanana.Ask( Home, q.NanoCheckModel, question, checkRefs.Select( x => x.Path ).Prepend( temp ), cancel, "check " + label );
+			return NanoCheck.Parse( answer );
+		}
+		finally
+		{
+			try { File.Delete( temp ); } catch ( IOException ) { }
+		}
+	}
+
+	// ---------------------------------------------------------------- sheets online
+
+	/// <summary>
+	/// Character sheet views painted online from the character's card art and references (no hand-made sheet
+	/// needed): each view is checked like any picture, and a view that passes is kept as one of the character's
+	/// references straight away, so later pictures get more angles to copy.
+	/// </summary>
+	async Task<StudioResult> SheetNano( SheetRequest r, CharacterSheet sheet, List<SheetView> views, StudioResult result, IProgress<EngineProgress> progress, CancellationToken cancel )
+	{
+		var q = Quality();
+		var started = DateTime.UtcNow;
+		for ( var i = 0; i < views.Count; i++ )
+		{
+			var view = views[i];
+			var viewSheet = SheetViews.ForView( sheet, view.Id, out _ );
+			var cast = new List<CharacterSheet> { viewSheet };
+			var refs = r.UseReferences ? NanoReferences( cast, null ) : new List<NanoReference>();
+			if ( refs.Count == 0 )
+				throw new InvalidOperationException( $"{sheet.Name} has no reference pictures yet (card art): add one on the Characters tab first." );
+			var scene = $"A clean character design sheet picture of {sheet.Name}: {view.Words}. Plain neutral mid grey studio backdrop, even soft lighting, true to the original colours, no scenery, no effects, no other characters"
+				+ (string.IsNullOrWhiteSpace( r.Extra ) ? "" : $". {r.Extra.Trim()}") + ".";
+			var (w, h) = q.SizeFor( view.Shape );
+			var count = Math.Clamp( r.Count, 1, 4 );
+			for ( var n = 0; n < count; n++ )
+			{
+				var label = $"{sheet.Name} sheet: {view.Name}" + (count > 1 ? $" ({n + 1} of {count})" : "");
+				var painted = await PaintChecked( q, label, cast, refs,
+					fixes => NanoPrompt( scene, "None", cast, refs, false, SheetViews.Avoid, null, fixes ),
+					refs.Select( x => x.Path ).ToList(), NanoBanana.AspectFor( w, h ), false, view.Id == "weapon" || !viewSheet.WeaponHidden,
+					result, progress, (i + n / (double)count) / views.Count, 1.0 / views.Count / count, cancel, ( bytes, note ) => SaveNano( bytes, note ) );
+				using var picture = SKBitmap.Decode( painted.Bytes ) ?? throw new InvalidOperationException( "Google's picture couldn't be read." );
+				var record = new ArtRecord
+				{
+					Kind = "sheet",
+					By = r.By,
+					Description = $"{sheet.Name}: {view.Name}" + (string.IsNullOrWhiteSpace( r.Extra ) ? "" : $" ({r.Extra.Trim()})"),
+					Mastery = sheet.Mastery,
+					Prompt = painted.Prompt,
+					References = refs.Select( x => x.Path ).ToList(),
+					Note = view.Id,
+				};
+				record.Characters.Add( sheet.Name );
+				var saved = Library.Add( record, picture );
+				result.Records.Add( saved );
+				var passed = painted.Report is not null && painted.Report.Score >= q.NanoPassScore;
+				if ( passed && n == 0 )
+				{
+					KeepAsReference( saved.Id, sheet.Name, $"{view.Name} (sheet view, {painted.Report.Short()})" );
+					result.Warnings.Add( $"{view.Name} passed the check and is now one of {sheet.Name}'s references." );
+				}
+				else if ( !passed )
+					result.Warnings.Add( $"{view.Name} was NOT kept as a reference (didn't pass the check). Keep it by hand if it looks right." );
+			}
+		}
+		result.Took = DateTime.UtcNow - started;
+		result.Warnings.Add( NanoSpend.Summary( Home, q ) );
+		await ScrubAll( result, progress, cancel );
 		return result;
 	}
 }

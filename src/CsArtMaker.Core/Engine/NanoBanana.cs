@@ -11,7 +11,7 @@ namespace CsArtMaker.Engine;
 public sealed record NanoReference( string Path, string Label );
 
 /// <summary>
-/// Nano Banana Pro: Google's online image model (Gemini image API), used with the person's own API key when
+/// Nano Banana (3 by default, or Pro): Google's online image model (Gemini image API), used with the person's own API key when
 /// Settings > Art model says so. It takes the description plus up to 14 reference pictures (card art, design
 /// sheet crops, the canonical face) and paints at 1K/2K/4K in one call, so no local engine, LoRA or finish pass.
 /// The key is kept in the Art Maker folder, encrypted to this Windows user. Nothing is sent unless it is chosen.
@@ -96,23 +96,46 @@ public static class NanoBanana
 	}
 
 	/// <summary>The request body: the text first, then each picture (references, and the picture being edited).</summary>
-	public static string Body( string prompt, IEnumerable<string> pictures, string aspect, string size, bool transparent = false )
+	/// <summary>
+	/// The request body: the text first, then each picture (references, and the picture being edited). system is
+	/// the house rules block (NanoRules), sent as the system instruction so it ranks above the request itself.
+	/// </summary>
+	public static string Body( string prompt, IEnumerable<string> pictures, string aspect, string size, bool transparent = false, string system = null )
 	{
 		var parts = new List<object> { new { text = prompt } };
 		foreach ( var p in pictures )
 			parts.Add( new { inlineData = new { mimeType = "image/jpeg", data = Convert.ToBase64String( Jpeg( p, 1536 ) ) } } );
-		var body = new
+		var config = new
 		{
-			contents = new[] { new { role = "user", parts } },
-			generationConfig = new
-			{
-				responseModalities = new[] { "IMAGE" },
-				imageConfig = transparent
-					? (object)new { aspectRatio = aspect, imageSize = size, background = "TRANSPARENT" }
-					: new { aspectRatio = aspect, imageSize = size },
-			},
+			responseModalities = new[] { "IMAGE" },
+			imageConfig = transparent
+				? (object)new { aspectRatio = aspect, imageSize = size, background = "TRANSPARENT" }
+				: new { aspectRatio = aspect, imageSize = size },
 		};
+		object body = string.IsNullOrWhiteSpace( system )
+			? new { contents = new[] { new { role = "user", parts } }, generationConfig = config }
+			: new { systemInstruction = new { parts = new[] { new { text = system } } }, contents = new[] { new { role = "user", parts } }, generationConfig = config };
 		return JsonSerializer.Serialize( body );
+	}
+
+	/// <summary>Token counts Google reports for one call (0 when it reports none).</summary>
+	public static (int Input, int Output) Usage( string json )
+	{
+		try
+		{
+			using var doc = JsonDocument.Parse( json );
+			if ( !doc.RootElement.TryGetProperty( "usageMetadata", out var u ) )
+				return (0, 0);
+			var input = u.TryGetProperty( "promptTokenCount", out var a ) && a.TryGetInt32( out var ai ) ? ai : 0;
+			var output = u.TryGetProperty( "candidatesTokenCount", out var b ) && b.TryGetInt32( out var bi ) ? bi : 0;
+			if ( u.TryGetProperty( "thoughtsTokenCount", out var t ) && t.TryGetInt32( out var ti ) )
+				output += ti;
+			return (input, output);
+		}
+		catch ( JsonException )
+		{
+			return (0, 0);
+		}
 	}
 
 	/// <summary>A picture as JPEG, long side at most maxSide (keeps the request small; transparent areas go grey).</summary>
@@ -185,41 +208,110 @@ public static class NanoBanana
 
 	/// <summary>
 	/// Paints one picture. Returns the PNG/JPEG bytes Google sent. transparent asks for a real transparent PNG
-	/// (a model that can't is asked again without it; the caller cuts the figure out on this PC then).
+	/// (a model that can't is asked again without it; the caller cuts the figure out on this PC then). system is
+	/// the house rules block. Each picture is checked against the monthly cap first and logged in spend.json.
 	/// </summary>
-	public static async Task<byte[]> Paint( ArtHome home, string model, string prompt, IEnumerable<string> pictures, string aspect, string size, CancellationToken cancel, bool transparent = false )
+	public static async Task<byte[]> Paint( ArtHome home, string model, string prompt, IEnumerable<string> pictures, string aspect, string size, CancellationToken cancel,
+		bool transparent = false, string system = null, string spendFor = "" )
 	{
+		var q = ArtSettings.Load( home ).Quality ?? new QualitySettings();
+		var price = NanoSpend.PicturePrice( model, size, q.NanoPicturePrice );
+		NanoSpend.EnsureRoom( home, q, price, "painting " + (string.IsNullOrWhiteSpace( spendFor ) ? "a picture" : spendFor) );
+		var list = pictures.ToList();
+		(byte[] Bytes, string Json) answer;
 		if ( transparent )
 		{
 			try
 			{
-				return await PaintOnce( home, model, prompt, pictures, aspect, size, true, cancel );
+				answer = await PaintOnce( home, model, prompt, list, aspect, size, true, system, cancel );
+				Log( home, "paint", model, size, price, answer.Json, spendFor );
+				return answer.Bytes;
 			}
 			catch ( InvalidOperationException e ) when ( e.Message.Contains( "background", StringComparison.OrdinalIgnoreCase ) || e.Message.Contains( "INVALID_ARGUMENT" ) )
 			{
 				home.Log( "google: transparent background refused, asking for a plain backdrop: " + e.Message );
 			}
 		}
-		return await PaintOnce( home, model, prompt, pictures, aspect, size, false, cancel );
+		answer = await PaintOnce( home, model, prompt, list, aspect, size, false, system, cancel );
+		Log( home, "paint", model, size, price, answer.Json, spendFor );
+		return answer.Bytes;
 	}
 
-	static async Task<byte[]> PaintOnce( ArtHome home, string model, string prompt, IEnumerable<string> pictures, string aspect, string size, bool transparent, CancellationToken cancel )
+	static void Log( ArtHome home, string kind, string model, string size, double cost, string json, string spendFor )
+	{
+		var (input, output) = Usage( json );
+		NanoSpend.Add( home, new SpendEntry { Kind = kind, Model = model, Size = size, Cost = cost, InputTokens = input, OutputTokens = output, For = spendFor ?? "" } );
+	}
+
+	static async Task<(byte[] Bytes, string Json)> PaintOnce( ArtHome home, string model, string prompt, List<string> pictures, string aspect, string size, bool transparent, string system, CancellationToken cancel )
+	{
+		var json = await Post( home, model, Body( prompt, pictures, aspect, size, transparent, system ), cancel );
+		if ( !string.IsNullOrWhiteSpace( system ) && RefusedSystem( json ) )
+		{
+			// A model that won't take a system instruction gets the rules at the top of the prompt instead.
+			home.Log( "google: system instruction refused, sending the rules inside the prompt" );
+			json = await Post( home, model, Body( system + "\n\n" + prompt, pictures, aspect, size, transparent ), cancel );
+		}
+		return (Images( json )[0], json);
+	}
+
+	static bool RefusedSystem( string json ) =>
+		json.Contains( "\"error\"" ) && json.Contains( "INVALID_ARGUMENT" ) && json.Contains( "system", StringComparison.OrdinalIgnoreCase );
+
+	static async Task<string> Post( ArtHome home, string model, string body, CancellationToken cancel )
 	{
 		var key = Key( home );
 		if ( string.IsNullOrWhiteSpace( key ) )
-			throw new InvalidOperationException( "Nano Banana Pro needs your Google API key (Settings > Art model)." );
+			throw new InvalidOperationException( "Nano Banana needs your Google API key (Settings > Art model)." );
 		using var client = Client( key );
-		using var content = new StringContent( Body( prompt, pictures, aspect, size, transparent ), Encoding.UTF8 );
+		using var content = new StringContent( body, Encoding.UTF8 );
 		content.Headers.ContentType = new MediaTypeHeaderValue( "application/json" );
 		using var answer = await client.PostAsync( $"{Endpoint}/models/{Uri.EscapeDataString( model )}:generateContent", content, cancel );
 		var json = await answer.Content.ReadAsStringAsync( cancel );
 		if ( !answer.IsSuccessStatusCode && !json.TrimStart().StartsWith( '{' ) )
 			throw new InvalidOperationException( $"Google answered {(int)answer.StatusCode} {answer.ReasonPhrase}." );
-		return Images( json )[0];
+		return json;
+	}
+
+	/// <summary>
+	/// Asks a text model about some pictures and returns its answer text (asked for as JSON). Used by the likeness
+	/// check; logged in spend.json as a "check".
+	/// </summary>
+	public static async Task<string> Ask( ArtHome home, string model, string prompt, IEnumerable<string> pictures, CancellationToken cancel, string spendFor = "" )
+	{
+		var q = ArtSettings.Load( home ).Quality ?? new QualitySettings();
+		NanoSpend.EnsureRoom( home, q, NanoSpend.CheckPrice( 0, 0 ), "a likeness check" );
+		var parts = new List<object> { new { text = prompt } };
+		foreach ( var p in pictures )
+			parts.Add( new { inlineData = new { mimeType = "image/jpeg", data = Convert.ToBase64String( Jpeg( p, 1024 ) ) } } );
+		var body = JsonSerializer.Serialize( new
+		{
+			contents = new[] { new { role = "user", parts } },
+			generationConfig = new { responseMimeType = "application/json", temperature = 0.1 },
+		} );
+		var json = await Post( home, model, body, cancel );
+		using var doc = JsonDocument.Parse( json );
+		var root = doc.RootElement;
+		if ( root.TryGetProperty( "error", out var error ) )
+			throw new InvalidOperationException( "Google: " + (error.TryGetProperty( "message", out var m ) ? m.GetString() : error.ToString()) );
+		var text = new StringBuilder();
+		if ( root.TryGetProperty( "candidates", out var candidates ) )
+			foreach ( var c in candidates.EnumerateArray() )
+				if ( c.TryGetProperty( "content", out var content ) && content.TryGetProperty( "parts", out var ps ) )
+					foreach ( var part in ps.EnumerateArray() )
+						if ( part.TryGetProperty( "text", out var t ) && !(part.TryGetProperty( "thought", out var th ) && th.ValueKind == JsonValueKind.True) )
+							text.Append( t.GetString() );
+		var (input, output) = Usage( json );
+		NanoSpend.Add( home, new SpendEntry { Kind = "check", Model = model, Cost = NanoSpend.CheckPrice( input, output ), InputTokens = input, OutputTokens = output, For = spendFor ?? "" } );
+		return text.ToString();
 	}
 
 	/// <summary>Checks a key: lists the image models it can use (for the Settings "Check key" button).</summary>
-	public static async Task<List<string>> ImageModels( string key, CancellationToken cancel )
+	public static async Task<List<string>> ImageModels( string key, CancellationToken cancel ) =>
+		(await AllModels( key, cancel ).ConfigureAwait( false )).Where( n => n.Contains( "image" ) || n.Contains( "banana" ) ).ToList();
+
+	/// <summary>Every model the key can call (ids without "models/").</summary>
+	public static async Task<List<string>> AllModels( string key, CancellationToken cancel )
 	{
 		using var client = Client( key );
 		var names = new List<string>();
@@ -236,7 +328,7 @@ public static class NanoBanana
 				throw new InvalidOperationException( $"Google answered {(int)answer.StatusCode} {answer.ReasonPhrase}." );
 			if ( doc.RootElement.TryGetProperty( "models", out var models ) )
 				foreach ( var m in models.EnumerateArray() )
-					if ( m.TryGetProperty( "name", out var n ) && n.GetString() is { } name && (name.Contains( "image" ) || name.Contains( "banana" )) )
+					if ( m.TryGetProperty( "name", out var n ) && n.GetString() is { } name )
 						names.Add( name.Replace( "models/", "" ) );
 			page = doc.RootElement.TryGetProperty( "nextPageToken", out var t ) ? t.GetString() : null;
 		}
