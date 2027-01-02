@@ -101,7 +101,7 @@
 				<ScrollViewer>
 					<StackPanel Margin="8" MaxWidth="900" HorizontalAlignment="Left">
 						<TextBlock Classes="h" Text="Identity" />
-						<Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto,Auto" Classes="form">
+						<Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Classes="form">
 							<TextBlock Classes="label" Text="Name" />
 							<TextBox Grid.Column="1" Text="{Binding Name}" Watermark="Card name" />
 							<TextBlock Grid.Column="3" Classes="label" Text="ID" />
@@ -130,6 +130,9 @@
 								<CheckBox IsChecked="{Binding IsDev}" Content="Never reaches play" />
 								<CheckBox IsChecked="{Binding IsTutorial}" Content="Tutorial card" ToolTip.Tip="Made for the game's tutorial lessons only: never in the Deck Editor, decks or normal duels. Keep these in the Tutorial collection." />
 							</StackPanel>
+
+							<TextBlock Grid.Row="4" Classes="label" Text="Not called" />
+							<TextBox Grid.Row="4" Grid.Column="1" Text="{Binding NotCalled}" Watermark="e.g. Less" ToolTip.Tip="Names this card never counts as, though its name holds them: Blessings of the Phoenix is no &quot;Less&quot; card" />
 						</Grid>
 
 						<TextBlock Classes="h" Text="Deck building" />

@@ -956,6 +956,26 @@ public class CardFileTests
 	/// and Draw"), the Combat window's "after its boons resolve" and the negate of only your share of that Combat.
 	/// </summary>
 	[Fact]
+	public void DarknessWritesItsText()
+	{
+		// Darkness (game v0.8.532, Niduus 2027-01-02): "Less" and "Alluria" support, Evade Cast only.
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		var card = cards.First( c => c.Name == "Darkness" );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations && e.Section != ChaosSpells.Cards.EffectSection.Option ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
+		Assert.Contains( "This card can only be Evade Cast, and can not be Cast or Activated while \"Alluria\" is on the field.", card.Description );
+		Assert.Contains( "You can reveal 1 Select \"Less\" card from your hand or Deck and send it to the Abyss: Evade Cast this card.", card.Description );
+		Assert.Contains( "Select and Draw 1 \"Alluria\" card or up to 2 \"Less\" cards from your Deck.", card.Description );
+		foreach ( var id in new[] { "OP_OnlyEvadeCast", "OP_LockedWhileNamedOnField" } )
+			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
+		Assert.False( ChaosSpells.Board.BoardPreview.Called( cards.First( c => c.Name == "Blessings of the Phoenix" ), "Less" ) );
+		Assert.True( ChaosSpells.Board.BoardPreview.Called( cards.First( c => c.Name == "Sightless Lash" ), "Less" ) );
+		// Tyirius keeps its two different options in full.
+		Assert.Contains( "tribute 1 other target card you control or take 500 Fire damage", cards.First( c => c.Name == "Tyirius, the Banished Tyrant" ).Description );
+	}
+
+	[Fact]
 	public void PhoenixSupportWritesItsText()
 	{
 		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
