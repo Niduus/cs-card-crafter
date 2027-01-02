@@ -896,17 +896,22 @@ public class CardFileTests
 	/// Mana now, all of it, and print what X is; The Loyal Phoenix keeps X Cards.
 	/// </summary>
 	[Fact]
-	public void PhoenixQuickCastsXIsAllLightMana()
+	public void PhoenixQuickCastCosts()
 	{
+		// Niduus 2027-01-02 (game v0.8.539): Taming 2 Light Mana, Destruction 10% HP, Desperate Calling free.
 		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		var taming = cards.First( c => c.Name == "Taming the Phoenix" );
+		Assert.Contains( taming.Costs, c => c.Icon.Contains( "newtestmana" ) && c.Amount == "2" );
+		var destruction = cards.First( c => c.Name == "Destruction of the Phoenix" );
+		Assert.Contains( destruction.Costs, c => c.Icon.Contains( "currenthp" ) && c.Amount == "10%" );
+		Assert.Empty( cards.First( c => c.Name == "Desperate Calling of the Phoenix" ).Costs );
 		foreach ( var name in new[] { "Destruction of the Phoenix", "Taming the Phoenix", "Desperate Calling of the Phoenix" } )
 		{
 			var card = cards.First( c => c.Name == name );
-			Assert.DoesNotContain( card.Costs, c => c.Icon.Contains( "card_new" ) );
-			Assert.Contains( card.Costs, c => c.Icon.Contains( "newtestmana" ) && c.Amount == "X" );
 			foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
 				Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
-			Assert.Contains( "{BEG}X is all your Light Mana (1 or more).{END}", card.Description );
+			Assert.DoesNotContain( "X is all your Light Mana", card.Description );
+			Assert.Equal( card.Description, CsCardCrafter.Core.Text.CardWriter.Description( card, keepTyped: true ).Replace( "{END}{BEG}", "{END}\n{BEG}" ) );
 		}
 		Assert.Contains( cards.First( c => c.Name == "The Loyal Phoenix" ).Costs, c => c.Icon.Contains( "card_new" ) && c.Amount == "X" );
 	}
