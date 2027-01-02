@@ -875,6 +875,22 @@ public class CardFileTests
 	/// "card of the Declared Mastery" tribute, "Declared Mastery damage (+125 per card of the Declared Mastery in every
 	/// Abyss and Void)" and the Abyss comeback, and the joined end note.
 	/// </summary>
+	/// <summary>
+	/// Phantasmal Beast - Ariseheart (Niduus 2027-01-02): its X Cards cost became X Light Mana, and the card rule block
+	/// "X is all your Light Mana" says what X is; the text the writer makes matches the card.
+	/// </summary>
+	[Fact]
+	public void AriseheartXIsAllLightMana()
+	{
+		var card = Game.LoadCards().Select( c => c.Card ).First( c => c.Name == "Phantasmal Beast - Ariseheart" );
+		Assert.DoesNotContain( card.Costs, c => c.Icon.Contains( "card_new" ) );
+		Assert.Contains( card.Costs, c => c.Icon.Contains( "newtestmana" ) && c.Amount == "X" );
+		Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( "OP_XIsAllLight" ) );
+		foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+			Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+		Assert.Contains( "{BEG}X is all your Light Mana (1 or more).{END}", card.Description );
+	}
+
 	[Fact]
 	public void LoyalPhoenixWritesItsText()
 	{
