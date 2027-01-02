@@ -939,7 +939,7 @@ public class CardFileTests
 	public void PhoenixSupportWritesItsText()
 	{
 		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
-		foreach ( var name in new[] { "Calling of the Phoenix", "Desperate Calling of the Phoenix", "Destruction of the Phoenix", "Temple of the Phoenix", "Tributes to the Phoenix", "Taming the Phoenix", "Mending the Phoenix", "Last Rites of the Phoenix", "Armaments of the Phoenix", "Blessings of the Phoenix", "Phoenix Domain", "The Loyal Phoenix", "Revival of the Phoenix", "Blaze of the Phoenix" } )
+		foreach ( var name in new[] { "Calling of the Phoenix", "Desperate Calling of the Phoenix", "Destruction of the Phoenix", "Temple of the Phoenix", "Tributes to the Phoenix", "Taming the Phoenix", "Mending the Phoenix", "Last Rites of the Phoenix", "Armaments of the Phoenix", "Blessings of the Phoenix", "Phoenix Domain", "The Loyal Phoenix", "Revival of the Phoenix", "Blaze of the Phoenix", "Phoenix Strike" } )
 		{
 			var card = cards.First( c => c.Name == name );
 			foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
@@ -951,6 +951,12 @@ public class CardFileTests
 		// The series rewrite (game v0.8.523, Niduus 2027-01-01).
 		foreach ( var id in new[] { "OP_DestroyNamedForCombat", "OP_SaveNamedByVoiding", "OP_NegatedReturnsToHand", "OP_SplitToDeckAndHand", "OP_OnlyIfYouControlNamed" } )
 			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
+		// Phoenix Strike (game v0.8.528, Niduus 2027-01-02).
+		foreach ( var id in new[] { "OP_RevealTopCard", "OP_NamedGainsChosenCombat", "OP_ChosenDoubledNextTurn" } )
+			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
+		var strike = cards.First( c => c.Name == "Phoenix Strike" ).Description;
+		Assert.Contains( "While you control \"The Loyal Phoenix\": Target enemy reveals the top card of their Main Deck; if it is a Damage type card,", strike );
+		Assert.Contains( "While this card and \"The Loyal Phoenix\" are in your Abyss, you can Void this card: Evade Cast 1 \"The Loyal Phoenix\" from your Abyss, then its Combat is doubled during your next turn.", strike );
 		var calling = cards.First( c => c.Name == "Calling of the Phoenix" );
 		Assert.Contains( "You can tribute 2 Select cards in your hand: Evade Cast 1 \"The Loyal Phoenix\" from your hand, Deck or Abyss.", calling.Description );
 		Assert.Contains( "While this card is in your hand, if a \"The Loyal Phoenix\" you control would be destroyed or its Cast negated, you can Void this card instead.", calling.Description );
