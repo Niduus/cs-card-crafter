@@ -1016,13 +1016,25 @@ public class CardFileTests
 		Assert.Contains( "you can Void this card and sacrifice 16% of your HP: Return 1 target \"The Loyal Phoenix\" from your Void to your Deck.", blessings );
 		var domain = cards.First( c => c.Name == "Phoenix Domain" ).Description;
 		Assert.Contains( "While this card is your Domain, you can tribute this card: Evade Cast 1 \"The Loyal Phoenix\" from your hand, Deck or Abyss.", domain );
-		Assert.Contains( "Select and Draw up to 3 differently named \"Phoenix\" cards from your Deck or Abyss that were not Cast or activated this turn.", domain );
+		Assert.Contains( "Select and Draw up to 3 differently named \"Phoenix\" cards from your Deck or Abyss that were not Cast or activated this turn, then if \"The Loyal Phoenix\" is among them, you can send it to the Abyss instead.", domain );
+		// The Abyss as the launch pad (game v0.8.534, Niduus 2027-01-02).
+		foreach ( var id in new[] { "OP_SendDrawnNamedToAbyss", "OP_KeepDeclarationOnRise", "OP_IfRoseFromAbyss", "OP_GainCombatPerNamedInPiles" } )
+			Assert.NotNull( ChaosSpells.Rules.BlockRegistry.Get( id ) );
+		var bird = cards.First( c => c.Name == "The Loyal Phoenix" ).Description;
+		Assert.Contains( "{BEG}If this card is Evade Cast from your Abyss, it gains 125 Combat for each \"Phoenix\" card in your Abyss and Void.{END}", bird );
+		Assert.Contains( "it can keep the Mastery it last Declared instead of Declaring.", bird );
+		Assert.Contains( "if \"The Loyal Phoenix\" was among them, you can send it to the Abyss instead, then you can Return 1 target Quick Cast card", cards.First( c => c.Name == "Temple of the Phoenix" ).Description );
+		Assert.Contains( "if \"The Loyal Phoenix\" was among them, you can send it to the Abyss instead, then Select and Draw 1 Quick Cast card", armaments );
+		Assert.Contains( "from your hand, Main Deck or field to the Abyss", cards.First( c => c.Name == "Revival of the Phoenix" ).Description );
+		Assert.Contains( "(Excluding \"The Loyal Phoenix\"): Evade Cast 1 \"The Loyal Phoenix\" from your Abyss.", cards.First( c => c.Name == "Blaze of the Phoenix" ).Description );
+		Assert.Contains( "2) Send 1 \"The Loyal Phoenix\" from your hand or Deck to the Abyss, then Select and Draw 1 \"Phoenix\" Quick Cast card from your Deck", cards.First( c => c.Name == "Desperate Calling of the Phoenix" ).Description );
+		Assert.Contains( "You can tribute it, sending it to the Abyss. After that effect resolves, you can Evade Cast 1 \"The Loyal Phoenix\" from your Abyss;", cards.First( c => c.Name == "Last Rites of the Phoenix" ).Description );
 		Assert.Contains( "You can only activate 1 of this card's effects per turn.", domain );
 		Assert.DoesNotContain( "can not leave the field", domain );
 		var blaze = cards.First( c => c.Name == "Blaze of the Phoenix" ).Description;
 		Assert.Contains( "then if that \"The Loyal Phoenix\" was sent from the field, Heal X (X = its Combat).", blaze );
 		var revival = cards.First( c => c.Name == "Revival of the Phoenix" ).Description;
-		Assert.Contains( "You can send 1 \"The Loyal Phoenix\" from your hand or Main Deck to the Abyss, then Select and Draw 1 \"Phoenix\" card from your Deck (Excluding \"The Loyal Phoenix\" and this card).", revival );
+		Assert.Contains( "You can send 1 \"The Loyal Phoenix\" from your hand, Main Deck or field to the Abyss, then Select and Draw 1 \"Phoenix\" card from your Deck (Excluding \"The Loyal Phoenix\" and this card).", revival );
 		Assert.Contains( "then if you control \"The Loyal Phoenix\", return up to 1 target Quick Cast card from your Void to your Deck.", revival );
 	}
 
