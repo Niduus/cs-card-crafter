@@ -66,6 +66,20 @@ public sealed class QualitySettings
 	public string NanoModel { get; set; } = "gemini-nano-banana-3";
 	/// <summary>Picture size asked of Google: 1K, 2K or 4K (long side about 1024, 2048 or 4096 px).</summary>
 	public string NanoSize { get; set; } = "2K";
+	/// <summary>House rules sent with every Google request (system instruction + final check). Empty = NanoRules.Default.</summary>
+	public string NanoRules { get; set; } = "";
+	/// <summary>Compare each Google picture with the character's references and paint again when it drifts.</summary>
+	public bool NanoCheck { get; set; } = true;
+	/// <summary>Google model that does the comparing (a cheap text+vision model, not an image model).</summary>
+	public string NanoCheckModel { get; set; } = "gemini-flash-latest";
+	/// <summary>Likeness score (0-100) a picture needs to pass the check.</summary>
+	public int NanoPassScore { get; set; } = 80;
+	/// <summary>Extra paints allowed per picture when it drifts (each one is billed). 0 = never repaint.</summary>
+	public int NanoRetries { get; set; } = 2;
+	/// <summary>Stop painting online once this month's estimated spend reaches this many US dollars. 0 = no cap.</summary>
+	public double NanoMonthlyCap { get; set; } = 5.0;
+	/// <summary>Your price per picture in US dollars (from Google's pricing page). 0 = the app's built-in estimate.</summary>
+	public double NanoPicturePrice { get; set; } = 0;
 
 	/// <summary>Find the face in each new picture of one character and repaint it from their portrait reference.</summary>
 	public bool FaceFix { get; set; } = true;
@@ -106,6 +120,11 @@ public sealed class QualitySettings
 		q.TileOverlap = Math.Clamp( q.TileOverlap / 8 * 8, 32, q.TileSize / 3 / 8 * 8 );
 		q.TileGuideStrength = Math.Clamp( q.TileGuideStrength, 0.2, 1.0 );
 		q.Pop = Math.Clamp( q.Pop, 0, 1 );
+		q.NanoRetries = Math.Clamp( q.NanoRetries, 0, 5 );
+		q.NanoPassScore = Math.Clamp( q.NanoPassScore, 0, 100 );
+		q.NanoMonthlyCap = Math.Max( 0, q.NanoMonthlyCap );
+		q.NanoPicturePrice = Math.Max( 0, q.NanoPicturePrice );
+		if ( string.IsNullOrWhiteSpace( q.NanoCheckModel ) ) q.NanoCheckModel = "gemini-flash-latest";
 		if ( string.IsNullOrWhiteSpace( q.Sampler ) ) q.Sampler = "dpm++2m";
 		if ( string.IsNullOrWhiteSpace( q.Scheduler ) ) q.Scheduler = "karras";
 		if ( q.Attention is not ("auto" or "flash" or "off") ) q.Attention = "auto";

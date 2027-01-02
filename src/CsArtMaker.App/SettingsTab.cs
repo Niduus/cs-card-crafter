@@ -51,6 +51,14 @@ public sealed class SettingsTab : ScrollViewer
 	readonly ComboBox _nanoSize = new() { ItemsSource = NanoBanana.Sizes, MinWidth = 160 };
 	readonly TextBox _nanoKey = new() { PasswordChar = '\u2022', Watermark = "paste your Google API key", MinWidth = 160 };
 	readonly TextBlock _nanoStatus = Ui.Hint( "" );
+	readonly CheckBox _nanoCheck = new() { Content = "Check each online picture against the character's references and repaint it when it drifts" };
+	readonly TextBox _nanoCheckModel = new() { MinWidth = 160 };
+	readonly NumericUpDown _nanoPass = Number( 0, 100, 5 );
+	readonly NumericUpDown _nanoRetries = Number( 0, 5, 1 );
+	readonly NumericUpDown _nanoCap = Number( 0, 1000, 1, "0.00" );
+	readonly NumericUpDown _nanoPrice = Number( 0, 2, 0.005, "0.000" );
+	readonly TextBox _nanoRules = Ui.Box( "", true, 260 );
+	readonly TextBlock _nanoSpend = new() { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness( 0, 4 ) };
 
 	string ArtModelId => _artModel.SelectedIndex >= 0 && _artModel.SelectedIndex < ArtModelIds.Length ? ArtModelIds[_artModel.SelectedIndex] : "sd15";
 	readonly CheckBox _tiledVae = new() { Content = "Decode big pictures in pieces (keeps memory low)" };
@@ -72,13 +80,26 @@ public sealed class SettingsTab : ScrollViewer
 		page.Children.Add( _estimate );
 
 		page.Children.Add( Ui.Heading( "1. First picture" ) );
-		page.Children.Add( Field( "Art model", _artModel, "DreamShaper XL Turbo paints smoother, more polished faces and light at about 1024 px in 8 steps (download it on Setup, about 7 GB). With it, look-alike references, pose guides and character LoRAs are left out (they are SD 1.5 only); faces come from the card-art face stamp. Nano Banana Pro paints online through Google with your own API key (below): it sees the characters' reference pictures and keeps them far closer to the card art, at 1K-4K, about 20-60 s and a few cents to about 25 cents per picture." ) );
+		page.Children.Add( Field( "Art model", _artModel, "DreamShaper XL Turbo paints smoother, more polished faces and light at about 1024 px in 8 steps (download it on Setup, about 7 GB). With it, look-alike references, pose guides and character LoRAs are left out (they are SD 1.5 only); faces come from the card-art face stamp. Nano Banana paints online through Google with your own API key (below): it sees the characters' reference pictures and keeps them far closer to the card art, at 1K-4K, about 20-60 s and a few cents per picture (Nano Banana 3 at 2K: about 5 cents). Every picture is checked against the references and repainted when it drifts (Online painting, below)." ) );
 		page.Children.Add( Field( "Google API key", _nanoKey, "Only for the Google (Nano Banana) art model. Make one at aistudio.google.com (API keys) on a project with billing; Google charges per picture. Saved in the Art Maker folder, encrypted to your Windows account." ) );
 		page.Children.Add( Ui.Row( Ui.Button( "Save key", SaveNanoKey ), Ui.Button( "Check key", () => _ = CheckNanoKey() ), Ui.Button( "Forget key", () => { NanoBanana.SaveKey( Home, "" ); _nanoKey.Text = ""; ShowNanoStatus(); } ) ) );
 		page.Children.Add( _nanoStatus );
-		page.Children.Add( Field( "Google model", _nanoModel, "gemini-nano-banana-3 is Nano Banana 3 (default: real transparent cut-outs, strong face likeness). gemini-3-pro-image is Nano Banana Pro; gemini-3.1-flash-image is cheaper and less exact. Check key lists what your key can use; pick one of those if the default isn't there." ) );
+		page.Children.Add( Field( "Google model", _nanoModel, "gemini-nano-banana-3 is Nano Banana 3 (default, name not yet confirmed by Google's own page: real transparent cut-outs, strong face likeness). gemini-3-pro-image is Nano Banana Pro; gemini-3.1-flash-image is cheaper and less exact. Check key lists what your key can use; pick one of those if the default isn't there." ) );
 		page.Children.Add( Field( "Google picture size", _nanoSize, "1K, 2K or 4K long side. 2K matches card art; 4K costs more. Pictures from Google are not finished again on this PC." ) );
-		page.Children.Add( Ui.Hint( "With Nano Banana Pro, your description, the character sheets' words and up to 14 of their reference pictures (card art, design-sheet crops, the card-art face) are sent to Google for each picture. Text clean-up and background removal still run here. The other art models never send anything." ) );
+		page.Children.Add( Ui.Heading( "Online painting (Google)" ) );
+		page.Children.Add( _nanoSpend );
+		page.Children.Add( Field( "Monthly cap (US $)", _nanoCap, "Online painting stops before any call that would pass this month's total (pictures and checks). 0 = no cap. Google's own billing page in AI Studio is the real bill; this is the app's estimate." ) );
+		page.Children.Add( Field( "Price per picture (US $)", _nanoPrice, "0 = the app's estimate (Nano Banana 3: about $0.034 at 1K, $0.05 at 2K, $0.113 at 4K; from price lists, not Google's page). Put in the price from Google's pricing page to make the totals exact." ) );
+		page.Children.Add( _nanoCheck );
+		page.Children.Add( Ui.Hint( "A cheap Google text model looks at the new picture next to the character's references (card-art face and card art first) and scores the likeness 0-100, listing what is off. Under the pass score the picture is painted again with those fixes spelled out, and the best try is kept. Each check costs well under a cent; each repaint costs a full picture. Drifted tries are kept in the library, marked." ) );
+		page.Children.Add( Field( "Pass score", _nanoPass, "80 = only small details may be off. Higher is stricter and repaints more often." ) );
+		page.Children.Add( Field( "Repaints per picture", _nanoRetries, "How many more times a drifting picture may be painted (each one is billed). 2 means at most 3 pictures paid for one result. 0 = check only, never repaint." ) );
+		page.Children.Add( Field( "Check model", _nanoCheckModel, "The Google model that does the comparing. gemini-flash-latest follows Google's newest Flash model; Check key lists what your key can use." ) );
+		page.Children.Add( new TextBlock { Text = "House rules sent with every online picture", Margin = new Thickness( 0, 8, 0, 2 ) } );
+		page.Children.Add( Ui.Hint( "Sent as Google's system instruction (it ranks above the request) and repeated as a final checklist at the end of every prompt, with each character's locks, notes and reference pictures. Edit if you like; empty = the defaults." ) );
+		page.Children.Add( _nanoRules );
+		page.Children.Add( Ui.Row( Ui.Button( "Save rules", () => Changed() ), Ui.Button( "Back to the default rules", () => { _nanoRules.Text = CsArtMaker.Prompting.NanoRules.Default; Changed(); } ) ) );
+		page.Children.Add( Ui.Hint( "With Nano Banana, your description, the character sheets' words and up to 14 of their reference pictures (card art, design-sheet crops, the card-art face) are sent to Google for each picture. Text clean-up and background removal still run here. The other art models never send anything." ) );
 		page.Children.Add( Field( "Size (long side, px)", _baseSize, "The first painting. DreamShaper (SD 1.5) composes best at 640-832 px; bigger here tends to repeat heads or bodies. Detail comes from finishing, not from this." ) );
 		page.Children.Add( Field( "Steps", _steps, "How many times the picture is refined. 28-40 is plenty; past 50 changes little." ) );
 		page.Children.Add( Field( "Prompt strength (CFG)", _cfg, "How strictly it follows the description. 6-8 is natural; higher gets harsh, oversaturated colours." ) );
@@ -124,6 +145,7 @@ public sealed class SettingsTab : ScrollViewer
 				preset.NanoModel = _nanoModel.SelectedItem as string ?? NanoBanana.Models[0];
 				preset.NanoSize = _nanoSize.SelectedItem as string ?? "2K";
 				preset.FaceFix = _faceFix.IsChecked == true;
+				KeepOnline( preset, Read() );
 				Apply( preset );
 			}
 		};
@@ -133,11 +155,15 @@ public sealed class SettingsTab : ScrollViewer
 		_reserve.IsEnabled = pc.KeepResponsive;
 		_keepResponsive.IsCheckedChanged += ( _, _ ) => SavePc();
 		_reserve.ValueChanged += ( _, _ ) => SavePc();
-		foreach ( var n in new[] { _baseSize, _steps, _cfg, _passes, _pop, _strength, _detailSteps, _tileSize, _overlap, _guideStrength } )
+		foreach ( var n in new[] { _baseSize, _steps, _cfg, _passes, _pop, _strength, _detailSteps, _tileSize, _overlap, _guideStrength, _nanoPass, _nanoRetries, _nanoCap, _nanoPrice } )
 			n.ValueChanged += ( _, _ ) => Changed();
 		foreach ( var c in new[] { _sampler, _scheduler, _upscaler, _attention, _finalSize, _artModel, _nanoModel, _nanoSize } )
 			c.SelectionChanged += ( _, _ ) => Changed();
-		foreach ( var c in new[] { _finishNew, _tileGuide, _tiledVae, _cleanCorners, _faceFix } )
+		_nanoCheckModel.LostFocus += ( _, _ ) => Changed();
+		_nanoRules.LostFocus += ( _, _ ) => Changed();
+		// The spend line is fresh each time the tab is opened (pictures may have been painted since).
+		AttachedToVisualTree += ( _, _ ) => _nanoSpend.Text = NanoSpend.Summary( Home, ArtSettings.Load( Home ).Quality );
+		foreach ( var c in new[] { _finishNew, _tileGuide, _tiledVae, _cleanCorners, _faceFix, _nanoCheck } )
 			c.IsCheckedChanged += ( _, _ ) => Changed();
 
 		Show( ArtSettings.Load( Home ).Quality ?? QualitySettings.Preset( QualitySettings.HighDetail ) );
@@ -199,6 +225,14 @@ public sealed class SettingsTab : ScrollViewer
 		_nanoModel.SelectedItem = NanoBanana.Models.Contains( q.NanoModel ) ? q.NanoModel : NanoBanana.Models[0];
 		_nanoSize.SelectedItem = NanoBanana.Sizes.Contains( q.NanoSize ) ? q.NanoSize : "2K";
 		ShowNanoStatus();
+		_nanoCheck.IsChecked = q.NanoCheck;
+		_nanoCheckModel.Text = q.NanoCheckModel;
+		_nanoPass.Value = q.NanoPassScore;
+		_nanoRetries.Value = q.NanoRetries;
+		_nanoCap.Value = (decimal)q.NanoMonthlyCap;
+		_nanoPrice.Value = (decimal)q.NanoPicturePrice;
+		_nanoRules.Text = CsArtMaker.Prompting.NanoRules.Current( q );
+		_nanoSpend.Text = NanoSpend.Summary( Home, q );
 		_tiledVae.IsChecked = q.TiledVae;
 		_loading = false;
 		ShowEstimate( q );
@@ -229,8 +263,28 @@ public sealed class SettingsTab : ScrollViewer
 		ArtModel = ArtModelId,
 		NanoModel = _nanoModel.SelectedItem as string ?? NanoBanana.Models[0],
 		NanoSize = _nanoSize.SelectedItem as string ?? "2K",
+		NanoCheck = _nanoCheck.IsChecked == true,
+		NanoCheckModel = string.IsNullOrWhiteSpace( _nanoCheckModel.Text ) ? "gemini-flash-latest" : _nanoCheckModel.Text.Trim(),
+		NanoPassScore = (int)(_nanoPass.Value ?? 80),
+		NanoRetries = (int)(_nanoRetries.Value ?? 2),
+		NanoMonthlyCap = (double)(_nanoCap.Value ?? 5m),
+		NanoPicturePrice = (double)(_nanoPrice.Value ?? 0m),
+		// The defaults are stored as empty, so later improvements to them reach this PC.
+		NanoRules = (_nanoRules.Text ?? "").Trim() == CsArtMaker.Prompting.NanoRules.Default.Trim() ? "" : (_nanoRules.Text ?? "").Trim(),
 		TiledVae = _tiledVae.IsChecked == true,
 	};
+
+	/// <summary>A quality preset never changes the online painting settings.</summary>
+	static void KeepOnline( QualitySettings preset, QualitySettings now )
+	{
+		preset.NanoCheck = now.NanoCheck;
+		preset.NanoCheckModel = now.NanoCheckModel;
+		preset.NanoPassScore = now.NanoPassScore;
+		preset.NanoRetries = now.NanoRetries;
+		preset.NanoMonthlyCap = now.NanoMonthlyCap;
+		preset.NanoPicturePrice = now.NanoPicturePrice;
+		preset.NanoRules = now.NanoRules;
+	}
 
 	void Changed()
 	{
@@ -242,6 +296,10 @@ public sealed class SettingsTab : ScrollViewer
 		{
 			var preset = QualitySettings.Preset( name ).Clamped();
 			preset.Name = QualitySettings.Custom;
+			preset.ArtModel = q.ArtModel;
+			preset.NanoModel = q.NanoModel;
+			preset.NanoSize = q.NanoSize;
+			KeepOnline( preset, q );
 			if ( System.Text.Json.JsonSerializer.Serialize( preset ) == System.Text.Json.JsonSerializer.Serialize( q ) )
 				q.Name = name;
 		}
@@ -263,7 +321,7 @@ public sealed class SettingsTab : ScrollViewer
 		var has = NanoBanana.HasKey( Home );
 		_nanoStatus.Text = has ? "A Google API key is saved." : "No Google API key saved.";
 		if ( ArtModelId == "nano" && !has )
-			_nanoStatus.Text += " Nano Banana Pro is chosen, so pictures are painted on this PC until a key is saved.";
+			_nanoStatus.Text += " Nano Banana is chosen, so pictures are painted on this PC until a key is saved.";
 	}
 
 	async Task CheckNanoKey()
@@ -279,10 +337,14 @@ public sealed class SettingsTab : ScrollViewer
 		_nanoStatus.Text = "Checking the key with Google...";
 		try
 		{
-			var models = await Task.Run( () => NanoBanana.ImageModels( key, CancellationToken.None ) );
+			var all = await Task.Run( () => NanoBanana.AllModels( key, CancellationToken.None ) );
+			var models = all.Where( n => n.Contains( "image" ) || n.Contains( "banana" ) ).ToList();
 			var chosen = _nanoModel.SelectedItem as string ?? NanoBanana.Models[0];
+			var checker = string.IsNullOrWhiteSpace( _nanoCheckModel.Text ) ? "gemini-flash-latest" : _nanoCheckModel.Text.Trim();
+			var flash = all.Where( n => n.Contains( "flash" ) && !n.Contains( "image" ) && !n.Contains( "tts" ) && !n.Contains( "audio" ) && !n.Contains( "live" ) ).Take( 6 ).ToList();
 			_nanoStatus.Text = models.Count == 0 ? "The key works, but it lists no image models."
-				: $"The key works. Image models: {string.Join( ", ", models )}." + (models.Contains( chosen ) ? "" : $" {chosen} is not among them: pick one of these.");
+				: $"The key works. Image models: {string.Join( ", ", models )}." + (models.Contains( chosen ) ? "" : $" {chosen} is not among them: pick one of these.")
+				+ (all.Contains( checker ) ? $" Check model {checker}: available." : $" Check model {checker} is not listed; try one of: {string.Join( ", ", flash )}.");
 		}
 		catch ( Exception e )
 		{

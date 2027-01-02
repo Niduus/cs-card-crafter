@@ -1087,6 +1087,8 @@ public sealed partial class Studio
 		var views = r.Views.Select( SheetViews.Get ).Where( v => v is not null ).Distinct().ToList();
 		if ( views.Count == 0 )
 			throw new ArgumentException( "Pick at least one view: " + string.Join( ", ", SheetViews.All.Select( v => v.Id ) ) );
+		if ( NanoBanana.Active( Home ) )
+			return await SheetNano( r, sheet, views, result, progress, cancel );
 		var q = Quality();
 		var count = Math.Clamp( r.Count, 1, 4 );
 		var draft = r.Draft && ModelCatalog.IsInstalled( Home, ModelCatalog.Lcm );
