@@ -519,7 +519,7 @@ public sealed partial class MainViewModel : ObservableObject
 		nameof( Name ), nameof( Id ), nameof( Mastery ), nameof( DuoMasteries ), nameof( CardType ), nameof( ExtraTypes ), nameof( Deck ),
 		nameof( MaxCopies ), nameof( Combat ), nameof( CombatTarget ), nameof( BladeValue ), nameof( MantleValue ), nameof( ShieldValue ),
 		nameof( TrapValue ), nameof( LifestealFlat ), nameof( LifestealPercent ), nameof( SpiritLimit ), nameof( SpiritUses ),
-		nameof( PermanentAnchored ), nameof( AnchoredRounds ), nameof( AnchoredTurns ), nameof( Keywords ), nameof( Series ), nameof( OnlyOne ), nameof( Mythic ), nameof( NoReshuffle ),
+		nameof( PermanentAnchored ), nameof( AnchoredRounds ), nameof( AnchoredTurns ), nameof( Keywords ), nameof( Series ), nameof( NotCalled ), nameof( OnlyOne ), nameof( Mythic ), nameof( NoReshuffle ),
 		nameof( FusionMark ), nameof( FooterLeft ), nameof( FooterRight ), nameof( Artwork ), nameof( Description ), nameof( IsDev ), nameof( IsTutorial ), nameof( Staple ), nameof( BestUse ), nameof( Title ),
 	};
 
@@ -686,6 +686,17 @@ public sealed partial class MainViewModel : ObservableObject
 		CardChanged();
 	}
 	public string Series { get => string.Join( ", ", Card?.Series ?? new() ); set => Set( Series, value ?? "", v => Card.Series = SplitList( v ) ); }
+	// Names the card never counts as though its name holds them ("Less" for Blessings of the Phoenix, game v0.8.532).
+	public string NotCalled
+	{
+		get => string.Join( ", ", (Card?.KeywordParams.GetValueOrDefault( ChaosSpells.Board.BoardPreview.NotCalledKey ) ?? "").Split( '|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries ) );
+		set => Set( NotCalled, value ?? "", v =>
+		{
+			var names = SplitList( v );
+			if ( names.Count == 0 ) Card.KeywordParams.Remove( ChaosSpells.Board.BoardPreview.NotCalledKey );
+			else Card.KeywordParams[ChaosSpells.Board.BoardPreview.NotCalledKey] = string.Join( "|", names );
+		} );
+	}
 	// Legendary ("only one" icon) and Mythic ("only one of all" icon: only one of that card on the field across all
 	// players, Niduus 2026-11-27) share the face's one slot, so ticking one clears the other.
 	public bool OnlyOne

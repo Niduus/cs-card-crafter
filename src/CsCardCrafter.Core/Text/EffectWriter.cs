@@ -431,7 +431,10 @@ public static class EffectWriter
 		if ( texts.Count == 0 )
 			return "";
 		var first = OracleText.Capitalize( texts[0] );
-		var rest = texts.Skip( 1 ).Select( LowerStatement ).ToList();
+		// "This card can only be Evade Cast, and can not be Cast or Activated while "Alluria" is on the field" (Darkness,
+		// game v0.8.530): a statement about this card again drops its repeated subject.
+		const string self = "This card ";
+		var rest = texts.Skip( 1 ).Select( t => first.StartsWith( self, StringComparison.Ordinal ) && t.StartsWith( self, StringComparison.Ordinal ) ? t[self.Length..] : LowerStatement( t ) ).ToList();
 		if ( rest.Count == 0 )
 			return Finish( first );
 		return Finish( first + ", " + string.Join( ", ", rest.Take( rest.Count - 1 ) ) + (rest.Count > 1 ? ", " : "") + "and " + rest[^1] );
