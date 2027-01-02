@@ -891,6 +891,26 @@ public class CardFileTests
 		Assert.Contains( "{BEG}X is all your Light Mana (1 or more).{END}", card.Description );
 	}
 
+	/// <summary>
+	/// The Phoenix Quick Casts that cost X Cards (Niduus 2027-01-02: every X card but The Loyal Phoenix) cost X Light
+	/// Mana now, all of it, and print what X is; The Loyal Phoenix keeps X Cards.
+	/// </summary>
+	[Fact]
+	public void PhoenixQuickCastsXIsAllLightMana()
+	{
+		var cards = Game.LoadCards().Select( c => c.Card ).ToList();
+		foreach ( var name in new[] { "Destruction of the Phoenix", "Taming the Phoenix", "Desperate Calling of the Phoenix" } )
+		{
+			var card = cards.First( c => c.Name == name );
+			Assert.DoesNotContain( card.Costs, c => c.Icon.Contains( "card_new" ) );
+			Assert.Contains( card.Costs, c => c.Icon.Contains( "newtestmana" ) && c.Amount == "X" );
+			foreach ( var effect in card.Effects.Where( e => e.HasOperations ) )
+				Assert.Equal( effect.Text, CsCardCrafter.Core.Text.EffectWriter.Write( card, effect ) );
+			Assert.Contains( "{BEG}X is all your Light Mana (1 or more).{END}", card.Description );
+		}
+		Assert.Contains( cards.First( c => c.Name == "The Loyal Phoenix" ).Costs, c => c.Icon.Contains( "card_new" ) && c.Amount == "X" );
+	}
+
 	[Fact]
 	public void LoyalPhoenixWritesItsText()
 	{
